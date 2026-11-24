@@ -255,7 +255,7 @@ class ItemMedicionSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'cargo_nombre', 'periodo_nombre', 'nombre_item', 'descripcion',
             'tipo_unidad', 'meta_cuantitativa', 'ponderador', 'unidad_medida',
-            'medir_compromisos', 'activo', 'cargo', 'periodo',
+            'medir_compromisos', 'modo_calculo', 'activo', 'cargo', 'periodo',
         ]
 
 

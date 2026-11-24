@@ -13,7 +13,7 @@
           </span>
           <span class="badge bg-white text-danger font-monospace">Ilustre Municipalidad de La Serena</span>
         </div>
-        <h3 class="fw-black mb-0 text-white text-uppercase tracking-tight">Tubo de Trabajo: Agenda Colectiva</h3>
+        <h1 class="h3 fw-black mb-0 text-white text-uppercase tracking-tight">Tubo de Trabajo: Agenda Colectiva</h1>
         <small class="text-white-50">Registro, seguimiento y gestión de compromisos comunitarios a futuro entre delegados y funcionarios.</small>
       </div>
 
@@ -126,13 +126,13 @@
       <div class="card shadow-sm border-0 overflow-hidden">
         <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
           <div>
-            <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+            <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
               <i class="bi bi-file-earmark-spreadsheet text-success"></i>
               Planilla de Tubo de Trabajo: Agenda Colectiva
-            </h5>
+            </h2>
             <small class="text-secondary">Vista tabular integral de compromisos comunitarios y territoriales de la delegación.</small>
           </div>
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2"><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-danger" href="{% url 'web_tubo_calendario' %}"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Calendario</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div>
             <small class="text-secondary d-none d-lg-inline"><i class="bi bi-arrows-expand me-1 text-danger"></i> Desplazamiento horizontal disponible</small>
             <span class="badge bg-secondary font-monospace">{{ todos_los_compromisos|length }} Requerimientos Registrados</span>
           </div>
@@ -216,7 +216,18 @@
                           <option value="REPROGRAMADO">Reprogramar</option>
                           <option value="REALIZADO">Realizado (requiere evidencia aprobada)</option>
                         </select>
-                        <textarea name="observacion" class="form-control form-control-sm mb-1" rows="2" maxlength="2000" placeholder="Observación obligatoria" required></textarea>
+                        <textarea name="observacion" aria-label="Observación del cambio de etapa" class="form-control form-control-sm mb-1" rows="2" maxlength="2000" placeholder="Observación obligatoria" required></textarea>
+                        <div class="form-check text-start small mb-1">
+                          <input class="form-check-input" type="checkbox" name="avisar_vecino" id="avisarVecino{{ c.id }}">
+                          <label class="form-check-label" for="avisarVecino{{ c.id }}">Avisar al vecino</label>
+                        </div>
+                        <label class="visually-hidden" for="medioAviso{{ c.id }}">Medio del aviso</label>
+                        <select name="medio_aviso" id="medioAviso{{ c.id }}" class="form-select form-select-sm mb-1">
+                          <option value="TELEFONO">Por teléfono</option>
+                          <option value="CORREO">Por correo (si está registrado)</option>
+                          <option value="PRESENCIAL">En forma presencial</option>
+                          <option value="OTRO">Otro medio</option>
+                        </select>
                         <button type="submit" class="btn btn-sm btn-outline-primary w-100">Guardar cambio y auditoría</button>
                       </form>
                     {% endif %}
@@ -232,6 +243,13 @@
                     {% else %}
                     <span class="small text-secondary">Solo lectura</span>
                     {% endif %}
+                    {% if c.puede_comentar %}
+                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalComentarFila{{ c.id }}" title="Ver y agregar comentarios">
+                      <i class="bi bi-chat-left-text" aria-hidden="true"></i>
+                      <span class="visually-hidden">Comentarios del compromiso #{{ c.id }}</span>
+                      {{ c.historial_observaciones.all|length }}
+                    </button>
+                    {% endif %}
                     {% if c.puede_anular %}
                     <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalAnularFila{{ c.id }}" title="Anular compromiso">
                       Anular
@@ -239,6 +257,41 @@
                     {% endif %}
                   </td>
                 </tr>
+
+                {% if c.puede_comentar %}
+                <!-- Historial y comentarios del compromiso (RF-035 / HU-24) -->
+                <div class="modal fade" id="modalComentarFila{{ c.id }}" tabindex="-1" aria-labelledby="lblComentarFila{{ c.id }}" aria-hidden="true">
+                  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable text-start">
+                    <div class="modal-content">
+                      <form method="POST" action="{% url 'web_comentar_compromiso' c.id %}">
+                        {% csrf_token %}
+                        <div class="modal-header">
+                          <h2 class="h5 modal-title" id="lblComentarFila{{ c.id }}">Comentarios del compromiso #{{ c.id }}</h2>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                          <ol class="list-unstyled small mb-3">
+                            {% for obs in c.historial_observaciones.all %}
+                              <li class="border-start border-3 ps-2 mb-2">
+                                <div class="fw-semibold">{{ obs.autor.get_full_name|default:obs.autor.username|default:"Sistema" }} · {{ obs.creada_en|date:"d/m/Y H:i" }}</div>
+                                <div class="text-secondary">{{ obs.texto }}</div>
+                              </li>
+                            {% empty %}
+                              <li class="text-secondary">Aún no hay comentarios ni observaciones.</li>
+                            {% endfor %}
+                          </ol>
+                          <label for="comentarioFila{{ c.id }}" class="form-label">Nuevo comentario</label>
+                          <textarea id="comentarioFila{{ c.id }}" name="comentario" class="form-control" rows="3" maxlength="2000" required></textarea>
+                        </div>
+                        <div class="modal-footer">
+                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                          <button type="submit" class="btn btn-danger">Agregar comentario</button>
+                        </div>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+                {% endif %}
 
                 {% if c.puede_anular %}
                 <!-- Modal Anular Compromiso para cada fila -->
@@ -248,7 +301,7 @@
                       <form method="POST" action="{% url 'web_anular_compromiso' c.id %}">
                         {% csrf_token %}
                         <div class="modal-header">
-                          <h5 class="modal-title" id="lblAnularFila{{ c.id }}">Anular compromiso #{{ c.id }}</h5>
+                          <h2 class="h5 modal-title" id="lblAnularFila{{ c.id }}">Anular compromiso #{{ c.id }}</h2>
                           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                         </div>
                         <div class="modal-body">
@@ -267,34 +320,34 @@
                 {% endif %}
 
                 <!-- Modal Editar Compromiso para cada fila -->
-                <div class="modal fade" id="modalEditarCompromiso{{ c.id }}" tabindex="-1">
+                <div class="modal fade" id="modalEditarCompromiso{{ c.id }}" tabindex="-1" aria-labelledby="lblEditarFila{{ c.id }}">
                   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                     <div class="modal-content bg-white text-dark border shadow">
                       <div class="modal-header border-bottom">
-                        <h6 class="modal-title fw-bold text-danger">Editar Compromiso #{{ c.id }}</h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        <h2 class="h6 modal-title fw-bold text-danger" id="lblEditarFila{{ c.id }}">Editar Compromiso #{{ c.id }}</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                       </div>
                       <form method="POST" action="{% url 'web_editar_compromiso' c.id %}" enctype="multipart/form-data">
                         {% csrf_token %}
                         <div class="modal-body small">
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Solicitante</label>
-                            <input type="text" name="solicitante" value="{{ c.solicitante }}" class="form-control" required>
+                            <label for="editar-fila-solicitante-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Solicitante</label>
+                            <input id="editar-fila-solicitante-{{ c.id }}" type="text" name="solicitante" value="{{ c.solicitante }}" class="form-control" required>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Territorio / Sector</label>
-                            <select name="territorio" class="form-select" required>
+                            <label for="editar-fila-territorio-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Territorio / Sector</label>
+                            <select id="editar-fila-territorio-{{ c.id }}" name="territorio" class="form-select" required>
                               {% if c.territorio not in territorios %}<option value="{{ c.territorio }}" selected>{{ c.territorio }}</option>{% endif %}
                               {% for territorio in territorios %}<option value="{{ territorio }}" {% if c.territorio == territorio %}selected{% endif %}>{{ territorio }}</option>{% endfor %}
                             </select>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
-                            <input type="date" name="fecha_comprometida" value="{{ c.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
+                            <label for="editar-fila-fecha-comprometida-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
+                            <input id="editar-fila-fecha-comprometida-{{ c.id }}" type="date" name="fecha_comprometida" value="{{ c.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Actividad asociada</label>
-                            <select name="actividad" class="form-select">
+                            <label for="editar-fila-actividad-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Actividad asociada</label>
+                            <select id="editar-fila-actividad-{{ c.id }}" name="actividad" class="form-select">
                               <option value="">Sin actividad asociada</option>
                               {% if c.actividad %}
                                 <option value="{{ c.actividad.id }}" selected>#{{ c.actividad.id }} · {{ c.actividad.fecha_actividad|date:'d/m/Y' }} · {{ c.actividad.actividad_solicitud|truncatechars:45 }}</option>
@@ -307,20 +360,23 @@
                             </select>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Área de Apoyo</label>
-                            <input type="text" name="area_apoyo" value="{{ c.area_apoyo }}" class="form-control">
+                            <label class="form-label text-secondary fw-bold text-uppercase" for="areaApoyoEditar{{ c.id }}">Área de Apoyo</label>
+                            <select id="areaApoyoEditar{{ c.id }}" name="area_apoyo" class="form-select" required>
+                              {% if c.area_apoyo not in areas_apoyo %}<option value="{{ c.area_apoyo }}" selected>{{ c.area_apoyo }}</option>{% endif %}
+                              {% for area in areas_apoyo %}<option value="{{ area }}" {% if c.area_apoyo == area %}selected{% endif %}>{{ area }}</option>{% endfor %}
+                            </select>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Descripción / Problema</label>
-                            <textarea name="descripcion" rows="2" class="form-control" required>{{ c.descripcion }}</textarea>
+                            <label for="editar-fila-descripcion-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Descripción / Problema</label>
+                            <textarea id="editar-fila-descripcion-{{ c.id }}" name="descripcion" rows="2" class="form-control" required>{{ c.descripcion }}</textarea>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Avance u Observaciones</label>
-                            <textarea name="observaciones" rows="2" class="form-control">{{ c.observacion|default:'' }}</textarea>
+                            <label for="editar-fila-observaciones-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Avance u Observaciones</label>
+                            <textarea id="editar-fila-observaciones-{{ c.id }}" name="observaciones" rows="2" class="form-control">{{ c.observacion|default:'' }}</textarea>
                           </div>
                           <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold text-uppercase">Agregar o cambiar fotografías</label>
-                            <input type="file" name="fotos" accept="image/*" multiple class="form-control">
+                            <label for="editar-fila-fotos-{{ c.id }}" class="form-label text-secondary fw-bold text-uppercase">Agregar o cambiar fotografías</label>
+                            <input id="editar-fila-fotos-{{ c.id }}" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
                             <div class="form-check mt-2">
                               <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotosTabla{{ c.id }}">
                               <label class="form-check-label" for="reemplazarFotosTabla{{ c.id }}">Reemplazar las fotografías actuales (se conservan en el historial)</label>
@@ -355,7 +411,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-secondary p-3 h-100 bg-light">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-dark mb-0"><i class="bi bi-inbox-fill me-1"></i> Ingresado</h6>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-inbox-fill me-1"></i> Ingresado</h2>
               <span class="badge bg-secondary">{{ ingresados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -372,7 +428,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-warning p-3 h-100 bg-opacity-10 bg-warning">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-warning-emphasis mb-0"><i class="bi bi-hourglass-split me-1"></i> Pendiente</h6>
+              <h2 class="h6 fw-bold text-warning-emphasis mb-0"><i class="bi bi-hourglass-split me-1"></i> Pendiente</h2>
               <span class="badge bg-warning text-dark">{{ pendientes|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -389,7 +445,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-secondary-subtle p-3 h-100 bg-white">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-secondary mb-0"><i class="bi bi-arrow-repeat me-1"></i> En Proceso</h6>
+              <h2 class="h6 fw-bold text-secondary mb-0"><i class="bi bi-arrow-repeat me-1"></i> En Proceso</h2>
               <span class="badge bg-dark">{{ en_proceso|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -406,7 +462,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-success p-3 h-100 bg-opacity-10 bg-success">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-success mb-0"><i class="bi bi-check-all me-1"></i> Realizado</h6>
+              <h2 class="h6 fw-bold text-success mb-0"><i class="bi bi-check-all me-1"></i> Realizado</h2>
               <span class="badge bg-success">{{ realizados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -423,7 +479,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-danger p-3 h-100 bg-opacity-10 bg-danger">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> Vencidos</h6>
+              <h2 class="h6 fw-bold text-danger mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> Vencidos</h2>
               <span class="badge bg-danger">{{ vencidos|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -440,7 +496,7 @@
         <div class="col-12 col-md-6 col-lg-4">
           <div class="card border-info p-3 h-100 bg-opacity-10 bg-info">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h6 class="fw-bold text-info-emphasis mb-0"><i class="bi bi-calendar2-week me-1"></i> Reprogramados</h6>
+              <h2 class="h6 fw-bold text-info-emphasis mb-0"><i class="bi bi-calendar2-week me-1"></i> Reprogramados</h2>
               <span class="badge bg-info text-dark">{{ reprogramados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -460,10 +516,10 @@
       <div class="card p-4 shadow-sm border-0">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <div>
-            <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+            <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
               <i class="bi bi-table text-danger"></i>
               Plan de Gestión y Seguimiento Semanal (Resumen Colectivo)
-            </h5>
+            </h2>
             <small class="text-secondary">Monitoreo de estado de compromisos asignados por colaborador territorial. Meta institucional: &ge; 80% Realizado.</small>
           </div>
           <span class="badge bg-secondary font-monospace">{{ resumen_colaboradores|length }} Colaboradores</span>
@@ -562,7 +618,7 @@
     <!-- PESTAÑA 4: COMPROMISOS ANULADOS (solo Administrador) -->
     <div class="tab-pane fade" id="tab-anulados" role="tabpanel">
       <div class="card p-4 shadow-sm border-0">
-        <h5 class="fw-bold mb-1 text-dark">Compromisos anulados</h5>
+        <h2 class="h5 fw-bold mb-1 text-dark">Compromisos anulados</h2>
         <small class="text-secondary mb-3 d-block">Se conservan en el historial. Solo el Administrador puede reactivarlos.</small>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
@@ -591,7 +647,7 @@
                         <form method="POST" action="{% url 'web_reactivar_compromiso' a.id %}">
                           {% csrf_token %}
                           <div class="modal-header">
-                            <h5 class="modal-title" id="lblReactivar{{ a.id }}">Reactivar compromiso #{{ a.id }}</h5>
+                            <h2 class="h5 modal-title" id="lblReactivar{{ a.id }}">Reactivar compromiso #{{ a.id }}</h2>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                           </div>
                           <div class="modal-body">
@@ -621,24 +677,24 @@
   </div>
 
   <!-- Modal Nuevo Compromiso -->
-  <div class="modal fade" id="modalNuevoCompromiso" tabindex="-1">
+  <div class="modal fade" id="modalNuevoCompromiso" tabindex="-1" aria-labelledby="lblNuevoCompromiso">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content bg-white text-dark border shadow">
         <div class="modal-header border-bottom">
-          <h5 class="modal-title fw-bold text-danger"><i class="bi bi-plus-circle me-1"></i> Registrar Solicitud al Tubo de Trabajo</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+          <h2 class="h5 modal-title fw-bold text-danger" id="lblNuevoCompromiso"><i class="bi bi-plus-circle me-1"></i> Registrar Solicitud al Tubo de Trabajo</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
         <form method="POST" action="{% url 'web_crear_compromiso' %}">
           {% csrf_token %}
           <div class="modal-body small">
             <div class="row g-3 mb-3">
               <div class="col-md-8">
-                <label class="form-label text-secondary fw-bold text-uppercase">Solicitante (Vecino u Organización)</label>
-                <input type="text" name="solicitante" class="form-control" required placeholder="Ej. Junta de Vecinos El Olivar">
+                <label for="nuevo-compromiso-solicitante" class="form-label text-secondary fw-bold text-uppercase">Solicitante (Vecino u Organización)</label>
+                <input id="nuevo-compromiso-solicitante" type="text" name="solicitante" class="form-control" required placeholder="Ej. Junta de Vecinos El Olivar">
               </div>
               <div class="col-md-4">
-                <label class="form-label text-secondary fw-bold text-uppercase">Tipo (INT / EXT)</label>
-                <select name="origen" class="form-select">
+                <label for="nuevo-compromiso-origen" class="form-label text-secondary fw-bold text-uppercase">Tipo (INT / EXT)</label>
+                <select id="nuevo-compromiso-origen" name="origen" class="form-select">
                   <option value="INT" selected>INT (Interno)</option>
                   <option value="EXT">EXT (Externo / Comunitario)</option>
                 </select>
@@ -647,7 +703,7 @@
 
             <div class="row g-3 mb-3">
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Delegación</label>
+                <label for="nuevo-compromiso-delegacion" class="form-label text-secondary fw-bold text-uppercase">Delegación</label>
                 <select id="nuevo-compromiso-delegacion" name="delegacion" class="form-select" required>
                   {% for d in delegaciones %}
                     <option value="{{ d.id }}" {% if d.id == request.user.delegacion_id %}selected{% endif %}>{{ d.nombre }} ({{ d.codigo }})</option>
@@ -656,8 +712,8 @@
               </div>
 
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Responsable Asignado</label>
-                <select name="responsable" class="form-select" required>
+                <label for="nuevo-compromiso-responsable" class="form-label text-secondary fw-bold text-uppercase">Responsable Asignado</label>
+                <select id="nuevo-compromiso-responsable" name="responsable" class="form-select" required>
                   {% for u in usuarios_terreno %}
                     <option value="{{ u.id }}" {% if u.id == request.user.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }} ({{ u.delegacion.codigo|default:'Central' }})</option>
                   {% endfor %}
@@ -667,18 +723,16 @@
 
             <div class="row g-3 mb-3">
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Territorio / Sector</label>
-                <select name="territorio" class="form-select" required>
+                <label for="nuevo-compromiso-territorio" class="form-label text-secondary fw-bold text-uppercase">Territorio / Sector</label>
+                <select id="nuevo-compromiso-territorio" name="territorio" class="form-select" required>
                   <option value="">Selecciona un sector...</option>
-                  <option>Sector Centro</option><option>El Milagro</option><option>La Pampa</option>
-                  <option>Las Compañías</option><option>La Antena</option><option>Avenida del Mar</option>
-                  <option>Sector Rural</option><option>Otro</option>
+                  {% for territorio in territorios %}<option value="{{ territorio }}">{{ territorio }}</option>{% endfor %}
                 </select>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
-                <input type="date" name="fecha_comprometida" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
+                <label for="nuevo-compromiso-fecha-comprometida" class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
+                <input id="nuevo-compromiso-fecha-comprometida" type="date" name="fecha_comprometida" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
               </div>
             </div>
 
@@ -695,13 +749,16 @@
 
             <div class="row g-3 mb-3">
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Área de Apoyo</label>
-                <input type="text" name="area_apoyo" value="Operaciones Municipales" class="form-control">
+                <label class="form-label text-secondary fw-bold text-uppercase" for="areaApoyoNuevo">Área de Apoyo</label>
+                <select id="areaApoyoNuevo" name="area_apoyo" class="form-select" required>
+                  <option value="" selected disabled>Selecciona un área...</option>
+                  {% for area in areas_apoyo %}<option value="{{ area }}">{{ area }}</option>{% endfor %}
+                </select>
               </div>
 
               <div class="col-md-6">
-                <label class="form-label text-secondary fw-bold text-uppercase">Estado Inicial</label>
-                <select name="estado" class="form-select" required>
+                <label for="nuevo-compromiso-estado" class="form-label text-secondary fw-bold text-uppercase">Estado Inicial</label>
+                <select id="nuevo-compromiso-estado" name="estado" class="form-select" required>
                   <option value="INGRESADO">Ingresado</option>
                   <option value="PENDIENTE" selected>Pendiente</option>
                   <option value="EN_PROCESO">En Proceso</option>
@@ -710,13 +767,13 @@
             </div>
 
             <div class="mb-3">
-              <label class="form-label text-secondary fw-bold text-uppercase">Actividad / Solicitud / Problema</label>
-              <textarea name="descripcion" rows="2" class="form-control" required placeholder="Detalles de la gestión o problemática vecinal..."></textarea>
+              <label for="nuevo-compromiso-descripcion" class="form-label text-secondary fw-bold text-uppercase">Actividad / Solicitud / Problema</label>
+              <textarea id="nuevo-compromiso-descripcion" name="descripcion" rows="2" class="form-control" required placeholder="Detalles de la gestión o problemática vecinal..."></textarea>
             </div>
 
             <div class="mb-3">
-              <label class="form-label text-secondary fw-bold text-uppercase">Avance u Observaciones</label>
-              <textarea name="observacion" rows="2" class="form-control" placeholder="Observaciones de derivación o seguimiento..."></textarea>
+              <label for="nuevo-compromiso-observacion" class="form-label text-secondary fw-bold text-uppercase">Avance u Observaciones</label>
+              <textarea id="nuevo-compromiso-observacion" name="observacion" rows="2" class="form-control" placeholder="Observaciones de derivación o seguimiento..."></textarea>
             </div>
           </div>
           <div class="modal-footer border-top">

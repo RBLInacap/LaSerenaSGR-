@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Calendario del Tubo | Matriz SGR{% endblock %}
+
+{% block extra_css %}
+<style>
+  .sgr-calendario { table-layout: fixed; }
+  .sgr-calendario th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04rem; }
+  .sgr-calendario td { height: 112px; vertical-align: top; padding: .35rem; }
+  .sgr-calendario td.fuera-mes { background-color: var(--bs-light); color: var(--bs-secondary-color); }
+  .sgr-calendario td.hoy { outline: 2px solid var(--carmesi-la-serena); outline-offset: -2px; }
+  .sgr-calendario .chip { display: block; font-size: .72rem; line-height: 1.2; margin-bottom: .2rem;
+    padding: .15rem .35rem; border-radius: .3rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-REALIZADO { background: #d1e7dd; color: #0a3622; }
+  .chip-VENCIDO { background: #f8d7da; color: #58151c; }
+  .chip-REPROGRAMADO { background: #cff4fc; color: #055160; }
+  .chip-PENDIENTE, .chip-INGRESADO { background: #fff3cd; color: #664d03; }
+  .chip-EN_PROCESO { background: #cfe2ff; color: #052c65; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="badge bg-white text-danger text-uppercase align-self-start">Agenda colectiva</span>
+    <h1 class="h3 fw-bold text-white mt-2 mb-0">Calendario del Tubo de Trabajo</h1>
+    <p class="text-white-50 mb-0">Compromisos por fecha comprometida. {{ total_compromisos }} compromiso(s) en {{ titulo_mes|lower }}.</p>
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <nav aria-label="Cambiar de mes" class="d-flex flex-wrap gap-2 align-items-center">
+        <a class="btn btn-outline-secondary btn-sm" href="?mes={{ mes_anterior }}"><i class="bi bi-chevron-left" aria-hidden="true"></i> Mes anterior</a>
+        <h2 class="h5 fw-bold mb-0 px-2">{{ titulo_mes }}</h2>
+        <a class="btn btn-outline-secondary btn-sm" href="?mes={{ mes_siguiente }}">Mes siguiente <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <a class="btn btn-link btn-sm" href="?mes={{ mes_actual }}">Hoy</a>
+      </nav>
+      <a class="btn btn-danger btn-sm" href="{% url 'web_tubo' %}"><i class="bi bi-table me-1" aria-hidden="true"></i>Volver a la planilla del tubo</a>
+    </div>
+    <div class="px-3 pb-2 d-flex flex-wrap gap-2 small" aria-label="Leyenda de estados">
+      <span class="chip chip-INGRESADO px-2 rounded">Ingresado / Pendiente</span>
+      <span class="chip chip-EN_PROCESO px-2 rounded">En proceso</span>
+      <span class="chip chip-REPROGRAMADO px-2 rounded">Reprogramado</span>
+      <span class="chip chip-VENCIDO px-2 rounded">Vencido</span>
+      <span class="chip chip-REALIZADO px-2 rounded">Realizado</span>
+    </div>
+
+    {# Escritorio y tablet: grilla mensual #}
+    <div class="table-responsive d-none d-md-block">
+      <table class="table table-bordered sgr-calendario mb-0">
+        <caption class="visually-hidden">Compromisos de {{ titulo_mes }} por día</caption>
+        <thead class="table-light">
+          <tr><th scope="col">Lun</th><th scope="col">Mar</th><th scope="col">Mié</th><th scope="col">Jue</th><th scope="col">Vie</th><th scope="col">Sáb</th><th scope="col">Dom</th></tr>
+        </thead>
+        <tbody>
+          {% for semana in semanas %}
+          <tr>
+            {% for dia in semana %}
+            <td class="{% if not dia.del_mes %}fuera-mes{% endif %}{% if dia.es_hoy %} hoy{% endif %}">
+              <div class="small fw-bold mb-1">{{ dia.fecha.day }}</div>
+              {% for c in dia.compromisos %}
+                <a class="chip chip-{{ c.estado_tablero }}" href="{% if c.puede_gestionar %}{% url 'web_editar_compromiso' c.pk %}{% else %}{% url 'web_tubo' %}#compromiso-{{ c.pk }}{% endif %}"
+                   title="#{{ c.pk }} · {{ c.descripcion|default:c.solicitante }} · {{ c.responsable.get_full_name|default:c.responsable.username }}">
+                  #{{ c.pk }} {{ c.descripcion|default:c.solicitante|truncatechars:26 }}
+                </a>
+              {% endfor %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {# Celular: lista por día #}
+    <div class="d-md-none px-3 pb-3">
+      {% for grupo in dias_con_compromisos %}
+        <h3 class="h6 fw-bold mt-3 {% if grupo.fecha == hoy %}text-danger{% endif %}">{{ grupo.fecha|date:"l d/m" }}</h3>
+        <ul class="list-unstyled mb-0">
+          {% for c in grupo.compromisos %}
+            <li class="mb-1">
+              <a class="chip chip-{{ c.estado_tablero }}" href="{% if c.puede_gestionar %}{% url 'web_editar_compromiso' c.pk %}{% else %}{% url 'web_tubo' %}#compromiso-{{ c.pk }}{% endif %}">
+                #{{ c.pk }} · {{ c.descripcion|default:c.solicitante }} · {{ c.responsable.get_full_name|default:c.responsable.username }}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% empty %}
+        <p class="text-secondary mb-0 mt-2">No hay compromisos en este mes.</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Catastro territorial | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="badge bg-white text-danger text-uppercase align-self-start">Gestión territorial</span>
+    <h1 class="h3 fw-bold text-white mt-2 mb-0">Catastro territorial</h1>
+    <p class="text-white-50 mb-0">Infraestructura crítica, riesgos, equipamiento comunitario y requerimientos recurrentes de cada delegación.</p>
+  </section>
+
+  <section class="row g-2 text-center" aria-label="Resumen del catastro vigente">
+    {% for valor, etiqueta, total in resumen %}
+      <div class="col-6 col-md-3"><div class="card p-3 shadow-sm border-0"><span class="small text-secondary">{{ etiqueta }}</span><strong class="fs-4">{{ total }}</strong></div></div>
+    {% endfor %}
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-column flex-md-row justify-content-between gap-3">
+      <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
+        {% if ver_inactivos %}<input type="hidden" name="estado" value="inactivos">{% endif %}
+        <label class="visually-hidden" for="filtro-tipo">Tipo</label>
+        <select id="filtro-tipo" name="tipo" class="form-select w-auto">
+          <option value="">Todos los tipos</option>
+          {% for valor, etiqueta in tipos %}<option value="{{ valor }}" {% if filtro_tipo == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        {% if delegaciones %}
+          <label class="visually-hidden" for="filtro-delegacion">Delegación</label>
+          <select id="filtro-delegacion" name="delegacion" class="form-select w-auto">
+            <option value="">Todas las delegaciones</option>
+            {% for d in delegaciones %}<option value="{{ d.pk }}" {% if filtro_delegacion == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}
+          </select>
+        {% endif %}
+        <button type="submit" class="btn btn-outline-danger">Filtrar</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2">
+        {% if ver_inactivos %}<a class="btn btn-outline-secondary" href="{% url 'web_catastro' %}">Ver vigentes</a>{% else %}<a class="btn btn-outline-secondary" href="?estado=inactivos">Ver inactivos</a>{% endif %}
+        {% if puede_gestionar %}<a class="btn btn-danger" href="{% url 'web_catastro_crear' %}"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Agregar elemento</a>{% endif %}
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th scope="col">Nombre</th><th scope="col">Tipo</th><th scope="col">Delegación / territorio</th><th scope="col">Criticidad</th><th scope="col">Dirección</th>{% if puede_gestionar %}<th scope="col" class="text-end">Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for e in elementos %}
+            <tr>
+              <th scope="row">{{ e.nombre }}{% if e.descripcion %}<div class="small fw-normal text-secondary">{{ e.descripcion|truncatechars:90 }}</div>{% endif %}</th>
+              <td>{{ e.get_tipo_display }}</td>
+              <td>{{ e.delegacion.nombre }}{% if e.territorio %} · {{ e.territorio }}{% endif %}</td>
+              <td><span class="badge {% if e.nivel_criticidad == 'ALTO' %}badge-rojo{% elif e.nivel_criticidad == 'MEDIO' %}badge-ambar{% else %}badge-verde{% endif %}">{{ e.get_nivel_criticidad_display }}</span></td>
+              <td>{{ e.direccion|default:"—" }}</td>
+              {% if puede_gestionar %}<td class="text-end text-nowrap">
+                {% if e.activo %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'web_catastro_editar' e.pk %}">Modificar</a>{% endif %}
+                <form method="post" action="{% url 'web_catastro_estado' e.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm {% if e.activo %}btn-outline-danger{% else %}btn-outline-success{% endif %}">{% if e.activo %}Desactivar{% else %}Activar{% endif %}</button>
+                </form>
+              </td>{% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-secondary py-4">No hay elementos en esta vista.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -13,7 +13,7 @@
           </span>
           <span class="badge bg-white text-danger font-monospace">Trimestre: {{ comunal.periodo_nombre }}</span>
         </div>
-        <h3 class="fw-black mb-0 text-white text-uppercase tracking-tight">Semáforo: Seguimiento de Avance al Día</h3>
+        <h1 class="h3 fw-black mb-0 text-white text-uppercase tracking-tight">Semáforo: Seguimiento de Avance al Día</h1>
         <small class="text-white-50">Control proporcional de avance diario según metas trimestrales y umbrales de seguridad comunal.</small>
       </div>
 
@@ -22,7 +22,7 @@
         <form method="GET" class="d-flex align-items-center gap-2 bg-white p-1 px-2 rounded border shadow-sm ms-md-2">
           <i class="bi bi-funnel text-danger"></i>
           <label class="small fw-bold text-secondary text-uppercase mb-0">Delegación:</label>
-          <select name="delegacion_id" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" onchange="this.form.submit()">
+          <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" onchange="this.form.submit()">
             <option value="" {% if not delegacion_seleccionada %}selected{% endif %}>Todas las Delegaciones (6)</option>
             {% for d in delegaciones %}
               <option value="{{ d.id }}" {% if delegacion_seleccionada == d.id %}selected{% endif %}>
@@ -40,9 +40,9 @@
     <!-- Columna Izquierda: Tarjetas de Control Temporal -->
     <div class="col-12 col-lg-7">
       <div class="card p-3 h-100 shadow-sm border-0">
-        <h6 class="fw-bold text-dark text-uppercase small mb-3">
+        <h2 class="h6 fw-bold text-dark text-uppercase small mb-3">
           <i class="bi bi-sliders text-danger me-1"></i> Parámetros de Medición Proporcional Diaria
-        </h6>
+        </h2>
         <div class="row g-2 text-center">
           <div class="col-4 col-sm-2">
             <div class="p-2 rounded bg-light border">
@@ -58,17 +58,23 @@
           </div>
           <div class="col-4 col-sm-2">
             <div class="p-2 rounded bg-light border">
+              <span class="text-secondary small d-block" style="font-size: 0.68rem;">DÍAS AL CIERRE</span>
+              <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_restantes }}</strong>
+            </div>
+          </div>
+          <div class="col-4 col-sm-2">
+            <div class="p-2 rounded bg-light border">
               <span class="text-secondary small d-block" style="font-size: 0.68rem;">% DIARIO</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.pct_diario_esperado }}%</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-3">
+          <div class="col-4 col-sm-2">
             <div class="p-2 rounded bg-light border border-warning-subtle">
               <span class="text-secondary small d-block fw-bold" style="font-size: 0.68rem;">OBJETIVO AL DÍA</span>
               <strong class="text-warning fs-5">{{ meta_esperada_pct }}%</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-3">
+          <div class="col-4 col-sm-2">
             <div class="p-2 rounded bg-light border border-danger-subtle">
               <span class="text-secondary small d-block fw-bold" style="font-size: 0.68rem;">{{ umbral_ambar }}% (UMBRAL ÁMBAR)</span>
               <strong class="text-danger fs-5">{{ umbral_60_dia }}%</strong>
@@ -76,9 +82,9 @@
           </div>
         </div>
 
-        <div class="mt-3 pt-2 border-top d-flex justify-content-between align-items-center small text-secondary">
+        <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-2 justify-content-between align-items-center small text-secondary">
           <span>
-            Fecha de cálculo: {{ comunal.info_tiempo.fecha_corte|date:"d/m/Y" }} · Días corridos del trimestre.
+            Fecha de cálculo: {{ comunal.info_tiempo.fecha_corte|date:"d/m/Y" }} · Período: {{ comunal.info_tiempo.fecha_inicio|date:"d/m/Y" }} al {{ comunal.info_tiempo.fecha_termino|date:"d/m/Y" }} · Días corridos del trimestre.
           </span>
           <span class="fw-semibold">
             Promedio Comunal: 
@@ -102,12 +108,12 @@
           <div class="p-1 px-2 rounded bg-danger text-white fs-6">
             <i class="bi bi-info-circle-fill"></i>
           </div>
-          <h6 class="fw-bold mb-0 text-dark">Definición Metodológica del Semáforo</h6>
+          <h2 class="h6 fw-bold mb-0 text-dark">Definición Metodológica del Semáforo</h2>
         </div>
         <p class="small text-secondary mb-2" style="font-size: 0.86rem; line-height: 1.6;">
           El semáforo compara el avance con la meta proporcional esperada para la fecha actual, calculada con los días corridos del trimestre vigente.
         </p>
-        <div class="d-flex gap-2 pt-1 border-top" style="font-size: 0.72rem;">
+        <div class="d-flex flex-wrap gap-2 pt-1 border-top" style="font-size: 0.72rem;">
           <span class="badge badge-verde px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_verde }}% del objetivo (Verde)</span>
           <span class="badge badge-ambar px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_ambar }}% del objetivo (Ámbar)</span>
           <span class="badge badge-rojo px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &lt; {{ umbral_ambar }}% del objetivo (Rojo)</span>
@@ -138,13 +144,13 @@
   <div class="card shadow-sm border-0 overflow-hidden">
     <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
       <div>
-        <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
           <i class="bi bi-table text-danger"></i>
           Tabla Maestra de Semáforo y Cumplimiento Individual
-        </h5>
+        </h2>
         <small class="text-secondary">Monitoreo de avance real ponderado vs meta acumulada al día de hoy.</small>
       </div>
-      <span class="badge bg-secondary font-monospace">{{ funcionarios_semaforo|length }} Colaboradores Evaluados</span>
+      <div class="d-flex flex-wrap align-items-center gap-2"><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div><span class="badge bg-secondary font-monospace">{{ funcionarios_semaforo|length }} Colaboradores Evaluados</span></div>
     </div>
 
     <div class="table-responsive">

@@ -11,7 +11,38 @@ FORMATOS_EVIDENCIA = {
     'JPEG': ('.jpg', 'image/jpeg'),
     'PNG': ('.png', 'image/png'),
     'WEBP': ('.webp', 'image/webp'),
+    'PDF': ('.pdf', 'application/pdf'),
 }
+FORMATOS_DOCUMENTO = ('PDF',)
+# Contenido activo que un acta o informe no necesita y que puede usarse para
+# atacar a quien abre el archivo: se rechaza (RNF-017).
+MARCAS_PDF_ACTIVO = (b'/JavaScript', b'/JS', b'/Launch', b'/EmbeddedFile', b'/RichMedia', b'/XFA')
+
+
+def _es_pdf(archivo):
+    archivo.seek(0)
+    cabecera = archivo.read(1024)
+    archivo.seek(0)
+    return isinstance(cabecera, bytes) and cabecera.lstrip().startswith(b'%PDF-')
+
+
+def _validar_pdf(archivo):
+    archivo.seek(0)
+    contenido = archivo.read()
+    archivo.seek(0)
+    if b'%%EOF' not in contenido[-2048:]:
+        raise ValidationError('El documento PDF está incompleto o dañado.')
+    if any(marca in contenido for marca in MARCAS_PDF_ACTIVO):
+        raise ValidationError(
+            'El PDF contiene contenido activo (scripts, archivos incrustados o acciones automáticas) '
+            'y no se acepta como evidencia.'
+        )
+    return {
+        'nombre_archivo': os.path.basename((archivo.name or '').replace('\\', '/')),
+        'formato': 'PDF',
+        'mime_type': 'application/pdf',
+        'tamano_bytes': archivo.size,
+    }
 
 
 def validar_archivo_evidencia(archivo):
@@ -23,6 +54,14 @@ def validar_archivo_evidencia(archivo):
         raise ValidationError(
             f'Cada fotografía debe pesar como máximo {limite_mib:g} MiB.'
         )
+
+    # RF-012: además de fotografías se aceptan documentos (actas, informes) en PDF.
+    if 'PDF' in getattr(settings, 'EVIDENCE_ALLOWED_DOCUMENTS', ()) and _es_pdf(archivo):
+        metadatos = _validar_pdf(archivo)
+        from sgr_app.services.antivirus import escanear_archivo
+
+        metadatos['antivirus'] = escanear_archivo(archivo)
+        return metadatos
 
     try:
         archivo.seek(0)
@@ -52,11 +91,14 @@ def validar_archivo_evidencia(archivo):
             f'Formato de imagen no permitido. Formatos aceptados: {permitidos}.'
         )
 
+    from sgr_app.services.antivirus import escanear_archivo
+
     return {
         'nombre_archivo': os.path.basename((archivo.name or '').replace('\\', '/')),
         'formato': formato,
         'mime_type': FORMATOS_EVIDENCIA.get(formato, ('', ''))[1],
         'tamano_bytes': archivo.size,
+        'antivirus': escanear_archivo(archivo),
     }
 
 
@@ -108,19 +150,31 @@ def _sanear_imagen(archivo, formato):
 
 def metadatos_archivo_evidencia(archivo, subido_por):
     metadatos = validar_archivo_evidencia(archivo)
+    es_documento = metadatos['formato'] in FORMATOS_DOCUMENTO
     if not getattr(archivo, '_sgr_saneado', False):
-        _sanear_imagen(archivo, metadatos['formato'])
+        if not es_documento:
+            _sanear_imagen(archivo, metadatos['formato'])
         archivo._sgr_saneado = True
         archivo._sgr_sha256 = sha256_archivo(archivo)
     metadatos['tamano_bytes'] = archivo.size
     metadatos['sha256'] = archivo._sgr_sha256
-    metadatos['exif_eliminado'] = True
+    metadatos['exif_eliminado'] = not es_documento
     if not getattr(archivo, '_sgr_storage_name_set', False):
         extension = FORMATOS_EVIDENCIA[metadatos['formato']][0]
         archivo.name = f'{uuid.uuid4().hex}{extension}'
         archivo._sgr_storage_name_set = True
     metadatos['subido_por'] = subido_por.get_username() if subido_por else None
     return metadatos
+
+
+def campos_archivo_evidencia(archivo, subido_por):
+    """Campos para crear una Evidencia a partir de un archivo subido.
+
+    Las imágenes van en `archivo_foto`; los documentos PDF, en `archivo`.
+    """
+    metadatos = metadatos_archivo_evidencia(archivo, subido_por)
+    campo = 'archivo' if metadatos['formato'] in FORMATOS_DOCUMENTO else 'archivo_foto'
+    return {campo: archivo, 'metadatos': metadatos}
 
 
 # CU-29 (A3): al registrar una actividad se adjuntan hasta tres fotografías.

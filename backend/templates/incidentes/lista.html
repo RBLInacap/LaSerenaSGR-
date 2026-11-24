@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div>
         <span class="badge bg-white text-danger text-uppercase fw-bold mb-1">Ley 21.663 · Ciberseguridad</span>
-        <h3 class="fw-black mb-0 text-white">Incidentes de seguridad</h3>
+        <h1 class="h3 fw-black mb-0 text-white">Incidentes de seguridad</h1>
         <small class="text-white-50">Registro, seguimiento y plazos de reporte al CSIRT Nacional (alerta temprana 3 h · actualización 72 h · informe final 15 días).</small>
       </div>
       {% if puede_gestionar %}<a href="{% url 'web_incidente_crear' %}" class="btn btn-light fw-semibold"><i class="bi bi-plus-lg"></i> Registrar incidente</a>{% endif %}
@@ -19,11 +19,11 @@
 
   <div class="card border-0 shadow-sm">
     <div class="card-body">
-      <h5 class="fw-bold">Incidentes</h5>
+      <h2 class="h5 fw-bold">Incidentes</h2>
       {% if incidentes %}
       <div class="table-responsive">
         <table class="table table-sm align-middle">
-          <thead><tr><th>Código</th><th>Incidente</th><th>Severidad</th><th>Estado</th><th>Detectado</th><th>Plazos de reporte</th><th></th></tr></thead>
+          <thead><tr><th>Código</th><th>Incidente</th><th>Severidad</th><th>Estado</th><th>Detectado</th><th>Plazos de reporte</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>
           {% for incidente in incidentes %}
             <tr>
@@ -51,12 +51,12 @@
 
   <div class="card border-0 shadow-sm">
     <div class="card-body">
-      <h5 class="fw-bold">Eventos de seguridad detectados</h5>
+      <h2 class="h5 fw-bold">Eventos de seguridad detectados</h2>
       <p class="small text-secondary">Bloqueos por fuerza bruta, accesos denegados repetidos e intentos de alterar la auditoría. Cada uno se alertó por correo; si alguno es un incidente, regístralo.</p>
       {% if eventos %}
       <div class="table-responsive">
         <table class="table table-sm align-middle">
-          <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>IP</th><th></th></tr></thead>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th><th>IP</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>
           {% for evento in eventos %}
             <tr>

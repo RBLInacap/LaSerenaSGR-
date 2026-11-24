@@ -6,7 +6,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div>
         <span class="badge bg-white text-danger text-uppercase fw-bold mb-1">{{ incidente.codigo }} · {{ incidente.get_estado_display }}</span>
-        <h3 class="fw-black mb-0 text-white">{{ incidente.titulo }}</h3>
+        <h1 class="h3 fw-black mb-0 text-white">{{ incidente.titulo }}</h1>
         <small class="text-white-50">Detectado el {{ incidente.detectado_en|date:"d/m/Y H:i" }} · {{ incidente.get_categoria_display }} · Severidad {{ incidente.get_severidad_display|lower }}</small>
       </div>
       <div class="d-flex gap-2">
@@ -18,7 +18,7 @@
 
   <div class="card border-0 shadow-sm">
     <div class="card-body">
-      <h5 class="fw-bold">Reporte al CSIRT Nacional</h5>
+      <h2 class="h5 fw-bold">Reporte al CSIRT Nacional</h2>
       {% if incidente.requiere_reporte %}
       <ul class="list-group mb-3">
         {% for hito in hitos %}
@@ -47,7 +47,7 @@
 
   <div class="card border-0 shadow-sm">
     <div class="card-body">
-      <h5 class="fw-bold">Datos del incidente</h5>
+      <h2 class="h5 fw-bold">Datos del incidente</h2>
       {% if puede_gestionar %}
       <form method="post" novalidate>
         {% csrf_token %}<input type="hidden" name="operacion" value="actualizar">
@@ -68,7 +68,7 @@
 
   <div class="card border-0 shadow-sm">
     <div class="card-body">
-      <h5 class="fw-bold">Bitácora de acciones</h5>
+      <h2 class="h5 fw-bold">Bitácora de acciones</h2>
       {% if acciones %}
       <ul class="list-unstyled">
         {% for accion in acciones %}
@@ -79,13 +79,14 @@
       {% if puede_gestionar %}
       <form method="post">
         {% csrf_token %}<input type="hidden" name="operacion" value="accion">
+        <label class="form-label small fw-semibold" for="{{ form_accion.texto.id_for_label }}">Nueva acción para la bitácora</label>
         {{ form_accion.texto }}
         {% for error in form_accion.texto.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         <button class="btn btn-outline-danger btn-sm mt-2">Agregar a la bitácora</button>
       </form>
       {% endif %}
       {% if eventos_asociados %}
-      <h6 class="fw-bold mt-4">Eventos de seguridad asociados</h6>
+      <h3 class="h6 fw-bold mt-4">Eventos de seguridad asociados</h3>
       <ul class="small">{% for evento in eventos_asociados %}<li>{{ evento.creado_en|date:"d/m/Y H:i" }} · {{ evento.get_tipo_display }} · IP {{ evento.ip_origen|default:"-" }}</li>{% endfor %}</ul>
       {% endif %}
     </div>

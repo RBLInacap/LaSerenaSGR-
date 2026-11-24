@@ -59,7 +59,11 @@ from sgr_app.services.calculos import (
     calcular_resumen_delegacion,
     calcular_resumen_comunal,
 )
-from sgr_app.services.evidencias import metadatos_archivo_evidencia, validar_archivo_evidencia
+from sgr_app.services.evidencias import (
+    campos_archivo_evidencia,
+    metadatos_archivo_evidencia,
+    validar_archivo_evidencia,
+)
 
 
 def registrar_evento_auditoria(request, usuario, accion, entidad, identificador, val_ant=None, val_nuevo=None):
@@ -946,11 +950,10 @@ class ActividadViewSet(BajaLogicaMixin, ConcurrenciaAPIMixin, viewsets.ModelView
         evidencias = [
             Evidencia.objects.create(
                 actividad=actividad,
-                archivo_foto=foto,
                 url_foto_simulada=url,
                 subido_por=request.user,
-                metadatos=metadatos_archivo_evidencia(foto, request.user) if foto else None,
                 estado=Evidencia.Estado.PENDIENTE,
+                **(campos_archivo_evidencia(foto, request.user) if foto else {'metadatos': None}),
             )
             for foto, url in casillas
             if foto or url

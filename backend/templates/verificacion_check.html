@@ -13,20 +13,20 @@
           </span>
           <span class="text-white-50 small">Botón exclusivo "Check" para Delegados y Verificadores</span>
         </div>
-        <h3 class="fw-black mb-1 text-white">Bandeja de Validación de Fotografías y Evidencias</h3>
+        <h1 class="h3 fw-black mb-1 text-white">Bandeja de Validación de Fotografías y Evidencias</h1>
         <small class="text-white-50">Cada evidencia tiene un código alfanumérico único e inmutable (ej. ORC711). Solo las fotos <strong class="text-white">APROBADAS</strong> suman al semáforo.</small>
       </div>
 
       <!-- Filtros -->
       <form method="GET" class="d-flex flex-wrap align-items-center gap-2">
-        <select name="delegacion_id" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
+        <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
           <option value="" {% if not delegacion_filtro %}selected{% endif %}>Todas las Delegaciones</option>
           {% for d in delegaciones %}
             <option value="{{ d.id }}" {% if delegacion_filtro == d.id %}selected{% endif %}>{{ d.nombre }}</option>
           {% endfor %}
         </select>
 
-        <select name="estado" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
+        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
           <option value="TODOS" {% if estado_filtro == 'TODOS' %}selected{% endif %}>Todos los Estados</option>
           <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' or not estado_filtro %}selected{% endif %}>Pendientes de Validación</option>
           <option value="APROBADA" {% if estado_filtro == 'APROBADA' %}selected{% endif %}>Aprobadas (Check)</option>
@@ -53,7 +53,14 @@
         <div class="card shadow-sm border h-100 overflow-hidden d-flex flex-column bg-white" id="evidencia-{{ ev.pk }}">
           <!-- Imagen y Badges -->
           <div class="position-relative bg-light" style="height: 200px;">
+            {% if ev.es_documento %}
+            <a href="{{ ev.get_foto_url }}" target="_blank" rel="noopener" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-danger text-decoration-none">
+              <i class="bi bi-file-earmark-pdf display-4" aria-hidden="true"></i>
+              <span class="fw-semibold">Abrir documento PDF</span>
+            </a>
+            {% else %}
             <img src="{{ ev.get_foto_url }}" class="w-100 h-100 object-fit-cover" alt="Fotografía principal de la evidencia {{ ev.codigo_verificador }}{% if ev.actividad.item_medicion %} — {{ ev.actividad.item_medicion.nombre_item }}{% endif %}">
+            {% endif %}
             <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75 text-warning border border-warning font-monospace fs-6 shadow-sm">
               ID: {{ ev.codigo_verificador }}
             </span>
@@ -133,11 +140,11 @@
         </div>
       </div>
 
-      <div class="modal fade" id="modalCorreccion{{ ev.id }}" tabindex="-1">
+      <div class="modal fade" id="modalCorreccion{{ ev.id }}" tabindex="-1" aria-labelledby="lblCorreccion{{ ev.id }}">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h5 class="modal-title fw-bold text-warning-emphasis">Solicitar corrección {{ ev.codigo_verificador }}</h5>
+              <h2 class="h5 modal-title fw-bold text-warning-emphasis" id="lblCorreccion{{ ev.id }}">Solicitar corrección {{ ev.codigo_verificador }}</h2>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
@@ -157,19 +164,19 @@
       </div>
 
       <!-- Modal de Rechazo -->
-      <div class="modal fade" id="modalRechazo{{ ev.id }}" tabindex="-1">
+      <div class="modal fade" id="modalRechazo{{ ev.id }}" tabindex="-1" aria-labelledby="lblRechazo{{ ev.id }}">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h5 class="modal-title fw-bold text-danger">Rechazar Evidencia {{ ev.codigo_verificador }}</h5>
-              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+              <h2 class="h5 modal-title fw-bold text-danger" id="lblRechazo{{ ev.id }}">Rechazar Evidencia {{ ev.codigo_verificador }}</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
               {% csrf_token %}
               <input type="hidden" name="decision" value="RECHAZADA">
               <div class="modal-body small">
-                <p class="text-secondary">Indique el motivo técnico del rechazo:</p>
-                <textarea name="observacion" class="form-control border" rows="3" required placeholder="Motivo del rechazo..."></textarea>
+                <label class="form-label text-secondary" for="motivoRechazo{{ ev.id }}">Indique el motivo técnico del rechazo:</label>
+                <textarea id="motivoRechazo{{ ev.id }}" name="observacion" class="form-control border" rows="3" required placeholder="Motivo del rechazo..."></textarea>
               </div>
               <div class="modal-footer border-top bg-light">
                 <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -182,7 +189,7 @@
     {% empty %}
       <div class="col-12 text-center text-secondary py-5">
         <i class="bi bi-camera fs-1 mb-2"></i>
-        <h5>No hay evidencias registradas para este filtro</h5>
+        <h2 class="h5">No hay evidencias registradas para este filtro</h2>
       </div>
     {% endfor %}
   </div>

@@ -101,7 +101,7 @@ Panel Territorial del delegado. Contexto: territorial = services.panel_territori
         </div>
         <div class="card-body p-0">
           {% if territorial.puntos_mapa %}
-            <div id="mapa-territorial" style="height: 320px;" role="img"
+            <div id="mapa-territorial" style="height: 320px;" role="region"
                  aria-label="Mapa con {{ territorial.puntos_mapa|length }} solicitudes geolocalizadas de la delegación"></div>
             {{ territorial.puntos_mapa|json_script:"puntos-mapa-territorial" }}
           {% else %}
@@ -172,7 +172,7 @@ Panel Territorial del delegado. Contexto: territorial = services.panel_territori
     </div>
     <div class="col-12 col-lg-6">
       <div class="card shadow-sm border-0 h-100 border-start border-warning border-4">
-        <div class="card-header bg-white"><h3 class="h6 fw-bold mb-0">Vencen en los próximos 3 días</h3></div>
+        <div class="card-header bg-white"><h3 class="h6 fw-bold mb-0">Vencen en los próximos {{ territorial.dias_aviso }} días</h3></div>
         <ul class="list-group list-group-flush">
           {% for c in territorial.proximos_vencer %}
           <li class="list-group-item">

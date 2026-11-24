@@ -8,7 +8,7 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <span class="badge text-bg-danger mb-2">Actividad Diaria</span>
-      <h2 class="fw-bold mb-1">Registrar actividad</h2>
+      <h1 class="h2 fw-bold mb-1">Registrar actividad</h1>
       <p class="text-secondary mb-0">Selecciona un solicitante registrado y completa los datos de la atención.</p>
     </div>
     <a href="{% url 'web_registrar_solicitante' %}" class="btn btn-outline-danger">
@@ -133,12 +133,12 @@
       </div>
       <div class="col-12">
         <label class="form-label fw-semibold" for="fotos">Fotografías de respaldo</label>
-        <input id="fotos" name="fotos" type="file" accept="image/*" multiple class="form-control">
+        <input id="fotos" name="fotos" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
         <small class="text-muted">Puedes adjuntar varias imágenes y quitar cualquiera antes de guardar.</small>
         <div id="photoPreview" class="d-flex flex-wrap gap-2 mt-3"></div>
       </div>
       <div class="col-12">
-        <h5 class="fw-semibold mb-1">Compromiso para el Tubo de Trabajo</h5>
+        <h2 class="h5 fw-semibold mb-1">Compromiso para el Tubo de Trabajo</h2>
         <p class="text-secondary small mb-0">Cada actividad puede incluir un compromiso de seguimiento opcional en el mismo registro.</p>
       </div>
       <div class="col-12">
@@ -495,9 +495,15 @@
         image.alt = file.name;
         image.className = 'rounded';
         image.style.cssText = 'width:76px;height:76px;object-fit:cover';
-        const reader = new FileReader();
-        reader.onload = event => { image.src = event.target.result; };
-        reader.readAsDataURL(file);
+        if ((file.type || '').startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = event => { image.src = event.target.result; };
+          reader.readAsDataURL(file);
+        } else {
+          // Documento PDF (RF-012): se muestra un ícono en lugar de la vista previa.
+          image.src = '/static/img/evidencia_terreno_placeholder.svg';
+          image.alt = 'Documento ' + file.name;
+        }
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'btn btn-danger btn-sm position-absolute top-0 end-0 p-0 px-1';

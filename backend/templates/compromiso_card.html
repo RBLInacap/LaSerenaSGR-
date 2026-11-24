@@ -42,14 +42,14 @@
   {% if item.puede_gestionar and item.estado_tablero != 'REALIZADO' %}
     <form method="POST" action="{% url 'web_cambiar_estado_compromiso' item.id %}" class="mt-2 pt-2 border-top">
       {% csrf_token %}
-      <select name="estado" class="form-select form-select-sm bg-white text-dark border fw-semibold mb-2" style="font-size: 0.75rem; background-color: #ffffff !important; color: #1e293b !important;" required>
+      <select name="estado" aria-label="Cambiar estado del compromiso #{{ item.id }}" class="form-select form-select-sm bg-white text-dark border fw-semibold mb-2" style="font-size: 0.75rem; background-color: #ffffff !important; color: #1e293b !important;" required>
         <option value="" selected disabled>Actualizar etapa...</option>
         <option value="PENDIENTE">Pendiente</option>
         <option value="EN_PROCESO">En proceso</option>
         <option value="REPROGRAMADO">Reprogramar</option>
         <option value="REALIZADO">Realizado (requiere evidencia aprobada)</option>
       </select>
-      <textarea name="observacion" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" placeholder="Observación obligatoria del cambio" required></textarea>
+      <textarea name="observacion" aria-label="Observación del cambio de estado del compromiso #{{ item.id }}" class="form-control form-control-sm mb-2" rows="2" maxlength="2000" placeholder="Observación obligatoria del cambio" required></textarea>
       <button type="submit" class="btn btn-sm btn-outline-primary w-100">Guardar cambio y auditoría</button>
     </form>
   {% endif %}
@@ -60,23 +60,23 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable text-start">
     <div class="modal-content bg-dark text-light border-secondary">
       <div class="modal-header border-secondary">
-        <h5 class="modal-title fw-bold text-light" id="lblEditar{{ item.id }}">
+        <h2 class="h5 modal-title fw-bold text-light" id="lblEditar{{ item.id }}">
           <i class="bi bi-pencil-square text-warning me-2"></i>Editar Compromiso #{{ item.id }}
-        </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </h2>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <form method="POST" action="{% url 'web_editar_compromiso' item.id %}" enctype="multipart/form-data">
         {% csrf_token %}
         <div class="modal-body small">
           <div class="mb-3">
-            <label class="form-label text-secondary fw-bold text-uppercase">Solicitante (Vecino u Organización)</label>
-            <input type="text" name="solicitante" value="{{ item.solicitante }}" class="form-control bg-black text-light border-secondary" required>
+            <label for="card-editar-solicitante-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Solicitante (Vecino u Organización)</label>
+            <input id="card-editar-solicitante-{{ item.id }}" type="text" name="solicitante" value="{{ item.solicitante }}" class="form-control bg-black text-light border-secondary" required>
           </div>
 
           <div class="row g-3 mb-3">
             <div class="col-md-6">
-              <label class="form-label text-secondary fw-bold text-uppercase">Delegación</label>
-              <select name="delegacion_id" class="form-select bg-black text-light border-secondary" required>
+              <label for="card-editar-delegacion-id-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Delegación</label>
+              <select id="card-editar-delegacion-id-{{ item.id }}" name="delegacion_id" class="form-select bg-black text-light border-secondary" required>
                 {% for d in delegaciones %}
                   <option value="{{ d.id }}" {% if item.delegacion_id == d.id %}selected{% endif %}>{{ d.nombre }} ({{ d.codigo }})</option>
                 {% endfor %}
@@ -84,8 +84,8 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label text-secondary fw-bold text-uppercase">Responsable Asignado</label>
-              <select name="responsable_id" class="form-select bg-black text-light border-secondary" required>
+              <label for="card-editar-responsable-id-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Responsable Asignado</label>
+              <select id="card-editar-responsable-id-{{ item.id }}" name="responsable_id" class="form-select bg-black text-light border-secondary" required>
                 {% for u in usuarios_terreno %}
                   <option value="{{ u.id }}" {% if item.responsable_id == u.id %}selected{% endif %}>
                     {{ u.get_full_name|default:u.username }} ({{ u.delegacion.codigo|default:'Central' }})
@@ -97,13 +97,13 @@
 
           <div class="row g-3 mb-3">
             <div class="col-md-6">
-              <label class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
-              <input type="date" name="fecha_comprometida" value="{{ item.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control bg-black text-light border-secondary" required>
+              <label for="card-editar-fecha-comprometida-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Fecha Comprometida (período activo)</label>
+              <input id="card-editar-fecha-comprometida-{{ item.id }}" type="date" name="fecha_comprometida" value="{{ item.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control bg-black text-light border-secondary" required>
             </div>
 
             <div class="col-md-6">
-              <label class="form-label text-secondary fw-bold text-uppercase">Actividad asociada</label>
-              <select name="actividad_id" class="form-select bg-black text-light border-secondary">
+              <label for="card-editar-actividad-id-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Actividad asociada</label>
+              <select id="card-editar-actividad-id-{{ item.id }}" name="actividad_id" class="form-select bg-black text-light border-secondary">
                 <option value="">Sin cambios</option>
                 {% for actividad in actividades %}
                   <option value="{{ actividad.id }}" {% if item.actividad_id == actividad.id %}selected{% endif %}>
@@ -115,18 +115,18 @@
           </div>
 
           <div class="mb-3">
-            <label class="form-label text-secondary fw-bold text-uppercase">Área de Apoyo</label>
-            <input type="text" name="area_apoyo" value="{{ item.area_apoyo }}" class="form-control bg-black text-light border-secondary">
+            <label for="card-editar-area-apoyo-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Área de Apoyo</label>
+            <input id="card-editar-area-apoyo-{{ item.id }}" type="text" name="area_apoyo" value="{{ item.area_apoyo }}" class="form-control bg-black text-light border-secondary">
           </div>
 
           <div class="mb-3">
-            <label class="form-label text-secondary fw-bold text-uppercase">Descripción del Requerimiento</label>
-            <textarea name="descripcion" rows="3" class="form-control bg-black text-light border-secondary" required>{{ item.descripcion }}</textarea>
+            <label for="card-editar-descripcion-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Descripción del Requerimiento</label>
+            <textarea id="card-editar-descripcion-{{ item.id }}" name="descripcion" rows="3" class="form-control bg-black text-light border-secondary" required>{{ item.descripcion }}</textarea>
           </div>
 
           <div class="mb-3">
-            <label class="form-label text-secondary fw-bold text-uppercase">Agregar o cambiar fotografías</label>
-            <input type="file" name="fotos" accept="image/*" multiple class="form-control bg-black text-light border-secondary">
+            <label for="card-editar-fotos-{{ item.id }}" class="form-label text-secondary fw-bold text-uppercase">Agregar o cambiar fotografías</label>
+            <input id="card-editar-fotos-{{ item.id }}" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control bg-black text-light border-secondary">
             <div class="form-check mt-2">
               <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotos{{ item.id }}">
               <label class="form-check-label text-secondary" for="reemplazarFotos{{ item.id }}">Reemplazar las fotografías actuales</label>
@@ -151,7 +151,7 @@
       <form method="POST" action="{% url 'web_anular_compromiso' item.id %}">
         {% csrf_token %}
         <div class="modal-header">
-          <h5 class="modal-title" id="lblAnular{{ item.id }}">Anular compromiso #{{ item.id }}</h5>
+          <h2 class="h5 modal-title" id="lblAnular{{ item.id }}">Anular compromiso #{{ item.id }}</h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
         <div class="modal-body">

@@ -7,7 +7,7 @@
       <span class="badge text-white fw-bold px-2 py-1" style="background-color: var(--carmesi-la-serena);">DIDECO / Gestión Social</span>
       <span class="text-white-50 small">Trazabilidad y Protección de Datos (Ley 19.628)</span>
     </div>
-    <h3 class="fw-black mb-0 text-white">Seguimiento de Casos y Atenciones Sociales</h3>
+    <h1 class="h3 fw-black mb-0 text-white">Seguimiento de Casos y Atenciones Sociales</h1>
     <small class="text-white-50">Registro de hasta tres gestiones secuenciales para un mismo caso o persona sin duplicar el expediente principal.</small>
   </div>
   {% if messages %}
@@ -21,9 +21,38 @@
     </div>
   {% endif %}
 
+  <section class="card p-4 shadow-sm border-0" aria-labelledby="titulo-estadisticas-sociales">
+    <h2 id="titulo-estadisticas-sociales" class="h5 fw-bold mb-3">Estadísticas de atención social</h2>
+    <div class="row g-2 text-center">
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Casos</span><strong class="fs-5">{{ estadisticas_sociales.casos_total }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Abiertos</span><strong class="fs-5">{{ estadisticas_sociales.casos_abiertos }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Gestiones</span><strong class="fs-5">{{ estadisticas_sociales.gestiones_total }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Validadas</span><strong class="fs-5 text-success">{{ estadisticas_sociales.validadas }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Requieren visita</span><strong class="fs-5">{{ estadisticas_sociales.requieren_visita }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Etapas 1 / 2 / 3</span><strong class="fs-6">{{ estadisticas_sociales.por_etapa.0 }} / {{ estadisticas_sociales.por_etapa.1 }} / {{ estadisticas_sociales.por_etapa.2 }}</strong></div></div>
+    </div>
+    {% if estadisticas_sociales.por_tipo %}
+      <div class="table-responsive mt-3">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="small">Gestiones por tipo y subatención (cada gestión cuenta una sola vez).</caption>
+          <thead><tr><th scope="col">Tipo de atención</th><th scope="col">Subatención</th><th scope="col" class="text-end">Gestiones</th></tr></thead>
+          <tbody>
+            {% for fila in estadisticas_sociales.por_tipo %}
+              <tr><td>{{ fila.tipo_atencion }}</td><td>{{ fila.subatencion|default:"—" }}</td><td class="text-end fw-semibold">{{ fila.total }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+    <div class="mt-3 d-flex flex-wrap gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="?formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Exportar CSV</a>
+      <a class="btn btn-sm btn-outline-secondary" href="?formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Exportar Excel</a>
+    </div>
+  </section>
+
   {% if puede_crear_casos %}
     <section class="card p-4 shadow-sm border-0">
-      <h4 class="h5 fw-bold mb-3">Abrir caso social</h4>
+      <h2 class="h5 fw-bold mb-3">Abrir caso social</h2>
       <form method="post" class="row g-3">
         {% csrf_token %}
         <input type="hidden" name="action" value="crear_caso">
@@ -48,7 +77,7 @@
           <div class="d-flex justify-content-between align-items-start mb-3">
             <div>
               <span class="badge bg-dark font-monospace">{{ c.codigo_caso }}</span>
-              <h5 class="fw-bold text-dark mt-1 mb-0">{{ c.persona_anonimizada }}</h5>
+              <h2 class="h5 fw-bold text-dark mt-1 mb-0">{{ c.persona_anonimizada }}</h2>
               <small class="text-secondary">Delegación: {{ c.delegacion.nombre }} &bull; Apertura: {{ c.fecha_apertura|date:"d/m/Y" }}</small>
             </div>
             <span class="badge {% if c.cerrado %}bg-success{% else %}bg-warning text-dark{% endif %}">
@@ -74,18 +103,33 @@
                     Beneficio entregado: <strong>{{ at.fecha_entrega_beneficio|date:"d/m/Y" }}</strong>
                   {% endif %}
                   &bull; Resultado: <strong class="text-success">{{ at.resultado }}</strong>
+                  {% if at.requiere_visita %}&bull; <span class="badge bg-info-subtle text-dark border">Requiere visita</span>{% endif %}
                 </div>
+                {% if at.actividad %}
+                  <div class="small mt-1">
+                    <span class="font-monospace text-secondary">{{ at.actividad.codigo_registro }}</span>
+                    {% with estado=at.estado_validacion %}
+                      {% if estado == 'APROBADA' %}<span class="badge badge-verde ms-1">Validada</span>
+                      {% elif estado == 'PENDIENTE' %}<span class="badge bg-warning text-dark ms-1">En revisión</span>
+                      {% elif estado == 'CORRECCION' %}<span class="badge bg-warning-subtle text-dark border ms-1">Requiere corrección</span>
+                      {% elif estado == 'RECHAZADA' %}<span class="badge badge-rojo ms-1">Rechazada</span>
+                      {% else %}<span class="badge bg-light text-secondary border ms-1">Sin evidencia</span>{% endif %}
+                    {% endwith %}
+                    {% for ev in at.actividad.evidencias.all %}<span class="font-monospace small text-secondary ms-1">{{ ev.codigo_verificador }}</span>{% endfor %}
+                    {% if at.actividad.compromiso_agenda_id %}<a class="ms-1" href="{% url 'web_tubo' %}#compromiso-{{ at.actividad.compromiso_agenda_id }}">Compromiso #{{ at.actividad.compromiso_agenda_id }}</a>{% endif %}
+                  </div>
+                {% endif %}
               </div>
             {% empty %}
               <div class="text-secondary small">Sin gestiones registradas aún.</div>
             {% endfor %}
           </div>
           {% if not c.cerrado and c.atenciones.count < 3 %}
-            <form method="post" class="border-top mt-3 pt-3">
+            <form method="post" class="border-top mt-3 pt-3" enctype="multipart/form-data">
               {% csrf_token %}
               <input type="hidden" name="action" value="registrar_atencion">
               <input type="hidden" name="caso_id" value="{{ c.pk }}">
-              <h6 class="fw-bold">Registrar etapa {{ c.atenciones.count|add:1 }}</h6>
+              <h3 class="h6 fw-bold">Registrar etapa {{ c.atenciones.count|add:1 }}</h3>
               <div class="row g-2">
                 <div class="col-12 col-md-4">
                   <label class="form-label" for="tipo-{{ c.pk }}">Tipo de atención</label>
@@ -126,6 +170,52 @@
                   <input class="form-control" type="date" id="fecha-gestion-{{ c.pk }}"
                          name="fecha_gestion" {% if c.atenciones.count == 0 %}min="{{ hoy|date:'Y-m-d' }}"{% else %}max="{{ hoy|date:'Y-m-d' }}"{% endif %} required>
                 </div>
+                <div class="col-12 col-md-5">
+                  <label class="form-label" for="item-{{ c.pk }}">Ítem de medición</label>
+                  <select class="form-select" id="item-{{ c.pk }}" name="item_medicion_id">
+                    <option value="">Sin ítem (no suma a metas)</option>
+                    {% for item in items_medicion %}<option value="{{ item.pk }}">{{ item.nombre_item }}</option>{% endfor %}
+                  </select>
+                </div>
+                <div class="col-12 col-md-7">
+                  <label class="form-label" for="fotos-{{ c.pk }}">Evidencias de respaldo (hasta 3)</label>
+                  <input class="form-control" type="file" id="fotos-{{ c.pk }}" name="fotos" multiple accept="image/jpeg,image/png,image/webp,application/pdf">
+                  <div class="form-text">Cada archivo recibe su código verificador y queda pendiente de validación.</div>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-3">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="visita-{{ c.pk }}" name="requiere_visita">
+                    <label class="form-check-label" for="visita-{{ c.pk }}">Requiere visita</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input ingreso-tubo-check" type="checkbox" id="tubo-{{ c.pk }}" name="ingreso_tubo" data-objetivo="tubo-campos-{{ c.pk }}">
+                    <label class="form-check-label" for="tubo-{{ c.pk }}">Ingresar al tubo de trabajo</label>
+                  </div>
+                </div>
+                <div class="col-12 row g-2 m-0 p-0 d-none" id="tubo-campos-{{ c.pk }}">
+                  <div class="col-12 col-md-4">
+                    <label class="form-label" for="tubo-fecha-{{ c.pk }}">Fecha comprometida</label>
+                    <input class="form-control" type="date" id="tubo-fecha-{{ c.pk }}" name="compromiso_fecha" min="{{ hoy|date:'Y-m-d' }}" {% if fecha_max_compromiso %}max="{{ fecha_max_compromiso|date:'Y-m-d' }}"{% endif %}>
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <label class="form-label" for="tubo-territorio-{{ c.pk }}">Territorio</label>
+                    <select class="form-select" id="tubo-territorio-{{ c.pk }}" name="compromiso_territorio">
+                      <option value="">Selecciona un territorio...</option>
+                      {% for territorio in territorios %}<option value="{{ territorio }}">{{ territorio }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-12 col-md-4">
+                    <label class="form-label" for="tubo-area-{{ c.pk }}">Área de apoyo</label>
+                    <select class="form-select" id="tubo-area-{{ c.pk }}" name="compromiso_area_apoyo">
+                      <option value="">Selecciona un área...</option>
+                      {% for area in areas_apoyo %}<option value="{{ area }}">{{ area }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="tubo-desc-{{ c.pk }}">Descripción del compromiso</label>
+                    <textarea class="form-control" id="tubo-desc-{{ c.pk }}" name="compromiso_descripcion" rows="2"></textarea>
+                  </div>
+                </div>
                 <div class="col-12">
                   <button type="submit" class="btn btn-outline-danger btn-sm" {% if not tipos_atencion %}disabled{% endif %}>Guardar gestión</button>
                 </div>
@@ -164,6 +254,17 @@
 
     tipoSelect.addEventListener('change', actualizarSubatenciones);
     actualizarSubatenciones();
+  });
+</script>
+<script>
+  document.querySelectorAll('.ingreso-tubo-check').forEach((check) => {
+    const campos = document.getElementById(check.dataset.objetivo);
+    const actualizar = () => {
+      campos.classList.toggle('d-none', !check.checked);
+      campos.querySelectorAll('input[type=date], select').forEach((campo) => { campo.required = check.checked; });
+    };
+    check.addEventListener('change', actualizar);
+    actualizar();
   });
 </script>
 {% endblock %}

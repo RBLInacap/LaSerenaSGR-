@@ -52,7 +52,7 @@
         </span>
       </li>
       {% empty %}
-      <li class="list-group-item text-secondary">Ningún compromiso vence en los próximos 3 días.</li>
+      <li class="list-group-item text-secondary">Ningún compromiso vence en los próximos {{ vencimientos.dias }} días.</li>
       {% endfor %}
     </ul>
     <div class="card-footer bg-white">

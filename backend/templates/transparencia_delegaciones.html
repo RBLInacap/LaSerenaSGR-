@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Delegaciones municipales | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="badge bg-white text-danger text-uppercase align-self-start">Transparencia</span>
+    <h1 class="h3 fw-bold text-white mt-2 mb-0">Delegaciones municipales de La Serena</h1>
+    <p class="text-white-50 mb-0">
+      Cartera de servicios, horarios, contactos y resultados de gestión{% if periodo %} del {{ periodo.nombre }}{% endif %}.
+      Actualizado el {{ generado|date:"d/m/Y H:i" }}.
+    </p>
+  </section>
+
+  <div class="row g-4">
+    {% for fila in delegaciones %}
+      {% with d=fila.delegacion r=fila.resultados %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <article class="card p-4 shadow-sm border-0 h-100" aria-labelledby="delegacion-{{ d.pk }}">
+          <h2 id="delegacion-{{ d.pk }}" class="h5 fw-bold">{{ d.nombre }}</h2>
+          <dl class="small mb-3">
+            <dt>Dirección</dt><dd>{{ d.direccion|default:"Por informar" }}</dd>
+            <dt>Teléfono</dt><dd>{{ d.telefono|default:"Por informar" }}</dd>
+            <dt>Correo</dt><dd>{% if d.email %}<a href="mailto:{{ d.email }}">{{ d.email }}</a>{% else %}Por informar{% endif %}</dd>
+            <dt>Horario de atención</dt><dd>{{ d.horario_atencion|default:"Por informar" }}</dd>
+          </dl>
+          {% if r %}
+            <h3 class="h6 fw-bold">Resultados del período</h3>
+            <ul class="list-unstyled small mb-0">
+              <li>Solicitudes y actividades registradas: <strong>{{ r.solicitudes }}</strong></li>
+              <li>Compromisos con vecinos: <strong>{{ r.compromisos }}</strong></li>
+              <li>Compromisos realizados: <strong>{{ r.realizados }}</strong>{% if r.pct_realizados is not None %} ({{ r.pct_realizados }} %){% endif %}</li>
+            </ul>
+          {% endif %}
+        </article>
+      </div>
+      {% endwith %}
+    {% empty %}
+      <div class="col-12 text-secondary">No hay delegaciones publicadas.</div>
+    {% endfor %}
+  </div>
+
+  {% if servicios %}
+  <section class="card p-4 shadow-sm border-0">
+    <h2 class="h5 fw-bold mb-3">Cartera de servicios</h2>
+    <ul class="row list-unstyled mb-0">
+      {% for nombre, area in servicios %}<li class="col-12 col-md-6 small mb-1"><i class="bi bi-check2 text-danger me-1" aria-hidden="true"></i>{{ nombre }}{% if area %} <span class="text-secondary">({{ area }})</span>{% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  <p class="small text-secondary mb-0">Solo se publican datos institucionales y totales; no se muestran datos personales de vecinos ni de funcionarios.</p>
+</div>
+{% endblock %}

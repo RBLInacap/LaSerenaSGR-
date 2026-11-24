@@ -1,9 +1,10 @@
 import csv
+import logging
 from math import isfinite
 from django.shortcuts import render, redirect, get_object_or_404
 from django.core.paginator import Paginator
 from django.http import HttpResponse, JsonResponse
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.urls import reverse
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib import messages
@@ -57,7 +58,7 @@ from sgr_app.services.panel_territorial import (
 )
 from sgr_app.models import (
     AjusteIncentivo, ConceptoAjuste, Delegacion, Cargo, Area, Usuario, PeriodoMedicion, ItemMedicion,
-    Actividad, ComentarioActividad, Evidencia, CompromisoAgenda, CasoSocial, Solicitante,
+    Actividad, AtencionSocial, ComentarioActividad, Evidencia, CompromisoAgenda, CasoSocial, Solicitante,
     RegistroAuditoria, ObservacionCompromiso, CatalogoServicio,
     PasswordResetCode, TipoActividad, TipoAtencionSocial, SubatencionSocial,
     AlertaRevisada,
@@ -79,20 +80,16 @@ from sgr_app.services.calculos import (
 from sgr_app.services.evidencias import (
     MAX_FOTOS_POR_REGISTRO,
     MENSAJE_MAX_FOTOS,
+    campos_archivo_evidencia,
     metadatos_archivo_evidencia,
     validar_archivo_evidencia,
 )
 from sgr_app.validators import normalize_chilean_phone
 
-ACTIVIDAD_TERRITORIOS = (
-    'Sector Centro', 'El Milagro', 'La Pampa', 'Las Compañías',
-    'La Antena', 'Avenida del Mar', 'Sector Rural', 'Otro',
-)
-ACTIVIDAD_AREAS_APOYO = (
-    'Operaciones y Territorio', 'Alumbrado Público', 'Aseo y Ornato',
-    'DIDECO / Social', 'Tránsito y Transporte', 'Seguridad Ciudadana',
-    'Medio Ambiente', 'SECPLAN / Proyectos',
-)
+from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+
+logger_operacion = logging.getLogger('sgr.operacion')
+from sgr_app.services.exportacion import FORMATOS_EXPORTACION, respuesta_exportacion
 
 PASSWORD_RESET_CODE_TTL = timedelta(minutes=10)
 PASSWORD_RESET_RESEND_DELAY = timedelta(seconds=60)
@@ -305,11 +302,29 @@ def _puede_gestionar_compromiso(user, compromiso=None):
         return True
     if user.esta_limitado_a_delegacion:
         return bool(user.delegacion_id and compromiso and compromiso.delegacion_id == user.delegacion_id)
+    # HU-13 / HU-15: el Funcionario gestiona los compromisos de los que es
+    # responsable, ya sea que los haya creado él o que la jefatura se los haya
+    # asignado o reasignado.
     return bool(
         user.es_funcionario
         and compromiso
-        and compromiso.creado_por_id == user.pk
         and compromiso.responsable_id == user.pk
+    )
+
+
+def _puede_comentar_compromiso(user, compromiso=None):
+    """RF-035 / HU-24: comentan quienes gestionan el compromiso y los participantes
+    de la agenda compartida (quien lo creó y los funcionarios de su delegación)."""
+    if not compromiso or user.es_consulta:
+        return False
+    if _puede_gestionar_compromiso(user, compromiso):
+        return True
+    return bool(
+        user.es_funcionario
+        and (
+            compromiso.creado_por_id == user.pk
+            or (user.delegacion_id and compromiso.delegacion_id == user.delegacion_id)
+        )
     )
 
 
@@ -518,8 +533,15 @@ def web_ajustes_incentivo(request):
         detalle = ajustes_por_id.get(ajuste.pk, {})
         ajuste.efecto_pct = detalle.get('efecto_pct', 0)
         ajuste.resultado_pct = detalle.get('resultado_pct')
+    # Vista "Reclamos" de la matriz municipal: filtra por naturaleza del ajuste.
+    naturaleza = request.GET.get('naturaleza', '').strip().upper()
+    if naturaleza in ('POSITIVO', 'NEGATIVO'):
+        ajustes = [a for a in ajustes if a.es_negativo == (naturaleza == 'NEGATIVO')]
+    else:
+        naturaleza = ''
 
     return render(request, 'ajustes_incentivo.html', {
+        'naturaleza': naturaleza,
         'periodo': periodo,
         'periodos': periodos,
         'periodo_seleccionado': periodo_seleccionado,
@@ -993,6 +1015,35 @@ def web_semaforo(request):
         brecha_promedio = 0.0
         color_promedio = 'AMBAR'
 
+    formato = request.GET.get('formato', '').lower()
+    if formato in FORMATOS_EXPORTACION:
+        etiquetas_color = {'VERDE': 'Verde', 'AMBAR': 'Ámbar', 'ROJO': 'Rojo'}
+        return respuesta_exportacion(
+            formato,
+            'semaforo_al_dia',
+            'Semáforo de avance al día',
+            {
+                'periodo': periodo.nombre if periodo else 'sin período',
+                'delegacion': (
+                    delegacion_seleccionada.nombre if hasattr(delegacion_seleccionada, 'nombre')
+                    else delegacion_seleccionada or 'todas'
+                ),
+                'objetivo_al_dia_pct': meta_esperada_pct,
+            },
+            ['Cargo', 'Responsable', 'Delegación', 'Objetivo al día (%)', f'Umbral ámbar {umbral_ambar}% (%)',
+             'Avance real (%)', 'Brecha (pp)', 'Semáforo', 'Último registro', 'Días sin registro',
+             'Registros', 'Promedio diario'],
+            [
+                [
+                    f['area'], f['responsable'], f['delegacion'], f['objetivo_al_dia'], f['umbral_60'],
+                    f['avance_real'], f['brecha_pp'], etiquetas_color.get(f['color_semaforo'], f['color_semaforo']),
+                    f['ultimo_registro'].strftime('%d/%m/%Y') if f['ultimo_registro'] else '',
+                    f['dias_sin_registro'], f['total_registros'], f['promedio_diario'],
+                ]
+                for f in funcionarios_semaforo
+            ],
+        )
+
     return render(request, 'semaforo_al_dia.html', {
         'comunal': comunal,
         'periodo': periodo,
@@ -1421,6 +1472,35 @@ def web_reportes(request):
             ])
         return response
 
+    if request.GET.get('formato') == 'xlsx':
+        filas = []
+        for actividad in actividades:
+            filas.append([
+                actividad.pk,
+                actividad.codigo_registro,
+                actividad.fecha_actividad.strftime('%d/%m/%Y'),
+                actividad.funcionario.get_full_name() or actividad.funcionario.username,
+                actividad.delegacion.nombre,
+                actividad.item_medicion.nombre_item if actividad.item_medicion_id else '',
+                actividad.actividad_solicitud,
+                actividad.accion_ejecutada,
+                sum(e.estado == Evidencia.Estado.APROBADA for e in actividad.evidencias.all()),
+            ])
+        return respuesta_exportacion(
+            'xlsx',
+            'informe_sgr',
+            'Informe SGR',
+            {
+                'periodo': periodo.nombre if periodo else 'Todos',
+                'delegacion': delegacion_id, 'funcionario': funcionario_id, 'cargo': cargo_id,
+                'area': area_id, 'item': item_id, 'estado': estado or 'activos',
+                'fecha_desde': fecha_desde_texto, 'fecha_hasta': fecha_hasta_texto, 'busqueda': termino,
+            },
+            ['ID', 'Código', 'Fecha', 'Funcionario', 'Delegación', 'Ítem',
+             'Actividad/Solicitud', 'Acción', 'Evidencias aprobadas'],
+            filas,
+        )
+
     paginador = Paginator(actividades, 25)
     pagina = paginador.get_page(request.GET.get('page'))
     items = ItemMedicion.objects.filter(activo=True)
@@ -1559,16 +1639,37 @@ def web_personal(request):
                 key=lambda compromiso: compromiso.pk,
             )
 
-    areas_apoyo = [
-        'Operaciones y Territorio',
-        'Alumbrado Público',
-        'Aseo y Ornato',
-        'DIDECO / Social',
-        'Tránsito y Transporte',
-        'Seguridad Ciudadana',
-        'Medio Ambiente',
-        'SECPLAN / Proyectos'
-    ]
+    areas_apoyo = opciones_area_apoyo()
+
+    formato = request.GET.get('formato', '').lower()
+    if formato in FORMATOS_EXPORTACION and metricas and funcionario:
+        etiquetas_color = {'VERDE': 'Verde', 'AMBAR': 'Ámbar', 'ROJO': 'Rojo'}
+        filas = [
+            [
+                it['nombre'], it['formula'], it['meta'], it['ponderador'], it['avance_aprobado'],
+                it['evidencias_pendientes'], it['evidencias_correccion'], it['evidencias_rechazadas'],
+                it['cumplimiento_pct'], it['aporte_ponderado'],
+                etiquetas_color.get(it['semaforo'], it['semaforo']),
+            ]
+            for it in metricas['items']
+        ]
+        filas.append(['Total ponderado por ítems', '', '', '', '', '', '', '', '', metricas['total_ponderado_pct'], ''])
+        for ajuste in metricas['ajustes']:
+            filas.append([f"Ajuste: {ajuste['tipo']}", ajuste['motivo'], '', '', '', '', '', '', '', ajuste['efecto_pct'], ''])
+        filas.append(['Resultado ponderado personal', '', '', '', '', '', '', '', '', metricas['total_ajustado_pct'],
+                      etiquetas_color.get(metricas['semaforo_global'], metricas['semaforo_global'])])
+        return respuesta_exportacion(
+            formato,
+            f'ficha_{funcionario.username}',
+            f'Ficha personal: {metricas["nombre_completo"]}',
+            {
+                'periodo': metricas['periodo_nombre'], 'cargo': metricas['cargo'],
+                'delegacion': metricas['delegacion'], 'meta_esperada_al_dia_pct': metricas['meta_esperada_pct'],
+            },
+            ['Ítem', 'Fórmula', 'Meta', 'Ponderador (%)', 'Avance aprobado', 'En revisión',
+             'Requieren corrección', 'Rechazadas', '% cumplimiento', 'Aporte ponderado (%)', 'Semáforo'],
+            filas,
+        )
 
     return render(request, 'dashboard_personal.html', {
         'funcionario': funcionario,
@@ -1582,10 +1683,9 @@ def web_personal(request):
         'item_origen': item_origen,
         'items_funcionario': items_funcionario,
         'areas_apoyo': areas_apoyo,
-        'territorios': [
-            'Sector Centro', 'El Milagro', 'La Pampa', 'Las Compañías',
-            'La Antena', 'Avenida del Mar', 'Sector Rural', 'Otro',
-        ],
+        'territorios': opciones_territorio(
+            funcionario.delegacion_id if funcionario else None,
+        ),
         'periodo': periodo,
         'periodo_configurado': periodo_configurado,
         'puede_comentar_actividades': (
@@ -1675,13 +1775,13 @@ def _guardar_fotos(actividad, fotos, subido_por):
     _validar_fotos(fotos)
     evidencias = []
     for foto in fotos:
+        # Imagen -> archivo_foto; documento PDF -> archivo (RF-012).
         evidencias.append(Evidencia.objects.create(
             actividad=actividad,
-            archivo_foto=foto,
             subido_por=subido_por,
-            metadatos=metadatos_archivo_evidencia(foto, subido_por),
             estado=Evidencia.Estado.PENDIENTE,
             fecha_evidencia=timezone.localdate(),
+            **campos_archivo_evidencia(foto, subido_por),
         ))
     return evidencias
 
@@ -1863,8 +1963,10 @@ def web_registrar_actividad_personal(request):
             }.get(error_code, ''),
             'periodo': periodo,
             'hoy': timezone.localdate(),
-            'territorios': ACTIVIDAD_TERRITORIOS,
-            'areas_apoyo': ACTIVIDAD_AREAS_APOYO,
+            'territorios': opciones_territorio(
+                funcionario.delegacion_id if funcionario else None,
+            ),
+            'areas_apoyo': opciones_area_apoyo(),
         })
 
     funcionario_id = request.POST.get('funcionario_id', '') if request.method == 'POST' else request.GET.get('funcionario_id', '')
@@ -2261,7 +2363,7 @@ def web_comentar_compromiso(request, compromiso_id):
         CompromisoAgenda.objects.select_related('delegacion', 'responsable'),
         pk=compromiso_id,
     )
-    if not _puede_gestionar_compromiso(request.user, compromiso):
+    if not _puede_comentar_compromiso(request.user, compromiso):
         raise PermissionDenied
     form = ComentarioTextoForm(request.POST)
     if not form.is_valid():
@@ -2295,7 +2397,10 @@ def web_comentar_compromiso(request, compromiso_id):
                 ip_origen=obtener_ip_cliente(request) or None,
             )
         messages.success(request, 'Comentario agregado al compromiso.')
-    return redirect('web_editar_compromiso', compromiso_id=compromiso.pk)
+    if _puede_gestionar_compromiso(request.user, compromiso):
+        return redirect('web_editar_compromiso', compromiso_id=compromiso.pk)
+    # Quien solo participa no abre el formulario de edición: vuelve a la agenda.
+    return redirect(f"{reverse('web_tubo')}#compromiso-{compromiso.pk}")
 
 
 def web_verificacion(request):
@@ -2574,6 +2679,7 @@ def web_tubo(request):
         # Editar, cambiar estado y anular solo para quien puede gestionarlo.
         compromiso.puede_anular = _puede_gestionar_compromiso(request.user, compromiso)
         compromiso.puede_gestionar = compromiso.puede_anular
+        compromiso.puede_comentar = _puede_comentar_compromiso(request.user, compromiso)
         resumen = resumen_por_usuario.setdefault(compromiso.responsable_id, {
             'usuario': compromiso.responsable,
             'ingresado': 0, 'pendiente': 0, 'en_proceso': 0,
@@ -2657,6 +2763,33 @@ def web_tubo(request):
         totales_colectivos['pct_pendiente'] = 0.0
         totales_colectivos['cumple'] = False
 
+    formato = request.GET.get('formato', '').lower()
+    if formato in FORMATOS_EXPORTACION:
+        etiquetas_estado = dict(CompromisoAgenda.Estado.choices)
+        return respuesta_exportacion(
+            formato, 'tubo_de_trabajo', 'Tubo de trabajo (agenda colectiva)',
+            {
+                'periodo': periodo_seleccionado.nombre if periodo_seleccionado else 'todos',
+                'responsable': filtro_responsable, 'estado': filtro_estado, 'territorio': filtro_territorio,
+                'area': filtro_area, 'fecha_desde': filtro_desde or '', 'fecha_hasta': filtro_hasta or '',
+            },
+            ['N°', 'Fecha solicitud', 'Actividad / solicitud / problema', 'INT/EXT', 'Solicitante',
+             'Territorio', 'Responsable', 'Fecha comprometida', 'Mes', 'Área / persona apoyo',
+             'Avance, observaciones', 'Estatus', 'Realizado fuera de plazo', 'Delegación'],
+            [
+                [
+                    c.pk, timezone.localtime(c.fecha_registro).strftime('%d/%m/%Y'), c.descripcion,
+                    c.origen, c.solicitante, c.territorio,
+                    c.responsable.get_full_name() or c.responsable.username,
+                    c.fecha_comprometida.strftime('%d/%m/%Y'), c.fecha_comprometida.month,
+                    c.area_apoyo, c.observacion or '',
+                    etiquetas_estado.get(c.estado_tablero, c.estado_tablero),
+                    'Sí' if c.realizado_fuera_de_plazo else 'No', c.delegacion.nombre,
+                ]
+                for c in compromisos
+            ],
+        )
+
     return render(request, 'tubo_trabajo.html', {
         'delegaciones': delegaciones,
         'usuarios_terreno': usuarios_terreno,
@@ -2679,10 +2812,13 @@ def web_tubo(request):
             compromiso_agenda__isnull=True,
             compromisos__isnull=True,
         ).order_by('-fecha_actividad', '-pk'),
-        'territorios': [
-            'Sector Centro', 'El Milagro', 'La Pampa', 'Las Compañías',
-            'La Antena', 'Avenida del Mar', 'Sector Rural', 'Otro',
-        ],
+        'territorios': opciones_territorio(
+            request.user.delegacion_id
+            if (request.user.es_funcionario or request.user.esta_limitado_a_delegacion)
+            else None,
+            todas=not (request.user.es_funcionario or request.user.esta_limitado_a_delegacion),
+        ),
+        'areas_apoyo': opciones_area_apoyo(),
         'resumen_colaboradores': resumen_colaboradores,
         'totales_colectivos': totales_colectivos,
         'puede_reactivar_compromisos': request.user.es_admin(),
@@ -2771,11 +2907,95 @@ def web_cambiar_estado_compromiso(request, compromiso_id):
                 },
                 ip_origen=obtener_ip_cliente(request) or None,
             )
+            aviso = None
+            if request.POST.get('avisar_vecino'):
+                aviso = _registrar_aviso_vecino(
+                    request, compromiso, request.POST.get('medio_aviso', ''), observacion,
+                )
         messages.success(
             request,
             f"Compromiso #{compromiso.id} movido a {compromiso.get_estado_display()}.",
         )
+        if aviso:
+            _enviar_aviso_vecino(request, compromiso, aviso)
     return redirect('web_tubo')
+
+
+MEDIOS_AVISO_VECINO = {
+    'CORREO': 'correo electrónico',
+    'TELEFONO': 'llamada telefónica',
+    'PRESENCIAL': 'atención presencial',
+    'OTRO': 'otro medio',
+}
+
+
+def _correo_solicitante(compromiso):
+    actividad = compromiso.actividad if compromiso.actividad_id else None
+    solicitante = actividad.solicitante if actividad and actividad.solicitante_id else None
+    return (solicitante.correo or '').strip() if solicitante else ''
+
+
+def _ocultar_correo(correo):
+    usuario, _, dominio = correo.partition('@')
+    return f'{usuario[:1]}***@{dominio}' if dominio else '***'
+
+
+def _registrar_aviso_vecino(request, compromiso, medio, observacion):
+    """AGE-12 (§4.2): deja constancia de que se informó al vecino del cambio."""
+    medio = medio if medio in MEDIOS_AVISO_VECINO else 'OTRO'
+    correo = _correo_solicitante(compromiso) if medio == 'CORREO' else ''
+    if medio == 'CORREO' and not correo:
+        messages.warning(
+            request,
+            'El solicitante no tiene correo registrado: registra el aviso por teléfono o en forma presencial.',
+        )
+        return None
+    destino = f' a {_ocultar_correo(correo)}' if correo else ''
+    ObservacionCompromiso.objects.create(
+        compromiso=compromiso,
+        autor=request.user,
+        texto=f'Aviso al vecino por {MEDIOS_AVISO_VECINO[medio]}{destino}: {observacion}',
+    )
+    RegistroAuditoria.objects.create(
+        usuario=request.user,
+        funcionario=request.user,
+        evento='CREACION',
+        accion='AVISO_VECINO_COMPROMISO',
+        entidad='CompromisoAgenda',
+        identificador=str(compromiso.pk),
+        identificador_registro=str(compromiso.pk),
+        valor_nuevo={'medio': medio, 'destino': _ocultar_correo(correo) if correo else None,
+                     'estado': compromiso.estado},
+        ip_origen=obtener_ip_cliente(request) or None,
+    )
+    return {'medio': medio, 'correo': correo, 'observacion': observacion}
+
+
+def _enviar_aviso_vecino(request, compromiso, aviso):
+    if aviso['medio'] != 'CORREO' or not aviso['correo']:
+        messages.info(request, 'Quedó registrado el aviso al vecino en el historial del compromiso.')
+        return
+    estado = compromiso.get_estado_display()
+    cuerpo = (
+        'Estimado/a vecino/a:\n\n'
+        f'Le informamos que su solicitud «{compromiso.descripcion or compromiso.solicitante}» '
+        f'registrada en la Delegación {compromiso.delegacion.nombre} cambió a estado «{estado}».\n'
+        f'Fecha comprometida: {compromiso.fecha_comprometida:%d/%m/%Y}.\n'
+        f'Detalle: {aviso["observacion"]}\n\n'
+        'Ilustre Municipalidad de La Serena.'
+    )
+    try:
+        send_mail(
+            f'Actualización de su solicitud N° {compromiso.pk}',
+            cuerpo,
+            None,
+            [aviso['correo']],
+        )
+    except Exception:  # noqa: BLE001 - el aviso queda registrado aunque falle el envío
+        logger_operacion.exception('No se pudo enviar el aviso al vecino del compromiso %s', compromiso.pk)
+        messages.warning(request, 'El aviso quedó registrado, pero no se pudo enviar el correo.')
+    else:
+        messages.info(request, 'Se envió el aviso al vecino por correo electrónico.')
 
 def web_crear_compromiso(request):
     if not request.user.is_authenticated:
@@ -3418,29 +3638,74 @@ def web_casos_sociales(request):
                 .first()
                 or 0
             ) + 1
+            periodo_activo = get_periodo_activo()
             form = AtencionSocialForm(
                 request.POST,
+                request.FILES,
                 etapa=min(etapa, 3),
                 area_id=user.area_entidad_id,
+                item_queryset=_items_medicion_funcionario(user, periodo_activo),
+                periodo=periodo_activo if periodo_activo and periodo_activo.pk else None,
+                delegacion_id=caso.delegacion_id,
             )
             if form.is_valid():
+                datos = form.cleaned_data
+                tipo = datos['tipo_atencion_catalogo_id']
+                subatencion = datos['subatencion_catalogo_id']
                 try:
                     with transaction.atomic():
+                        # SOC-05/06: la gestión se respalda con una actividad que
+                        # recibe código, evidencias, validación y suma al ítem.
+                        item = datos.get('item_medicion_id')
+                        actividad = Actividad.objects.create(
+                            funcionario=user,
+                            delegacion=caso.delegacion,
+                            fecha_actividad=form.fecha_actividad(),
+                            item=item,
+                            item_medicion=item,
+                            actividad_solicitud=(
+                                f'Caso {caso.codigo_caso} · Etapa {min(etapa, 3)}: {tipo.nombre}'
+                                + (f' / {subatencion.nombre}' if subatencion else '')
+                            )[:255],
+                            accion_ejecutada=f"{datos['detalle']} — Resultado: {datos['resultado']}",
+                            contacto_nombre=caso.persona_anonimizada[:150],
+                        )
                         atencion = caso.registrar_atencion(
                             funcionario=user,
-                            tipo_atencion=form.cleaned_data[
-                                'tipo_atencion_catalogo_id'
-                            ].nombre,
-                            detalle=form.cleaned_data['detalle'],
-                            resultado=form.cleaned_data['resultado'],
-                            fecha_gestion=form.cleaned_data['fecha_gestion'],
-                            tipo_atencion_catalogo=form.cleaned_data[
-                                'tipo_atencion_catalogo_id'
-                            ],
-                            subatencion_catalogo=form.cleaned_data[
-                                'subatencion_catalogo_id'
-                            ],
+                            tipo_atencion=tipo.nombre,
+                            detalle=datos['detalle'],
+                            resultado=datos['resultado'],
+                            fecha_gestion=datos['fecha_gestion'],
+                            tipo_atencion_catalogo=tipo,
+                            subatencion_catalogo=subatencion,
+                            actividad=actividad,
+                            requiere_visita=datos.get('requiere_visita'),
                         )
+                        evidencias = (
+                            _guardar_fotos(actividad, datos['fotos'], user)
+                            if datos.get('fotos') else []
+                        )
+                        compromiso = None
+                        if datos.get('ingreso_tubo'):
+                            compromiso = CompromisoAgenda.objects.create(
+                                actividad=actividad,
+                                solicitante=caso.persona_anonimizada[:150],
+                                origen='EXT',
+                                territorio=datos['compromiso_territorio'],
+                                delegacion=caso.delegacion,
+                                responsable=user,
+                                fecha_compromiso=datos['compromiso_fecha'],
+                                fecha_comprometida=datos['compromiso_fecha'],
+                                area_apoyo=datos['compromiso_area_apoyo'],
+                                descripcion=(
+                                    datos.get('compromiso_descripcion')
+                                    or f'Seguimiento del caso {caso.codigo_caso}'
+                                ),
+                                estado=CompromisoAgenda.Estado.INGRESADO,
+                                creado_por=user,
+                            )
+                            actividad.compromiso_agenda = compromiso
+                            actividad.save(update_fields=['compromiso_agenda', 'actualizado_en'])
                         RegistroAuditoria.objects.create(
                             usuario=user,
                             funcionario=user,
@@ -3454,16 +3719,29 @@ def web_casos_sociales(request):
                                 'caso_id': caso.pk,
                                 'etapa': atencion.etapa,
                                 'tipo_atencion': atencion.tipo_atencion,
+                                'requiere_visita': atencion.requiere_visita,
+                                'actividad_id': actividad.pk,
+                                'codigo_actividad': actividad.codigo_registro,
+                                'item_id': item.pk if item else None,
+                                'evidencias': [e.codigo_verificador for e in evidencias],
+                                'compromiso_id': compromiso.pk if compromiso else None,
                             },
                             ip_origen=obtener_ip_cliente(request) or None,
                         )
                 except ValueError as exc:
                     messages.error(request, str(exc))
+                except ValidationError as exc:
+                    messages.error(request, '; '.join(exc.messages))
                 else:
-                    messages.success(
-                        request,
-                        f'Gestión de etapa {atencion.etapa} registrada en {caso.codigo_caso}.',
+                    mensaje = (
+                        f'Gestión de etapa {atencion.etapa} registrada en {caso.codigo_caso}. '
+                        f'Código: {actividad.codigo_registro}.'
                     )
+                    if evidencias:
+                        mensaje += f' Se adjuntaron {len(evidencias)} evidencia(s) para revisión.'
+                    if compromiso:
+                        mensaje += f' Se vinculó el compromiso #{compromiso.pk} al Tubo de Trabajo.'
+                    messages.success(request, mensaje)
                     return redirect('web_casos_sociales')
             else:
                 errores = [
@@ -3478,7 +3756,55 @@ def web_casos_sociales(request):
         else:
             raise PermissionDenied
 
-    casos = casos.prefetch_related('atenciones').select_related('delegacion')
+    casos = casos.prefetch_related(
+        'atenciones__actividad__evidencias',
+    ).select_related('delegacion')
+    # SOC-05 (HU-03): estadísticas de atención social; cada gestión cuenta una vez.
+    atenciones = AtencionSocial.objects.filter(caso__in=casos)
+    estadisticas_sociales = {
+        'casos_total': casos.count(),
+        'casos_abiertos': casos.filter(cerrado=False).count(),
+        'gestiones_total': atenciones.count(),
+        'por_etapa': [
+            atenciones.filter(etapa=etapa).count() for etapa in (1, 2, 3)
+        ],
+        'requieren_visita': atenciones.filter(requiere_visita=True).count(),
+        'validadas': atenciones.filter(
+            actividad__evidencias__estado=Evidencia.Estado.APROBADA,
+        ).values('pk').distinct().count(),
+        'por_tipo': list(
+            atenciones.values('tipo_atencion', 'subatencion')
+            .annotate(total=Count('pk', distinct=True))
+            .order_by('-total', 'tipo_atencion')[:12]
+        ),
+    }
+    formato = request.GET.get('formato', '').lower()
+    if formato in FORMATOS_EXPORTACION:
+        etiquetas_validacion = {
+            'APROBADA': 'Validada', 'PENDIENTE': 'En revisión', 'CORRECCION': 'Requiere corrección',
+            'RECHAZADA': 'Rechazada', 'SIN_EVIDENCIA': 'Sin evidencia', 'SIN_ACTIVIDAD': 'Sin actividad',
+        }
+        filas = []
+        for at in atenciones.select_related('caso__delegacion', 'funcionario', 'actividad').order_by('caso__codigo_caso', 'etapa'):
+            fecha = at.fecha_visita_programada or at.fecha_visita or at.fecha_entrega_beneficio
+            filas.append([
+                at.caso.codigo_caso, at.caso.delegacion.nombre, at.etapa, at.get_etapa_display(),
+                at.tipo_atencion, at.subatencion, fecha.strftime('%d/%m/%Y') if fecha else '',
+                at.resultado, 'Sí' if at.requiere_visita else 'No',
+                at.actividad.codigo_registro if at.actividad_id else '',
+                etiquetas_validacion.get(at.estado_validacion, at.estado_validacion),
+                at.funcionario.get_full_name() or at.funcionario.username,
+            ])
+        # Minimización de datos (RNF-009): el archivo identifica el caso por su código.
+        return respuesta_exportacion(
+            formato, 'atenciones_sociales', 'Atenciones sociales',
+            {'ambito': user.delegacion.nombre if user.esta_limitado_a_delegacion and user.delegacion_id else 'según permisos'},
+            ['Caso', 'Delegación', 'Etapa', 'Descripción de la etapa', 'Tipo de atención', 'Subatención',
+             'Fecha de la gestión', 'Resultado', 'Requiere visita', 'Código de actividad',
+             'Validación', 'Funcionario'],
+            filas,
+        )
+    periodo_social = get_periodo_activo()
     tipos_atencion = TipoAtencionSocial.objects.filter(
         activo=True,
         area__estado=True,
@@ -3497,6 +3823,13 @@ def web_casos_sociales(request):
         'subatenciones': subatenciones,
         'puede_crear_casos': True,
         'hoy': timezone.localdate(),
+        'estadisticas_sociales': estadisticas_sociales,
+        'items_medicion': _items_medicion_funcionario(user, periodo_social),
+        'territorios': opciones_territorio(user.delegacion_id),
+        'areas_apoyo': opciones_area_apoyo(),
+        'fecha_max_compromiso': (
+            periodo_social.fecha_termino if periodo_social and periodo_social.pk else None
+        ),
     })
 
 def web_auditoria(request):
@@ -3586,7 +3919,14 @@ def web_auditoria(request):
 def api_geocodificar_direccion(request):
     import urllib.request, urllib.parse, json, re
     from urllib.error import URLError
+    from django.conf import settings as conf
     from django.http import JsonResponse
+
+    # Servicio configurable (GEOCODIFICACION_URL): se puede apuntar a un servidor
+    # propio o desactivar para no enviar direcciones a un servicio externo.
+    if not conf.GEOCODIFICACION_URL:
+        return JsonResponse({'encontrado': False, 'error': 'La geocodificación está desactivada.'}, status=503)
+    base_geocodificacion = conf.GEOCODIFICACION_URL.rstrip('/')
 
     latitud = request.GET.get('lat')
     longitud = request.GET.get('lng')
@@ -3600,7 +3940,7 @@ def api_geocodificar_direccion(request):
             return JsonResponse({'encontrado': False, 'error': 'Coordenadas fuera de rango'}, status=400)
 
         url = (
-            'https://nominatim.openstreetmap.org/reverse?format=jsonv2'
+            f'{base_geocodificacion}/reverse?format=jsonv2'
             f'&lat={lat}&lon={lng}&zoom=18&addressdetails=1'
         )
         headers = {'User-Agent': 'MatrizSGR-MunicipalidadLaSerena/1.0 (contacto@laserena.cl)'}
@@ -3674,7 +4014,7 @@ def api_geocodificar_direccion(request):
         ])
 
     for q_att in attempts:
-        url = f'https://nominatim.openstreetmap.org/search?format=json&limit=1&q={urllib.parse.quote(q_att)}'
+        url = f'{base_geocodificacion}/search?format=json&limit=1&q={urllib.parse.quote(q_att)}'
         try:
             req = urllib.request.Request(url, headers=headers)
             # URL https fija hacia Nominatim; la consulta va escapada con quote().
@@ -3759,4 +4099,75 @@ def web_brechas_historicas(request):
         'delegaciones': Delegacion.objects.filter(activo=True).order_by('nombre'),
         'delegacion_id': delegacion_id,
         'tabla': tabla,
+    })
+
+
+# =============================================================================
+# AGENDA COLECTIVA: VISTA DE CALENDARIO (pestaña "Calendario" de la matriz)
+# =============================================================================
+def _compromisos_visibles(user):
+    """Mismo ámbito del tubo: el Funcionario ve los de su delegación (agenda compartida)."""
+    compromisos = CompromisoAgenda.objects.all()
+    if user.es_funcionario:
+        ambito = Q(responsable=user) | Q(creado_por=user)
+        if user.delegacion_id:
+            ambito |= Q(delegacion_id=user.delegacion_id)
+        return compromisos.filter(ambito)
+    return _filtrar_por_delegacion(compromisos, user)
+
+
+@login_required(login_url='web_login')
+def web_tubo_calendario(request):
+    import calendar
+
+    hoy = timezone.localdate()
+    texto_mes = request.GET.get('mes', '')
+    try:
+        anio, mes = (int(parte) for parte in texto_mes.split('-', 1))
+        primero = date(anio, mes, 1)
+    except (TypeError, ValueError):
+        primero = hoy.replace(day=1)
+    ultimo = primero.replace(day=calendar.monthrange(primero.year, primero.month)[1])
+    anterior = (primero - timedelta(days=1)).replace(day=1)
+    siguiente = ultimo + timedelta(days=1)
+
+    compromisos = list(
+        _compromisos_visibles(request.user)
+        .filter(fecha_comprometida__range=(primero, ultimo))
+        .select_related('responsable', 'delegacion', 'actividad')
+        .prefetch_related('actividad__evidencias')
+        .order_by('fecha_comprometida', 'pk')
+    )
+    por_dia = {}
+    for compromiso in compromisos:
+        compromiso.puede_gestionar = _puede_gestionar_compromiso(request.user, compromiso)
+        por_dia.setdefault(compromiso.fecha_comprometida, []).append(compromiso)
+
+    semanas = [
+        [
+            {
+                'fecha': dia,
+                'del_mes': dia.month == primero.month,
+                'es_hoy': dia == hoy,
+                'compromisos': por_dia.get(dia, []),
+            }
+            for dia in semana
+        ]
+        for semana in calendar.Calendar(firstweekday=0).monthdatescalendar(primero.year, primero.month)
+    ]
+    nombres_meses = (
+        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+        'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+    )
+    return render(request, 'tubo_calendario.html', {
+        'semanas': semanas,
+        'dias_con_compromisos': [
+            {'fecha': dia, 'compromisos': lista} for dia, lista in sorted(por_dia.items())
+        ],
+        'titulo_mes': f'{nombres_meses[primero.month - 1].capitalize()} {primero.year}',
+        'mes_anterior': f'{anterior:%Y-%m}',
+        'mes_siguiente': f'{siguiente:%Y-%m}',
+        'mes_actual': f'{hoy:%Y-%m}',
+        'total_compromisos': len(compromisos),
+        'hoy': hoy,
     })

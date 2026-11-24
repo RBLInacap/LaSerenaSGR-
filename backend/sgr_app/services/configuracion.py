@@ -21,10 +21,12 @@ from sgr_app.models import (
 # Versión de las reglas de cálculo vigentes. Si cambia alguna fórmula, se
 # incrementa esta versión para que los snapshots registren qué reglas aplicaban.
 REGLAS_CALCULO = {
-    'version': '2026.11',
+    'version': '2026.12',
     'avance': 'Actividades no anuladas del período con evidencia aprobada '
-              '(o compromisos cerrados con evidencia aprobada si el ítem mide compromisos).',
-    'cumplimiento_item': 'avance / meta x 100',
+              '(o compromisos cerrados con evidencia aprobada si el ítem mide compromisos; '
+              'en ítems porcentuales, % de compromisos del tubo realizados o pendientes).',
+    'cumplimiento_item': 'avance / meta x 100; % pendientes (menos es mejor): '
+                         '100 si pendientes <= meta, si no meta / pendientes x 100',
     'aporte_ponderado': 'ponderador x min(cumplimiento, tope) / 100, redondeado a 2 decimales',
     'semaforo': 'avance ponderado / meta esperada al día x 100 comparado con umbrales verde y ámbar',
     'meta_esperada_dia': 'días transcurridos / días totales x 100, máximo 100',
@@ -92,6 +94,7 @@ def snapshot_configuracion_periodo(periodo):
                 'ponderador',
                 'unidad_medida',
                 'medir_compromisos',
+                'modo_calculo',
                 'activo',
             )
         ),
@@ -165,6 +168,9 @@ def items_calculo(periodo, cargo_id):
                 ponderador=item['ponderador'],
                 unidad_medida=item.get('unidad_medida', 'Actividades'),
                 medir_compromisos=item.get('medir_compromisos', False),
+                modo_calculo=item.get('modo_calculo') or (
+                    'COMPROMISOS' if item.get('medir_compromisos') else 'ACTIVIDADES'
+                ),
             )
             for item in congelada['items']
             if item.get('cargo_id') == cargo_id and item.get('activo')

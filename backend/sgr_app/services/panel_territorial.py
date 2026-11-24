@@ -164,8 +164,9 @@ def panel_territorial(periodo, delegacion, hoy=None):
         .order_by('-fecha_actividad').values_list('latitud', 'longitud', 'fecha_actividad')[:MAX_PUNTOS_MAPA]
     ]
 
+    dias_aviso = dias_plazo_proximo()
     proximos = list(
-        compromisos.filter(cond['abierto'], fecha_comprometida__range=(hoy, hoy + timedelta(days=3)))
+        compromisos.filter(cond['abierto'], fecha_comprometida__range=(hoy, hoy + timedelta(days=dias_aviso)))
         .select_related('responsable').order_by('fecha_comprometida')[:10]
     )
     vencidos = list(
@@ -180,16 +181,34 @@ def panel_territorial(periodo, delegacion, hoy=None):
         'tendencia': tendencia,
         'puntos_mapa': puntos,
         'proximos_vencer': proximos,
+        'dias_aviso': dias_aviso,
         'vencidos': vencidos,
     }
 
 
-def proximos_vencimientos(usuario, dias=3, hoy=None):
+def dias_plazo_proximo():
+    """HU-14: días de anticipación de la regla de alerta «Plazo próximo» vigente.
+
+    El panel destaca los compromisos con el mismo umbral configurable que usa la
+    alerta (por defecto 7 días), en lugar de un valor fijo.
+    """
+    from sgr_app.services.alertas import reglas_vigentes
+
+    umbral = reglas_vigentes()['PLAZO_PROXIMO'].umbral
+    try:
+        return max(int(umbral), 0) if umbral is not None else 7
+    except (TypeError, ValueError):
+        return 7
+
+
+def proximos_vencimientos(usuario, dias=None, hoy=None):
     """Compromisos abiertos del funcionario que vencen en los próximos días."""
     hoy = hoy or timezone.localdate()
+    dias = dias_plazo_proximo() if dias is None else dias
     abiertos = CompromisoAgenda.objects.filter(responsable=usuario).exclude(estado__in=ESTADOS_REALIZADOS)
     return {
         'hoy': hoy,
+        'dias': dias,
         'proximos': list(
             abiertos.filter(fecha_comprometida__range=(hoy, hoy + timedelta(days=dias)))
             .order_by('fecha_comprometida')[:10]

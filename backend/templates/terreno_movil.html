@@ -15,7 +15,7 @@
           <span class="badge text-uppercase fw-bold text-white px-2 py-1" style="background-color: var(--carmesi-la-serena);">
             <i class="bi bi-camera-fill me-1"></i> Registro en Terreno
           </span>
-          <h4 class="fw-bold mb-0 text-dark mt-2">Evidencias de Terreno</h4>
+          <h1 class="h4 fw-bold mb-0 text-dark mt-2">Evidencias de Terreno</h1>
           <small class="text-secondary">Levantamiento operativo y fotográfico in situ</small>
         </div>
         <div class="text-end bg-light p-2 rounded border">
@@ -55,7 +55,7 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold" style="width: 28px; height: 28px; background-color: var(--carmesi-la-serena); font-size: 0.85rem;">1</div>
             <div>
-              <h6 class="fw-bold text-dark mb-0">Seleccione la Tarea o Problema Atendido</h6>
+              <h2 class="h6 fw-bold text-dark mb-0">Seleccione la Tarea o Problema Atendido</h2>
               <small class="text-secondary">Corresponde a las metas operativas de tu cargo</small>
             </div>
           </div>
@@ -88,7 +88,7 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold" style="width: 28px; height: 28px; background-color: var(--carmesi-la-serena); font-size: 0.85rem;">2</div>
             <div>
-              <h6 class="fw-bold text-dark mb-0">Ubicación y Detalle de la Actividad</h6>
+              <h2 class="h6 fw-bold text-dark mb-0">Ubicación y Detalle de la Actividad</h2>
               <small class="text-secondary">Ubicación física, geolocalización in situ y descripción del trabajo</small>
             </div>
           </div>
@@ -150,14 +150,14 @@
             <div class="d-flex align-items-center gap-2">
               <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold" style="width: 28px; height: 28px; background-color: var(--carmesi-la-serena); font-size: 0.85rem;">3</div>
               <div>
-                <h6 class="fw-bold text-dark mb-0">Evidencias Fotográficas</h6>
-                <small class="text-secondary">Adjunte las fotografías que respaldan el cumplimiento</small>
+                <h2 class="h6 fw-bold text-dark mb-0" id="titulo-evidencias-terreno">Evidencias Fotográficas</h2>
+                <small class="text-secondary" id="ayuda-evidencias-terreno">Adjunte las fotografías que respaldan el cumplimiento</small>
               </div>
             </div>
             <span class="badge bg-light text-secondary border">Puedes adjuntar varias fotografías</span>
           </div>
 
-          <input type="file" id="input-fotos-terreno" name="fotos" accept="image/*" capture="environment" multiple class="form-control" required>
+          <input type="file" id="input-fotos-terreno" aria-labelledby="titulo-evidencias-terreno" aria-describedby="ayuda-evidencias-terreno" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple class="form-control" required>
           <div id="preview-fotos-terreno" class="d-flex flex-wrap gap-2 mt-3"></div>
         </div>
 
@@ -466,9 +466,15 @@
           updatePhotoInput();
           renderPhotoPreviews();
         });
-        const reader = new FileReader();
-        reader.onload = event => { image.src = event.target.result; };
-        reader.readAsDataURL(photo);
+        if ((photo.type || '').startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = event => { image.src = event.target.result; };
+          reader.readAsDataURL(photo);
+        } else {
+          // Documento PDF (RF-012): se muestra un ícono en lugar de la vista previa.
+          image.src = '/static/img/evidencia_terreno_placeholder.svg';
+          image.alt = 'Documento ' + photo.name;
+        }
         card.append(image, remove);
         photosPreview.append(card);
       });

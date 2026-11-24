@@ -1,5 +1,23 @@
 import datetime
+from io import BytesIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
+from PIL import Image, ImageDraw
+
+from sgr_app.services.evidencias import campos_archivo_evidencia
+
+
+def _foto_sintetica(codigo, color):
+    """Fotografía de demostración generada localmente (sin servicios externos ni datos reales)."""
+    imagen = Image.new('RGB', (640, 420), color)
+    dibujo = ImageDraw.Draw(imagen)
+    dibujo.rectangle([24, 24, 616, 396], outline=(255, 255, 255), width=5)
+    dibujo.text((48, 48), f'Evidencia de demostración {codigo}', fill=(255, 255, 255))
+    buffer = BytesIO()
+    imagen.save(buffer, 'JPEG', quality=85)
+    return SimpleUploadedFile(f'{codigo}.jpg', buffer.getvalue(), content_type='image/jpeg')
 from django.utils import timezone
 from sgr_app.models import (
     Delegacion, Cargo, Usuario, PeriodoMedicion, CatalogoServicio,
@@ -181,14 +199,14 @@ class Command(BaseCommand):
         # 8. Actividades y Evidencias (Códigos únicos alfanuméricos inmutables)
         # Actividades para Funcionario Centro
         actividades_centro = [
-            ("Inspección de luminarias Pasaje 3", "Se constata reposición de foco LED N° 4", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.APROBADA, "CEN711", "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80"),
-            ("Revisión de bacheo calle México", "Asfaltado en frío completado con cuadrilla", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.APROBADA, "CEN712", "https://images.unsplash.com/photo-1541888946425-d0fbb1861564?auto=format&fit=crop&w=600&q=80"),
-            ("Inspección microbasural Av. Islón", "Fiscalización y notificación a predio", items_g_objs[0], cat_dict["MED-01"], Evidencia.Estado.APROBADA, "CEN713", "https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&w=600&q=80"),
-            ("Recepción solicitud vecinal agua potable", "Toma de contacto con directiva rural", items_g_objs[1], cat_dict["TER-01"], Evidencia.Estado.APROBADA, "CEN714", "https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=600&q=80"),
-            ("Audiencia por ruidos molestos", "Mediación entre vecinos pasaje Los Aromos", items_g_objs[1], cat_dict["TER-01"], Evidencia.Estado.PENDIENTE, "CEN715", "https://images.unsplash.com/photo-1450133064473-71024230f91b?auto=format&fit=crop&w=600&q=80"),
-            ("Operativo nocturno con Seguridad Ciudadana", "Ronda preventiva en sector Villa El Parque", items_g_objs[0], cat_dict["SEG-01"], Evidencia.Estado.PENDIENTE, "CEN716", "https://images.unsplash.com/photo-1508847154043-be5407fcaa5a?auto=format&fit=crop&w=600&q=80"),
-            ("Reunión directiva JJVV San Bartolomé", "Planificación de actividades de Fiestas Patrias", items_g_objs[2], cat_dict["TER-01"], Evidencia.Estado.APROBADA, "CEN717", "https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=600&q=80"),
-            ("Inspección letrero publicitario riesgoso", "Foto borrosa, no se aprecia numeración de poste", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.RECHAZADA, "CEN718", "https://images.unsplash.com/photo-1520072959219-c595dc870360?auto=format&fit=crop&w=600&q=80"),
+            ("Inspección de luminarias Pasaje 3", "Se constata reposición de foco LED N° 4", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.APROBADA, "CEN711", None),
+            ("Revisión de bacheo calle México", "Asfaltado en frío completado con cuadrilla", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.APROBADA, "CEN712", None),
+            ("Inspección microbasural Av. Islón", "Fiscalización y notificación a predio", items_g_objs[0], cat_dict["MED-01"], Evidencia.Estado.APROBADA, "CEN713", None),
+            ("Recepción solicitud vecinal agua potable", "Toma de contacto con directiva rural", items_g_objs[1], cat_dict["TER-01"], Evidencia.Estado.APROBADA, "CEN714", None),
+            ("Audiencia por ruidos molestos", "Mediación entre vecinos pasaje Los Aromos", items_g_objs[1], cat_dict["TER-01"], Evidencia.Estado.PENDIENTE, "CEN715", None),
+            ("Operativo nocturno con Seguridad Ciudadana", "Ronda preventiva en sector Villa El Parque", items_g_objs[0], cat_dict["SEG-01"], Evidencia.Estado.PENDIENTE, "CEN716", None),
+            ("Reunión directiva JJVV San Bartolomé", "Planificación de actividades de Fiestas Patrias", items_g_objs[2], cat_dict["TER-01"], Evidencia.Estado.APROBADA, "CEN717", None),
+            ("Inspección letrero publicitario riesgoso", "Foto borrosa, no se aprecia numeración de poste", items_g_objs[0], cat_dict["INF-01"], Evidencia.Estado.RECHAZADA, "CEN718", None),
         ]
 
         for sol_tit, acc, it_med, cat, est_ev, cod_ev, url_img in actividades_centro:
@@ -211,14 +229,20 @@ class Command(BaseCommand):
                 obs = "Fotografía no nítida. Favor tomar foto desde ángulo frontal." if est_ev == Evidencia.Estado.RECHAZADA else ("Aprobado conforme en terreno." if est_ev == Evidencia.Estado.APROBADA else "")
                 verif = del_centro if est_ev in [Evidencia.Estado.APROBADA, Evidencia.Estado.RECHAZADA] else None
                 f_val = timezone.now() if verif else None
+                colores = {
+                    Evidencia.Estado.APROBADA: (25, 110, 70),
+                    Evidencia.Estado.PENDIENTE: (170, 120, 20),
+                    Evidencia.Estado.RECHAZADA: (150, 30, 40),
+                }
                 Evidencia.objects.create(
                     actividad=act,
                     codigo_verificador=cod_ev,
-                    url_foto_simulada=url_img,
                     estado=est_ev,
                     verificador=verif,
                     fecha_validacion=f_val,
-                    observacion=obs
+                    observacion=obs,
+                    subido_por=func_centro,
+                    **campos_archivo_evidencia(_foto_sintetica(cod_ev, colores.get(est_ev, (60, 60, 60))), func_centro),
                 )
 
         # 9. Casos Sociales con secuencia de 3 atenciones (RF-015, CA-04)
@@ -265,4 +289,6 @@ class Command(BaseCommand):
             }
         )
 
+        # Estructura real de la Matriz SGR municipal: cargos, ítems, catálogos y conceptos.
+        call_command('cargar_matriz_municipal', periodo=periodo.pk, stdout=self.stdout)
         self.stdout.write(self.style.SUCCESS("Poblado de datos SGR completado con éxito!"))

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Consulta #{{ consulta.pk }} | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="badge bg-white text-danger text-uppercase align-self-start">Consulta #{{ consulta.pk }} · {{ consulta.get_estado_display }}</span>
+    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ consulta.asunto }}</h1>
+    <p class="text-white-50 mb-0">
+      De {{ consulta.delegacion_origen.nombre|default:"Coordinación" }} para {{ consulta.destino_texto }}
+      {% if consulta.referencia %}· Registro relacionado: {{ consulta.referencia }}{% endif %}
+      {% if consulta.resuelta_en %}· Resuelta el {{ consulta.resuelta_en|date:"d/m/Y H:i" }} por {{ consulta.resuelta_por.get_full_name|default:consulta.resuelta_por.username }}{% endif %}
+    </p>
+  </section>
+
+  <section class="card p-4 shadow-sm border-0">
+    <h2 class="h6 fw-bold mb-3">Conversación</h2>
+    <ol class="list-unstyled mb-0">
+      {% for mensaje in mensajes %}
+        <li class="border-start border-3 ps-3 mb-3 {% if mensaje.autor_id == request.user.pk %}border-danger{% else %}border-secondary{% endif %}">
+          <div class="small fw-semibold">{{ mensaje.autor.get_full_name|default:mensaje.autor.username }} · {{ mensaje.creado_en|date:"d/m/Y H:i" }}</div>
+          <div style="white-space: pre-line;">{{ mensaje.texto }}</div>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="card p-4 shadow-sm border-0">
+    <form method="post" class="d-flex flex-column gap-2">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="responder">
+      <label class="form-label fw-semibold" for="respuesta">Responder</label>
+      <textarea id="respuesta" name="texto" class="form-control" rows="3" maxlength="4000" required></textarea>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-danger">Enviar respuesta</button>
+        <a class="btn btn-outline-secondary" href="{% url 'web_consultas' %}">Volver a consultas</a>
+      </div>
+    </form>
+    {% if puede_resolver and consulta.estado == 'ABIERTA' %}
+      <form method="post" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="resolver">
+        <button type="submit" class="btn btn-outline-success btn-sm"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Marcar como resuelta</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

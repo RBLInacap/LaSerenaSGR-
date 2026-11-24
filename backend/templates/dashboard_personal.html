@@ -49,10 +49,10 @@
           </span>
           <span class="small font-monospace" style="color: #FDE68A;"><i class="bi bi-calendar3 me-1"></i> Período: {{ nombre_periodo_panel }}</span>
         </div>
-        <h2 class="fw-black text-white mb-2" style="letter-spacing: -0.5px;">{{ metricas.nombre_completo }}</h2>
+        <h1 class="h2 fw-black text-white mb-2" style="letter-spacing: -0.5px;">{{ metricas.nombre_completo }}</h1>
         <div class="d-flex flex-wrap gap-3 small text-white opacity-90 mt-2">
           <span><i class="bi bi-person-badge me-1" style="color: #FDE68A;"></i> Cargo: <strong class="text-white">{{ metricas.cargo }}</strong></span>
-          <span><i class="bi bi-calendar-check me-1" style="color: #FDE68A;"></i> Días Transcurridos: <strong class="text-white">{{ metricas.dias_transcurridos }} / {{ metricas.dias_totales }}</strong></span>
+          <span><i class="bi bi-calendar-check me-1" style="color: #FDE68A;"></i> Días Transcurridos: <strong class="text-white">{{ metricas.dias_transcurridos }} / {{ metricas.dias_totales }}</strong> · Días al cierre: <strong class="text-white">{{ metricas.dias_restantes }}</strong></span>
           <span><i class="bi bi-activity me-1" style="color: #FDE68A;"></i> Total Actividades: <strong class="text-white">{{ metricas.total_actividades }}</strong></span>
         </div>
       </div>
@@ -107,11 +107,12 @@
   <div class="card shadow-sm border-0 overflow-hidden">
     <div class="card-header bg-light p-3 border-bottom d-flex justify-content-between align-items-center">
       <div>
-        <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
           <i class="bi bi-file-earmark-check-fill text-danger"></i>
           Matriz de Cumplimiento por Ítems Medibles
-        </h5>
+        </h2>
         <small class="text-secondary">Avance validado del período, porcentaje de cumplimiento y aporte ponderado.</small>
+        <div class="mt-2"><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div></div>
       </div>
       <div class="small text-secondary">
         Meta esperada del día: <strong class="text-dark">{{ metricas.meta_esperada_pct }}%</strong>
@@ -165,14 +166,24 @@
               <td class="ps-4 pe-3 py-3">
                 <div class="fw-bold text-dark">{{ it.nombre }}</div>
                 <small class="text-secondary">{{ it.unidad }}</small>
-                {% if it.medir_compromisos %}<small class="d-block text-secondary">Mide compromisos cerrados con evidencia aprobada.</small>{% endif %}
-                <a class="d-block small mt-1" href="{% url 'web_personal' %}?id={{ funcionario.pk }}&periodo={{ periodo.pk }}&item={{ it.item_id }}#historial-actividades">
-                  Ver actividades fuente ({{ it.avance_aprobado }})
-                </a>
+                {% if it.es_porcentual %}
+                  <small class="d-block text-secondary">
+                    {% if it.modo_calculo == 'PCT_PENDIENTES' %}% de compromisos pendientes en el tubo (menos es mejor): {{ it.base_compromisos.pendientes }} de {{ it.base_compromisos.total }}.{% else %}% de compromisos del tubo realizados: {{ it.base_compromisos.realizados }} de {{ it.base_compromisos.total }}.{% endif %}
+                    {% if not it.base_compromisos.total %} Sin compromisos en el período.{% endif %}
+                  </small>
+                  <a class="d-block small mt-1" href="{% url 'web_tubo' %}?periodo={{ periodo.pk }}&responsable={{ funcionario.pk }}">
+                    Ver compromisos fuente ({{ it.base_compromisos.total }})
+                  </a>
+                {% else %}
+                  {% if it.medir_compromisos %}<small class="d-block text-secondary">Mide compromisos cerrados con evidencia aprobada.</small>{% endif %}
+                  <a class="d-block small mt-1" href="{% url 'web_personal' %}?id={{ funcionario.pk }}&periodo={{ periodo.pk }}&item={{ it.item_id }}#historial-actividades">
+                    Ver actividades fuente ({{ it.avance_aprobado }})
+                  </a>
+                {% endif %}
               </td>
-              <td class="text-center px-4 py-3 fw-semibold text-secondary">{{ it.meta }} {{ it.unidad }}</td>
+              <td class="text-center px-4 py-3 fw-semibold text-secondary">{% if it.es_porcentual %}{% if it.modo_calculo == 'PCT_PENDIENTES' %}máx. {% endif %}{{ it.meta }}%{% else %}{{ it.meta }} {{ it.unidad }}{% endif %}</td>
               <td class="text-center px-4 py-3 fw-bold text-dark">{{ it.ponderador }}%</td>
-              <td class="text-center px-4 py-3 fw-bold text-success fs-6">{{ it.avance_aprobado }}</td>
+              <td class="text-center px-4 py-3 fw-bold text-success fs-6">{{ it.avance_aprobado }}{% if it.es_porcentual %}%{% endif %}</td>
               <td class="text-center px-4 py-3 text-secondary">
                 {% if it.evidencias_pendientes > 0 %}
                   <span class="text-warning fw-bold">{{ it.evidencias_pendientes }}</span>
@@ -190,7 +201,7 @@
               </td>
               <td class="text-center px-4 py-3 fw-bold text-dark">
                 {{ it.cumplimiento_pct }}%
-                {% if it.meta %}<small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-004)">{{ it.avance_aprobado }} / {{ it.meta }} × 100</small>{% endif %}
+                {% if it.es_porcentual %}<small class="d-block fw-normal text-secondary" title="Fórmula declarada del ítem (RN-002)">{{ it.formula }}</small>{% elif it.meta %}<small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-004)">{{ it.avance_aprobado }} / {{ it.meta }} × 100</small>{% endif %}
               </td>
               <td class="text-center px-4 py-3 fw-bold text-danger fs-6 bg-light">
                 {{ it.aporte_ponderado }}%
@@ -240,10 +251,10 @@
   <div id="historial-actividades" class="card shadow-sm border-0 overflow-hidden">
     <div class="card-header bg-light p-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
       <div>
-        <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
           <i class="bi bi-card-checklist text-danger"></i>
           Actividades y Evidencias del Período
-        </h5>
+        </h2>
         <small class="text-secondary">Período: {{ periodo.fecha_inicio|date:"d/m/Y" }} - {{ periodo.fecha_termino|date:"d/m/Y" }}. Las actividades fuente muestran sus evidencias y estado de revisión.</small>
       </div>
       {% if item_origen %}
@@ -333,6 +344,11 @@
               <td class="px-2 py-3 text-center">
                 {% for evidencia in act.evidencias.all %}
                   <div class="d-inline-flex flex-column align-items-center gap-1 m-1">
+                    {% if evidencia.es_documento %}
+                    <a href="{{ evidencia.get_foto_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger" aria-label="Abrir documento PDF de la evidencia {{ evidencia.codigo_verificador }}">
+                      <i class="bi bi-file-earmark-pdf fs-5" aria-hidden="true"></i>
+                    </a>
+                    {% else %}
                     {# RNF-012: botón operable por teclado; datos en data-* (sin JavaScript en línea). #}
                     <button type="button" class="btn p-0 border-0 js-ver-foto"
                             data-foto-url="{{ evidencia.get_foto_url }}"
@@ -342,6 +358,7 @@
                             aria-label="Ampliar fotografía de evidencia {{ evidencia.codigo_verificador }}">
                       <img src="{{ evidencia.get_foto_url }}" class="rounded border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;" alt="Evidencia {{ evidencia.codigo_verificador }} de {{ act.item_medicion.nombre_item|default:'la actividad' }} ({{ evidencia.get_estado_display|lower }})" onerror="this.onerror=null; this.src='/static/img/evidencia_terreno_placeholder.svg';">
                     </button>
+                    {% endif %}
                     <span class="font-monospace text-secondary fw-bold" style="font-size: 0.68rem;">{{ evidencia.codigo_verificador }}</span>
                   </div>
                 {% empty %}
@@ -418,14 +435,14 @@
                           title="Anular esta actividad">
                     <i class="bi bi-x-octagon"></i> Anular
                   </button>
-                  <div class="modal fade" id="modalAnular{{ act.id }}" tabindex="-1">
+                  <div class="modal fade" id="modalAnular{{ act.id }}" tabindex="-1" aria-labelledby="lblAnularAct{{ act.id }}">
                     <div class="modal-dialog modal-dialog-centered">
                       <div class="modal-content">
                         <form method="post" action="{% url 'web_anular_actividad' act.id %}">
                           {% csrf_token %}
                           <input type="hidden" name="periodo" value="{{ periodo_seleccionado }}">
                           <div class="modal-header">
-                            <h5 class="modal-title">Anular actividad {{ act.codigo_registro }}</h5>
+                            <h2 class="h5 modal-title" id="lblAnularAct{{ act.id }}">Anular actividad {{ act.codigo_registro }}</h2>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                           </div>
                           <div class="modal-body">
@@ -497,10 +514,10 @@
   <div class="row g-3">
     <div class="col-12 col-md-6">
       <div class="card p-4 h-100 shadow-sm border-0">
-        <h6 class="fw-bold text-dark d-flex align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-3">
           <i class="bi bi-card-checklist text-danger"></i>
           Compromisos Asignados en Tubo de Trabajo
-        </h6>
+        </h2>
         <div class="row g-2 text-center mb-3">
           <div class="col-4">
             <div class="bg-light p-2 rounded border">
@@ -530,10 +547,10 @@
 
     <div class="col-12 col-md-6">
       <div class="card p-4 h-100 shadow-sm border-0">
-        <h6 class="fw-bold text-dark d-flex align-items-center gap-2 mb-3">
+        <h2 class="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-3">
           <i class="bi bi-clock-history text-success"></i>
           Actividad y Frecuencia de Uso
-        </h6>
+        </h2>
         <div class="space-y-2 small text-secondary">
           <div class="d-flex justify-content-between py-2 border-bottom">
             <span>Promedio diario:</span>
@@ -568,13 +585,13 @@
     <form id="formAgregarEvidencia" method="POST" enctype="multipart/form-data" class="modal-content">
       {% csrf_token %}
       <div class="modal-header text-white" style="background-color: var(--carmesi-la-serena);">
-        <h5 class="modal-title fw-bold" id="modalAgregarEvidenciaLabel">Agregar evidencia</h5>
+        <h2 class="h5 modal-title fw-bold" id="modalAgregarEvidenciaLabel">Agregar evidencia</h2>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
         <p class="small text-secondary">Esta operación solo agrega evidencias. No modifica los datos de la actividad.</p>
         <label class="form-label fw-bold" for="inputEvidenciasAdicionales">Fotografías</label>
-        <input id="inputEvidenciasAdicionales" type="file" name="fotos" accept="image/*" multiple class="form-control" required>
+        <input id="inputEvidenciasAdicionales" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control" required>
         <div id="previewEvidenciasAdicionales" class="d-flex flex-wrap gap-2 mt-3"></div>
       </div>
       <div class="modal-footer">
@@ -595,9 +612,9 @@
 
       <div class="modal-header text-white flex-shrink-0" style="background: linear-gradient(135deg, #800000 0%, #B30000 100%);">
         <div>
-          <h5 class="modal-title fw-bold" id="modalRegistroActividadLabel">
+          <h2 class="h5 modal-title fw-bold" id="modalRegistroActividadLabel">
             <i class="bi bi-journal-plus me-2"></i>Ventana Personal de Registro de Actividad
-          </h5>
+          </h2>
           <small class="text-white-50">Registro Todo en Uno: Actividad Diaria + Evidencia Fotográfica + Compromiso en Tubo de Trabajo</small>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -612,22 +629,22 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">1</span>
             <div>
-              <h6 class="fw-bold text-dark mb-0">Datos de la Actividad Municipal</h6>
+              <h3 class="h6 fw-bold text-dark mb-0">Datos de la Actividad Municipal</h3>
               <small class="text-secondary">Fecha de atención, ítem a medir y detalle de la solicitud vecinal</small>
             </div>
           </div>
 
           <div class="row g-3">
             <div class="col-12 col-md-5">
-              <label class="form-label small fw-bold text-dark mb-1">Fecha de la Actividad <span class="text-danger">*</span></label>
+              <label for="inpFechaActividad" class="form-label small fw-bold text-dark mb-1">Fecha de la Actividad <span class="text-danger">*</span></label>
               <input type="date" name="fecha_actividad" id="inpFechaActividad" class="form-control form-control-sm fw-semibold" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" min="2025-01-01" max="{{ hoy|date:'Y-m-d' }}" onchange="validarFechaNoFutura(this)" required>
               <div id="fechaErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 0.72rem;">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i>La fecha no puede ser futura ni superar el día de hoy.
               </div>
             </div>
             <div class="col-12 col-md-7">
-              <label class="form-label small fw-bold text-dark mb-1">Ítem a Medir / Función del Cargo <span class="text-danger">*</span></label>
-              <select name="item_medicion_id" class="form-select form-select-sm fw-semibold" {% if items_funcionario %}required{% endif %}>
+              <label for="registro-modal-item-medicion-id" class="form-label small fw-bold text-dark mb-1">Ítem a Medir / Función del Cargo <span class="text-danger">*</span></label>
+              <select id="registro-modal-item-medicion-id" name="item_medicion_id" class="form-select form-select-sm fw-semibold" {% if items_funcionario %}required{% endif %}>
                 {% for it in items_funcionario %}
                   <option value="{{ it.id }}" {% if activity_form_data.item_medicion_id == it.id|stringformat:'s' %}selected{% endif %}>
                     {{ it.nombre_item }} (Ponderador: {{ it.ponderador }}% | Meta: {{ it.meta_cuantitativa }})
@@ -639,13 +656,13 @@
             </div>
 
             <div class="col-12 col-md-6">
-              <label class="form-label small fw-bold text-dark mb-1">RUN del solicitante <span class="text-danger">*</span></label>
+              <label for="solicitanteRun" class="form-label small fw-bold text-dark mb-1">RUN del solicitante <span class="text-danger">*</span></label>
               <input type="text" name="solicitante_run" id="solicitanteRun" value="{{ activity_form_data.solicitante_run|default:'' }}" class="form-control form-control-sm" placeholder="Ej: 11.111.111-1" inputmode="text" maxlength="12" pattern="(?:\d|\d{2})\.\d{3}\.\d{3}-[\dkK]" title="Usa el formato 11.111.111-1 y un dígito verificador válido." oninput="validarRunSolicitante(this, false)" onblur="validarRunSolicitante(this, true)" required>
               <div id="solicitanteRunError" class="invalid-feedback">Ingresa un RUN válido con puntos, guion y dígito verificador.</div>
             </div>
             <div class="col-12 col-md-6">
-              <label class="form-label small fw-bold text-dark mb-1">Tipo de solicitante <span class="text-danger">*</span></label>
-              <select name="tipo_solicitante" class="form-select form-select-sm" required>
+              <label for="registro-modal-tipo-solicitante" class="form-label small fw-bold text-dark mb-1">Tipo de solicitante <span class="text-danger">*</span></label>
+              <select id="registro-modal-tipo-solicitante" name="tipo_solicitante" class="form-select form-select-sm" required>
                 <option value="">Selecciona...</option>
                 <option value="VECINO" {% if activity_form_data.tipo_solicitante == 'VECINO' %}selected{% endif %}>Persona natural</option>
                 <option value="DIRIGENTE" {% if activity_form_data.tipo_solicitante == 'DIRIGENTE' %}selected{% endif %}>Dirigente vecinal</option>
@@ -654,24 +671,24 @@
               </select>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label small fw-bold text-dark mb-1">Nombre <span class="text-danger">*</span></label>
-              <input type="text" name="solicitante_nombre" value="{{ activity_form_data.solicitante_nombre|default:'' }}" class="form-control form-control-sm" required>
+              <label for="registro-modal-solicitante-nombre" class="form-label small fw-bold text-dark mb-1">Nombre <span class="text-danger">*</span></label>
+              <input id="registro-modal-solicitante-nombre" type="text" name="solicitante_nombre" value="{{ activity_form_data.solicitante_nombre|default:'' }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label small fw-bold text-dark mb-1">Apellido paterno <span class="text-danger">*</span></label>
-              <input type="text" name="solicitante_apellido_paterno" value="{{ activity_form_data.solicitante_apellido_paterno|default:'' }}" class="form-control form-control-sm" required>
+              <label for="registro-modal-solicitante-apellido-paterno" class="form-label small fw-bold text-dark mb-1">Apellido paterno <span class="text-danger">*</span></label>
+              <input id="registro-modal-solicitante-apellido-paterno" type="text" name="solicitante_apellido_paterno" value="{{ activity_form_data.solicitante_apellido_paterno|default:'' }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-12 col-md-4">
-              <label class="form-label small fw-bold text-dark mb-1">Apellido materno <span class="text-danger">*</span></label>
-              <input type="text" name="solicitante_apellido_materno" value="{{ activity_form_data.solicitante_apellido_materno|default:'' }}" class="form-control form-control-sm" required>
+              <label for="registro-modal-solicitante-apellido-materno" class="form-label small fw-bold text-dark mb-1">Apellido materno <span class="text-danger">*</span></label>
+              <input id="registro-modal-solicitante-apellido-materno" type="text" name="solicitante_apellido_materno" value="{{ activity_form_data.solicitante_apellido_materno|default:'' }}" class="form-control form-control-sm" required>
             </div>
             <div class="col-12 col-md-6">
-              <label class="form-label small fw-bold text-dark mb-1">Correo electrónico <span class="text-danger">*</span></label>
+              <label for="solicitanteCorreo" class="form-label small fw-bold text-dark mb-1">Correo electrónico <span class="text-danger">*</span></label>
               <input type="email" name="solicitante_correo" id="solicitanteCorreo" value="{{ activity_form_data.solicitante_correo|default:'' }}" class="form-control form-control-sm" maxlength="254" required>
               <div id="solicitanteCorreoError" class="invalid-feedback">Ingresa un correo electrónico válido.</div>
             </div>
             <div class="col-12 col-md-6">
-              <label class="form-label small fw-bold text-dark mb-1">Teléfono de contacto</label>
+              <label for="solicitanteTelefono" class="form-label small fw-bold text-dark mb-1">Teléfono de contacto</label>
               <div class="input-group input-group-sm">
                 <span class="input-group-text">+56 9</span>
                 <input type="tel" name="contacto_telefono" id="solicitanteTelefono" value="{{ activity_form_data.contacto_telefono|default:'' }}" class="form-control" placeholder="12345678" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" data-chilean-mobile title="Ingresa los 8 dígitos restantes, solo números.">
@@ -681,18 +698,18 @@
             </div>
 
             <div class="col-12">
-              <label class="form-label small fw-bold text-dark mb-1">Ubicación / Dirección en La Serena <span class="text-danger">*</span></label>
-              <input type="text" name="direccion" value="{{ activity_form_data.direccion|default:'' }}" class="form-control form-control-sm" placeholder="Ej: Pasaje Los Aromos 345, La Antena" required>
+              <label for="registro-modal-direccion" class="form-label small fw-bold text-dark mb-1">Ubicación / Dirección en La Serena <span class="text-danger">*</span></label>
+              <input id="registro-modal-direccion" type="text" name="direccion" value="{{ activity_form_data.direccion|default:'' }}" class="form-control form-control-sm" placeholder="Ej: Pasaje Los Aromos 345, La Antena" required>
             </div>
 
             <div class="col-12">
-              <label class="form-label small fw-bold text-dark mb-1">Problema / Solicitud Detectada <span class="text-danger">*</span></label>
-              <input type="text" name="solicitud_problema" value="{{ activity_form_data.solicitud_problema|default:'' }}" class="form-control form-control-sm" placeholder="Ej: Falla en luminarias y poda preventiva de árboles en multicancha" required>
+              <label for="registro-modal-solicitud-problema" class="form-label small fw-bold text-dark mb-1">Problema / Solicitud Detectada <span class="text-danger">*</span></label>
+              <input id="registro-modal-solicitud-problema" type="text" name="solicitud_problema" value="{{ activity_form_data.solicitud_problema|default:'' }}" class="form-control form-control-sm" placeholder="Ej: Falla en luminarias y poda preventiva de árboles en multicancha" required>
             </div>
 
             <div class="col-12">
-              <label class="form-label small fw-bold text-dark mb-1">Acción Ejecutada por el Funcionario <span class="text-danger">*</span></label>
-              <textarea name="accion_ejecutada" class="form-control form-control-sm" rows="2" placeholder="Ej: Se acude a terreno, se inspecciona el estado con la directiva vecinal..." required>{{ activity_form_data.accion_ejecutada|default:'' }}</textarea>
+              <label for="registro-modal-accion-ejecutada" class="form-label small fw-bold text-dark mb-1">Acción Ejecutada por el Funcionario <span class="text-danger">*</span></label>
+              <textarea id="registro-modal-accion-ejecutada" name="accion_ejecutada" class="form-control form-control-sm" rows="2" placeholder="Ej: Se acude a terreno, se inspecciona el estado con la directiva vecinal..." required>{{ activity_form_data.accion_ejecutada|default:'' }}</textarea>
             </div>
           </div>
         </div>
@@ -702,15 +719,15 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">2</span>
             <div>
-              <h6 class="fw-bold text-dark mb-0">Evidencia Fotográfica de Respaldo</h6>
+              <h3 class="h6 fw-bold text-dark mb-0">Evidencia Fotográfica de Respaldo</h3>
               <small class="text-secondary">Generación automática de Código Verificador para validación Check</small>
             </div>
           </div>
 
           <div class="row g-3 align-items-center">
             <div class="col-12 col-md-7">
-              <label class="form-label small fw-bold text-dark mb-1">Subir Fotografía de Terreno / Respaldo</label>
-              <input type="file" name="fotos" id="inpFotoModal" accept="image/*" multiple class="form-control form-control-sm">
+              <label for="inpFotoModal" class="form-label small fw-bold text-dark mb-1">Subir Fotografía de Terreno / Respaldo</label>
+              <input type="file" name="fotos" id="inpFotoModal" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control form-control-sm">
               <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Puedes seleccionar varias fotografías. Antes de guardar podrás quitar cualquiera.</small>
             </div>
             <div class="col-12 col-md-5 text-center">
@@ -732,7 +749,7 @@
             <div class="d-flex align-items-center gap-2">
               <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">3</span>
               <div>
-                <h6 class="fw-bold text-dark mb-0">Tubo de Trabajo Colectivo (Agenda a Futuro)</h6>
+                <h3 class="h6 fw-bold text-dark mb-0">Tubo de Trabajo Colectivo (Agenda a Futuro)</h3>
                 <small class="text-secondary">¿La atención derivó en un compromiso que requiere seguimiento?</small>
               </div>
             </div>
@@ -748,30 +765,30 @@
 
             <div class="row g-3">
               <div class="col-12 col-md-6">
-                <label class="form-label small fw-bold text-dark mb-1">Fecha Comprometida de Solución <span class="text-danger">*</span></label>
+                <label for="compFechaInp" class="form-label small fw-bold text-dark mb-1">Fecha Comprometida de Solución <span class="text-danger">*</span></label>
                 <input type="date" name="compromiso_fecha" id="compFechaInp" value="{{ activity_form_data.compromiso_fecha|default:'' }}" class="form-control form-control-sm" min="{{ periodo.fecha_inicio|date:'Y-m-d' }}" max="{{ periodo.fecha_termino|date:'Y-m-d' }}">
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label small fw-bold text-dark mb-1">Territorio / Sector <span class="text-danger">*</span></label>
-                <select name="compromiso_territorio" class="form-select form-select-sm">
+                <label for="registro-modal-compromiso-territorio" class="form-label small fw-bold text-dark mb-1">Territorio / Sector <span class="text-danger">*</span></label>
+                <select id="registro-modal-compromiso-territorio" name="compromiso_territorio" class="form-select form-select-sm">
                   {% for territorio in territorios %}<option value="{{ territorio }}" {% if activity_form_data.compromiso_territorio == territorio %}selected{% endif %}>{{ territorio }}</option>{% endfor %}
                 </select>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label small fw-bold text-dark mb-1">Área o Unidad Municipal de Apoyo <span class="text-danger">*</span></label>
-                <select name="compromiso_area_apoyo" class="form-select form-select-sm">
+                <label for="registro-modal-compromiso-area-apoyo" class="form-label small fw-bold text-dark mb-1">Área o Unidad Municipal de Apoyo <span class="text-danger">*</span></label>
+                <select id="registro-modal-compromiso-area-apoyo" name="compromiso_area_apoyo" class="form-select form-select-sm">
                   {% for a in areas_apoyo %}
                     <option value="{{ a }}" {% if activity_form_data.compromiso_area_apoyo == a %}selected{% endif %}>{{ a }}</option>
                   {% endfor %}
                 </select>
               </div>
               <div class="col-12 col-md-6">
-                <label class="form-label small fw-bold text-dark mb-1">Origen del Requerimiento</label>
-                <input type="text" class="form-control form-control-sm" value="EXT (Vecinal en Terreno)" readonly>
+                <label for="registro-modal-origen" class="form-label small fw-bold text-dark mb-1">Origen del Requerimiento</label>
+                <input type="text" id="registro-modal-origen" class="form-control form-control-sm" value="EXT (Vecinal en Terreno)" readonly>
               </div>
               <div class="col-12">
-                <label class="form-label small fw-bold text-dark mb-1">Detalle del Compromiso con el Vecino <span class="text-danger">*</span></label>
-                <textarea name="compromiso_descripcion" class="form-control form-control-sm" rows="2" placeholder="Detalle qué se comprometió a gestionar o reparar y los plazos acordados...">{{ activity_form_data.compromiso_descripcion|default:'' }}</textarea>
+                <label for="registro-modal-compromiso-descripcion" class="form-label small fw-bold text-dark mb-1">Detalle del Compromiso con el Vecino <span class="text-danger">*</span></label>
+                <textarea id="registro-modal-compromiso-descripcion" name="compromiso_descripcion" class="form-control form-control-sm" rows="2" placeholder="Detalle qué se comprometió a gestionar o reparar y los plazos acordados...">{{ activity_form_data.compromiso_descripcion|default:'' }}</textarea>
               </div>
             </div>
           </div>
@@ -797,9 +814,9 @@
     <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
       <div class="modal-header p-3 text-white border-0" style="background: linear-gradient(135deg, #800000 0%, #B30000 100%);">
         <div>
-          <h6 class="modal-title fw-bold mb-0 text-white" id="modalVerFotoLabel">
+          <h2 class="h6 modal-title fw-bold mb-0 text-white" id="modalVerFotoLabel">
             <i class="bi bi-camera-fill me-2 text-warning"></i>Respaldo Fotográfico de Terreno
-          </h6>
+          </h2>
           <small class="text-white-50">Código Verificador: <span id="modalFotoCodigo" class="font-monospace text-warning fw-bold"></span></small>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <h3 class="fw-bold text-white mb-1">Informes operacionales</h3>
+    <h1 class="h3 fw-bold text-white mb-1">Informes operacionales</h1>
     <p class="text-white-50 mb-0">Filtra actividades del período y exporta el resultado visible en CSV.</p>
   </div>
 
@@ -90,6 +90,7 @@
       <div class="col-md-3 d-flex gap-2">
         <button class="btn btn-danger flex-grow-1" type="submit">Aplicar filtros</button>
         <button class="btn btn-outline-success" type="submit" name="formato" value="csv">CSV</button>
+        <button class="btn btn-outline-success" type="submit" name="formato" value="xlsx">Excel</button>
       </div>
     </div>
   </form>

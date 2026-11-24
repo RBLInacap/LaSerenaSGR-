@@ -15,7 +15,9 @@ from django.views.generic import CreateView, DeleteView, ListView, UpdateView, V
 from sgr_app.services.seguridad_acceso import obtener_ip_cliente
 from sgr_app.concurrencia import ConcurrenciaContextMixin
 from sgr_app.forms import (
+    AreaApoyoForm,
     AreaForm,
+    TerritorioForm,
     CatalogoServicioForm,
     CargoForm,
     ConceptoAjusteForm,
@@ -32,6 +34,8 @@ from sgr_app.forms import (
 from sgr_app.models import (
     Actividad,
     Area,
+    AreaApoyo,
+    Territorio,
     Cargo,
     CatalogoServicio,
     CompromisoAgenda,
@@ -109,6 +113,7 @@ def _auditoria_valor(instance):
             'ponderador': instance.ponderador,
             'unidad_medida': instance.unidad_medida,
             'medir_compromisos': instance.medir_compromisos,
+            'modo_calculo': instance.modo_calculo,
             'activo': instance.activo,
         }
     if isinstance(instance, ConceptoAjuste):
@@ -151,6 +156,7 @@ def _auditoria_valor(instance):
             'direccion': instance.direccion,
             'telefono': instance.telefono,
             'email': instance.email,
+            'horario_atencion': instance.horario_atencion,
             'ambito': instance.ambito,
             'activo': instance.activo,
         }
@@ -160,6 +166,7 @@ def _auditoria_valor(instance):
             'nombre': instance.nombre,
             'descripcion': instance.descripcion,
             'area_id': instance.area_id,
+            'prefijo_codigo': instance.prefijo_codigo,
             'activo': instance.activo,
         }
     if isinstance(instance, Solicitante):
@@ -195,6 +202,12 @@ def _auditoria_valor(instance):
             'descripcion': instance.descripcion,
             'permisos': instance.permisos,
             'estado': instance.estado,
+        }
+    if isinstance(instance, (AreaApoyo, Territorio)):
+        return {
+            campo.attname: campo.value_from_object(instance)
+            for campo in instance._meta.concrete_fields
+            if campo.attname != 'id'
         }
     return str(instance)
 
@@ -236,6 +249,7 @@ class AuditedSaveMixin(ConcurrenciaContextMixin):
                     'ponderador',
                     'unidad_medida',
                     'medir_compromisos',
+                    'modo_calculo',
                     'activo',
                 )
                 item_changed = previous_object is None or any(
@@ -508,6 +522,8 @@ REACTIVATABLE_RECORDS = {
     'funcionarios': (Usuario, 'is_active', 'mantenedor_funcionarios_list', False, False),
     'roles': (Rol, 'estado', 'mantenedor_roles_list', False, False),
     'areas': (Area, 'estado', 'mantenedor_areas_list', False, False),
+    'areas-apoyo': (AreaApoyo, 'activo', 'mantenedor_areas_apoyo_list', False, False),
+    'territorios': (Territorio, 'activo', 'mantenedor_territorios_list', False, False),
     'conceptos-ajuste': (
         ConceptoAjuste,
         'activo',
@@ -964,7 +980,7 @@ class ConfigurarPonderacionesView(AdministradorRequiredMixin, View):
             raise ValidationError(f'El período {destino.nombre} está cerrado.')
         campos = (
             'descripcion', 'tipo_unidad', 'meta_cuantitativa', 'ponderador',
-            'unidad_medida', 'medir_compromisos',
+            'unidad_medida', 'medir_compromisos', 'modo_calculo',
         )
         fuente = list(ItemMedicion.objects.filter(cargo=cargo, periodo=origen, activo=True))
         existentes = {
@@ -2055,3 +2071,125 @@ class ReglasAlertaView(AdministradorRequiredMixin, View):
             f'{timezone.localtime(vigente_desde):%d/%m/%Y %H:%M}.',
         )
         return redirect('mantenedor_reglas_alerta')
+
+
+# =============================================================================
+# CATÁLOGOS DE LA AGENDA COLECTIVA: ÁREAS DE APOYO Y TERRITORIOS (RF-017, RNF-015)
+# =============================================================================
+class AreaApoyoListView(ActivoBooleanListView):
+    allow_coordinador = True
+    model = AreaApoyo
+    template_name = 'mantenedores/catalogo_simple_list.html'
+    activo_field = 'activo'
+    reactivation_entity = 'areas-apoyo'
+    ordering_field = 'nombre'
+    search_fields = ('nombre', 'descripcion')
+    title = 'Áreas de apoyo'
+    create_url = reverse_lazy('mantenedor_areas_apoyo_create')
+    update_url_name = 'mantenedor_areas_apoyo_update'
+    delete_url_name = 'mantenedor_areas_apoyo_delete'
+    extra_context = {
+        'list_url': reverse_lazy('mantenedor_areas_apoyo_list'),
+        'detalle_label': 'Descripción',
+        'create_label': 'Crear área de apoyo',
+        'descripcion_pagina': 'Unidades municipales a las que se derivan los compromisos del tubo.',
+    }
+
+
+class AreaApoyoCreateView(AdministradorRequiredMixin, AuditedSaveMixin, CreateView):
+    model = AreaApoyo
+    form_class = AreaApoyoForm
+    template_name = 'mantenedores/form.html'
+    success_url = reverse_lazy('mantenedor_areas_apoyo_list')
+    success_message = 'Área de apoyo creada correctamente.'
+    extra_context = {
+        'title': 'Crear área de apoyo',
+        'submit_label': 'Crear área de apoyo',
+        'cancel_url': reverse_lazy('mantenedor_areas_apoyo_list'),
+    }
+
+
+class AreaApoyoUpdateView(AdministradorRequiredMixin, AuditedSaveMixin, UpdateView):
+    model = AreaApoyo
+    form_class = AreaApoyoForm
+    template_name = 'mantenedores/form.html'
+    success_url = reverse_lazy('mantenedor_areas_apoyo_list')
+    success_message = 'Área de apoyo actualizada correctamente.'
+    extra_context = {
+        'title': 'Modificar área de apoyo',
+        'submit_label': 'Guardar cambios',
+        'cancel_url': reverse_lazy('mantenedor_areas_apoyo_list'),
+    }
+
+    def get_queryset(self):
+        return AreaApoyo.objects.filter(activo=True)
+
+
+class AreaApoyoDeleteView(AuditedSoftDeleteView):
+    model = AreaApoyo
+    template_name = 'mantenedores/confirm_delete.html'
+    activo_field = 'activo'
+    list_url = reverse_lazy('mantenedor_areas_apoyo_list')
+    success_url = reverse_lazy('mantenedor_areas_apoyo_list')
+    success_message = 'Área de apoyo desactivada; los compromisos conservan su valor.'
+
+
+class TerritorioListView(ActivoBooleanListView):
+    allow_coordinador = True
+    model = Territorio
+    template_name = 'mantenedores/catalogo_simple_list.html'
+    activo_field = 'activo'
+    reactivation_entity = 'territorios'
+    ordering_field = 'nombre'
+    search_fields = ('nombre', 'delegacion__nombre')
+    title = 'Territorios y sectores'
+    create_url = reverse_lazy('mantenedor_territorios_create')
+    update_url_name = 'mantenedor_territorios_update'
+    delete_url_name = 'mantenedor_territorios_delete'
+    extra_context = {
+        'list_url': reverse_lazy('mantenedor_territorios_list'),
+        'detalle_label': 'Delegación',
+        'create_label': 'Crear territorio',
+        'descripcion_pagina': 'Sectores de cada delegación que se usan en la agenda colectiva.',
+    }
+
+    def get_queryset(self):
+        return super().get_queryset().select_related('delegacion')
+
+
+class TerritorioCreateView(AdministradorRequiredMixin, AuditedSaveMixin, CreateView):
+    model = Territorio
+    form_class = TerritorioForm
+    template_name = 'mantenedores/form.html'
+    success_url = reverse_lazy('mantenedor_territorios_list')
+    success_message = 'Territorio creado correctamente.'
+    extra_context = {
+        'title': 'Crear territorio',
+        'submit_label': 'Crear territorio',
+        'cancel_url': reverse_lazy('mantenedor_territorios_list'),
+    }
+
+
+class TerritorioUpdateView(AdministradorRequiredMixin, AuditedSaveMixin, UpdateView):
+    model = Territorio
+    form_class = TerritorioForm
+    template_name = 'mantenedores/form.html'
+    success_url = reverse_lazy('mantenedor_territorios_list')
+    success_message = 'Territorio actualizado correctamente.'
+    extra_context = {
+        'title': 'Modificar territorio',
+        'submit_label': 'Guardar cambios',
+        'cancel_url': reverse_lazy('mantenedor_territorios_list'),
+    }
+
+    def get_queryset(self):
+        return Territorio.objects.filter(activo=True)
+
+
+class TerritorioDeleteView(AuditedSoftDeleteView):
+    model = Territorio
+    template_name = 'mantenedores/confirm_delete.html'
+    activo_field = 'activo'
+    list_url = reverse_lazy('mantenedor_territorios_list')
+    success_url = reverse_lazy('mantenedor_territorios_list')
+    success_message = 'Territorio desactivado; los compromisos conservan su valor.'

@@ -11,6 +11,8 @@ from django.forms import modelformset_factory
 from sgr_app.models import (
     Actividad,
     Area,
+    AreaApoyo,
+    Territorio,
     Cargo,
     CasoSocial,
     CatalogoServicio,
@@ -37,15 +39,7 @@ from sgr_app.validators import (
     validate_chilean_rut,
 )
 
-ACTIVIDAD_TERRITORIOS = (
-    'Sector Centro', 'El Milagro', 'La Pampa', 'Las Compañías',
-    'La Antena', 'Avenida del Mar', 'Sector Rural', 'Otro',
-)
-ACTIVIDAD_AREAS_APOYO = (
-    'Operaciones y Territorio', 'Alumbrado Público', 'Aseo y Ornato',
-    'DIDECO / Social', 'Tránsito y Transporte', 'Seguridad Ciudadana',
-    'Medio Ambiente', 'SECPLAN / Proyectos',
-)
+# Territorios y áreas de apoyo: catálogos administrables (services/catalogos.py).
 
 
 
@@ -80,8 +74,23 @@ class AjusteIncentivoForm(forms.Form):
     valor_porcentaje = forms.FloatField(
         label='Porcentaje de ajuste',
         min_value=0.01,
+        required=False,
+        help_text='Si lo dejas vacío se usa el valor sugerido del concepto.',
         widget=forms.NumberInput(attrs={'step': '0.01', 'min': '0.01'}),
     )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        concepto = cleaned_data.get('concepto')
+        if cleaned_data.get('valor_porcentaje') in (None, ''):
+            if concepto and concepto.valor_por_defecto:
+                cleaned_data['valor_porcentaje'] = abs(concepto.valor_por_defecto)
+            elif concepto:
+                self.add_error(
+                    'valor_porcentaje',
+                    'Indica el porcentaje: este concepto no tiene un valor sugerido.',
+                )
+        return cleaned_data
 
     def __init__(self, *args, funcionarios=None, conceptos=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -273,6 +282,32 @@ class CompromisoAgendaForm(forms.ModelForm):
                     delegacion_id=user.delegacion_id,
                 )
 
+        # RNF-015: territorio y área de apoyo salen de los mantenedores; un
+        # compromiso antiguo conserva su valor aunque ya no esté en el catálogo.
+        from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+
+        delegacion_propia = (
+            user.delegacion_id
+            if (user.es_funcionario or user.esta_limitado_a_delegacion)
+            else None
+        )
+        territorios = opciones_territorio(
+            delegacion_propia,
+            incluir=self.instance.territorio if self.instance.pk else None,
+            todas=not delegacion_propia,
+        )
+        self.fields['territorio'] = forms.ChoiceField(
+            label='Territorio / Sector',
+            choices=[(nombre, nombre) for nombre in territorios],
+        )
+        areas = opciones_area_apoyo(
+            incluir=self.instance.area_apoyo if self.instance.pk else None,
+        )
+        self.fields['area_apoyo'] = forms.ChoiceField(
+            label='Área / Unidad de apoyo',
+            choices=[(nombre, nombre) for nombre in areas],
+        )
+
         for field in self.fields.values():
             field.widget.attrs.setdefault(
                 'class',
@@ -285,6 +320,15 @@ class CompromisoAgendaForm(forms.ModelForm):
         responsible = cleaned_data.get('responsable')
         committed_date = cleaned_data.get('fecha_comprometida')
         actividad = cleaned_data.get('actividad')
+        territorio = cleaned_data.get('territorio')
+        if delegation and territorio and territorio != (self.instance.territorio if self.instance.pk else None):
+            from sgr_app.models import Territorio
+
+            vigentes = Territorio.objects.filter(nombre=territorio, activo=True)
+            if vigentes.exists() and not vigentes.filter(
+                Q(delegacion__isnull=True) | Q(delegacion=delegation)
+            ).exists():
+                self.add_error('territorio', 'El territorio no pertenece a la delegación seleccionada.')
 
         if delegation and responsible and responsible.delegacion_id != delegation.pk:
             self.add_error(
@@ -550,9 +594,41 @@ class AtencionSocialForm(forms.Form):
         widget=FechaInput(),
     )
 
-    def __init__(self, *args, etapa, area_id=None, **kwargs):
+    # Matriz del área social: la gestión se mide, se verifica y puede entrar al tubo.
+    item_medicion_id = forms.ModelChoiceField(
+        queryset=ItemMedicion.objects.none(),
+        required=False,
+        label='Ítem de medición',
+        empty_label='Sin ítem (no suma a metas)',
+    )
+    requiere_visita = forms.BooleanField(required=False, label='Requiere visita')
+    ingreso_tubo = forms.BooleanField(required=False, label='Ingresar al tubo de trabajo')
+    compromiso_fecha = forms.DateField(required=False, label='Fecha comprometida', widget=FechaInput())
+    compromiso_territorio = forms.ChoiceField(required=False, label='Territorio', choices=[('', 'Selecciona un territorio')])
+    compromiso_area_apoyo = forms.ChoiceField(required=False, label='Área de apoyo', choices=[('', 'Selecciona un área')])
+    compromiso_descripcion = forms.CharField(
+        required=False,
+        label='Descripción del compromiso',
+        widget=forms.Textarea(attrs={'rows': 2}),
+    )
+
+    def __init__(self, *args, etapa, area_id=None, item_queryset=None, periodo=None, delegacion_id=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.etapa = etapa
+        self.periodo = periodo
+        self.fields['item_medicion_id'].queryset = (
+            item_queryset if item_queryset is not None else ItemMedicion.objects.none()
+        )
+        # Fotografías o documentos de respaldo (código verificador por archivo).
+        self.fields['fotos'] = ActividadFotosField(required=False, label='Evidencias de respaldo')
+        from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+
+        self.fields['compromiso_territorio'].choices = [('', 'Selecciona un territorio')] + [
+            (nombre, nombre) for nombre in opciones_territorio(delegacion_id)
+        ]
+        self.fields['compromiso_area_apoyo'].choices = [('', 'Selecciona un área')] + [
+            (nombre, nombre) for nombre in opciones_area_apoyo()
+        ]
         tipos_atencion = TipoAtencionSocial.objects.filter(
             activo=True,
             area__estado=True,
@@ -612,7 +688,35 @@ class AtencionSocialForm(forms.Form):
                 'subatencion_catalogo_id',
                 'Selecciona una subatención para el tipo de atención elegido.',
             )
+        item = cleaned_data.get('item_medicion_id')
+        fecha_actividad = self.fecha_actividad()
+        if item and fecha_actividad and not (
+            item.periodo.fecha_inicio <= fecha_actividad <= item.periodo.fecha_termino
+        ):
+            self.add_error(
+                'item_medicion_id',
+                'La fecha de la gestión debe pertenecer al período del ítem seleccionado.',
+            )
+        if cleaned_data.get('ingreso_tubo'):
+            fecha = cleaned_data.get('compromiso_fecha')
+            if not fecha:
+                self.add_error('compromiso_fecha', 'Indica la fecha comprometida para el tubo.')
+            elif fecha <= timezone.localdate():
+                self.add_error('compromiso_fecha', 'La fecha comprometida debe ser posterior a hoy.')
+            elif self.periodo and not (self.periodo.fecha_inicio <= fecha <= self.periodo.fecha_termino):
+                self.add_error('compromiso_fecha', 'La fecha debe estar dentro del período activo.')
+            if not cleaned_data.get('compromiso_territorio'):
+                self.add_error('compromiso_territorio', 'Selecciona el territorio del compromiso.')
+            if not cleaned_data.get('compromiso_area_apoyo'):
+                self.add_error('compromiso_area_apoyo', 'Selecciona el área de apoyo del compromiso.')
         return cleaned_data
+
+    def fecha_actividad(self):
+        """Fecha de la actividad que respalda la gestión: hoy en la 1.ª (se programa
+        la visita); en la 2.ª y 3.ª, la fecha en que se realizó la gestión."""
+        if self.etapa == 1:
+            return timezone.localdate()
+        return self.cleaned_data.get('fecha_gestion')
 
     def clean_fecha_gestion(self):
         fecha_gestion = self.cleaned_data['fecha_gestion']
@@ -748,7 +852,7 @@ class DelegacionForm(MantenedorModelForm):
 
     class Meta:
         model = Delegacion
-        fields = ('nombre', 'codigo', 'direccion', 'telefono', 'email', 'ambito')
+        fields = ('nombre', 'codigo', 'direccion', 'telefono', 'email', 'horario_atencion', 'ambito')
         widgets = {
             'direccion': forms.TextInput(),
             'telefono': forms.TextInput(attrs={
@@ -773,7 +877,7 @@ class CargoForm(MantenedorModelForm):
 
     class Meta:
         model = Cargo
-        fields = ('nombre', 'descripcion', 'area')
+        fields = ('nombre', 'descripcion', 'area', 'prefijo_codigo')
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3}),
         }
@@ -815,15 +919,15 @@ class ItemPonderacionForm(forms.ModelForm):
             'meta_cuantitativa',
             'ponderador',
             'unidad_medida',
-            'medir_compromisos',
+            'modo_calculo',
             'activo',
         )
         labels = {
             'nombre_item': 'Nombre',
             'tipo_unidad': 'Tipo de unidad',
-            'meta_cuantitativa': 'Meta cuantitativa',
+            'meta_cuantitativa': 'Meta (cantidad, o % en ítems porcentuales)',
             'unidad_medida': 'Unidad de medida',
-            'medir_compromisos': 'Incluir compromisos validados en el avance',
+            'modo_calculo': 'Forma de cálculo del avance',
             'activo': 'Vigente',
         }
         widgets = {
@@ -835,20 +939,44 @@ class ItemPonderacionForm(forms.ModelForm):
                 'class': 'form-control',
             }),
             'unidad_medida': forms.TextInput(attrs={'class': 'form-control'}),
-            'medir_compromisos': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'modo_calculo': forms.Select(attrs={'class': 'form-select'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        help_texts = {
+            'modo_calculo': (
+                'En los ítems porcentuales la meta es un %: "% realizados" mide los '
+                'compromisos del tubo resueltos; "% pendientes" es un máximo (menos es mejor).'
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Compatibilidad: quien envía el formato anterior (solo la casilla
+        # `medir_compromisos`) no está obligado a indicar la forma de cálculo.
+        self.fields['modo_calculo'].required = False
         for field in self.fields.values():
             field.widget.attrs.setdefault(
                 'class',
                 'form-select' if isinstance(field.widget, forms.Select) else 'form-control',
             )
 
+    def clean_modo_calculo(self):
+        modo = self.cleaned_data.get('modo_calculo')
+        if modo:
+            return modo
+        marcado = str(self.data.get(self.add_prefix('medir_compromisos'), '')).lower()
+        if marcado in ('on', 'true', '1'):
+            return ItemMedicion.ModoCalculo.COMPROMISOS
+        if self.instance.pk:
+            return self.instance.modo_calculo
+        return ItemMedicion.ModoCalculo.ACTIVIDADES
+
     def _post_clean(self):
         self.instance._validar_suma_ponderador = False
+        # `medir_compromisos` (heredado) se deriva de la forma de cálculo elegida.
+        modo = self.cleaned_data.get('modo_calculo')
+        if modo:
+            self.instance.medir_compromisos = modo == ItemMedicion.ModoCalculo.COMPROMISOS
         super()._post_clean()
 
 
@@ -1363,6 +1491,42 @@ class RolForm(MantenedorModelForm):
         return rol
 
 
+class AreaApoyoForm(MantenedorModelForm):
+    class Meta:
+        model = AreaApoyo
+        fields = ('nombre', 'descripcion', 'activo')
+        labels = {
+            'nombre': 'Nombre del área o unidad',
+            'descripcion': 'Descripción',
+            'activo': 'Vigente',
+        }
+        widgets = {
+            'descripcion': forms.Textarea(attrs={'rows': 3}),
+            'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+
+class TerritorioForm(MantenedorModelForm):
+    class Meta:
+        model = Territorio
+        fields = ('nombre', 'delegacion', 'activo')
+        labels = {
+            'nombre': 'Nombre del territorio o sector',
+            'delegacion': 'Delegación',
+            'activo': 'Vigente',
+        }
+        widgets = {
+            'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['delegacion'].queryset = Delegacion.objects.filter(activo=True)
+        self.fields['delegacion'].required = False
+        self.fields['delegacion'].empty_label = 'Toda la comuna'
+        self.fields['delegacion'].widget.attrs['class'] = 'form-select'
+
+
 class AreaForm(MantenedorModelForm):
     class Meta:
         model = Area
@@ -1412,10 +1576,12 @@ class CatalogoServicioForm(MantenedorModelForm):
 class ConceptoAjusteForm(MantenedorModelForm):
     class Meta:
         model = ConceptoAjuste
-        fields = ('nombre', 'naturaleza', 'activo')
+        fields = ('nombre', 'naturaleza', 'valor_por_defecto', 'maximo_por_periodo', 'activo')
         labels = {
             'nombre': 'Nombre del concepto',
             'naturaleza': 'Naturaleza',
+            'valor_por_defecto': 'Valor sugerido (%)',
+            'maximo_por_periodo': 'Máximo por funcionario y período',
             'activo': 'Vigente',
         }
         widgets = {
@@ -1514,7 +1680,9 @@ class ActividadFotosInput(forms.ClearableFileInput):
     allow_multiple_selected = True
 
 
-class ActividadFotosField(forms.ImageField):
+class ActividadFotosField(forms.FileField):
+    """Fotografías o documentos PDF de respaldo (RF-012); la validación real del
+    contenido, el tamaño y el antivirus la hace `validar_archivo_evidencia`."""
     widget = ActividadFotosInput
 
     def clean(self, data, initial=None):
@@ -1591,16 +1759,12 @@ class ActividadTerrenoForm(forms.Form):
     )
     compromiso_territorio = forms.ChoiceField(
         required=False,
-        choices=[('', 'Selecciona un territorio')] + [
-            (territorio, territorio) for territorio in ACTIVIDAD_TERRITORIOS
-        ],
+        choices=[('', 'Selecciona un territorio')],
         label='Territorio',
     )
     compromiso_area_apoyo = forms.ChoiceField(
         required=False,
-        choices=[('', 'Selecciona un área')] + [
-            (area, area) for area in ACTIVIDAD_AREAS_APOYO
-        ],
+        choices=[('', 'Selecciona un área')],
         label='Área de apoyo',
     )
     compromiso_descripcion = forms.CharField(
@@ -1626,6 +1790,15 @@ class ActividadTerrenoForm(forms.Form):
         self.fields['tipo_actividad_id'].required = tipo_actividad_queryset.exists()
         self.fields['catalogo_servicio_id'].queryset = catalogo_queryset
         self.periodo = periodo
+        # RNF-015: territorios y áreas de apoyo vienen de los mantenedores.
+        from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+
+        self.fields['compromiso_territorio'].choices = [('', 'Selecciona un territorio')] + [
+            (nombre, nombre) for nombre in opciones_territorio(todas=True)
+        ]
+        self.fields['compromiso_area_apoyo'].choices = [('', 'Selecciona un área')] + [
+            (nombre, nombre) for nombre in opciones_area_apoyo()
+        ]
         for field_name in ('funcionario_id', 'item_medicion_id', 'solicitante_id'):
             self.fields[field_name].widget.attrs['class'] = 'form-select'
 

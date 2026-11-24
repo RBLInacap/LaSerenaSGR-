@@ -5,7 +5,7 @@
 <div class="container py-4" style="max-width: 760px;">
   <div class="mb-4">
     <span class="badge text-bg-danger mb-2">Cuenta personal</span>
-    <h2 class="fw-bold mb-1">Mi ficha personal</h2>
+    <h1 class="h2 fw-bold mb-1">Mi ficha personal</h1>
     <p class="text-secondary mb-0">Actualiza tus datos de contacto y, si lo necesitas, cambia tu contraseña.</p>
   </div>
 
@@ -21,7 +21,7 @@
       <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <h5 class="fw-semibold mb-3">Datos personales</h5>
+    <h2 class="h5 fw-semibold mb-3">Datos personales</h2>
     <div class="row g-3">
       {% for field in form %}
         {% if field.name == 'first_name' or field.name == 'last_name' or field.name == 'email' or field.name == 'email_confirmacion' or field.name == 'telefono' %}
@@ -44,7 +44,7 @@
     </div>
 
     <hr class="my-4">
-    <h5 class="fw-semibold mb-1">Cambiar contraseña</h5>
+    <h2 class="h5 fw-semibold mb-1">Cambiar contraseña</h2>
     <p class="text-secondary small">Deja estos campos vacíos para conservar tu contraseña actual. Para cambiarla, confirma la contraseña actual y escribe la nueva dos veces.</p>
     <div class="row g-3">
       {% for field in form %}
@@ -70,7 +70,7 @@
   <div class="card border-0 shadow-sm p-4 mt-4">
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
       <div>
-        <h5 class="fw-semibold mb-1">Verificación en dos pasos</h5>
+        <h2 class="h5 fw-semibold mb-1">Verificación en dos pasos</h2>
         <p class="text-secondary small mb-0">
           {% if request.user.requires_2fa %}
             <i class="bi bi-shield-check text-success" aria-hidden="true"></i> Activada.

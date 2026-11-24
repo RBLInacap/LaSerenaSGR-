@@ -235,15 +235,23 @@
     }
     .app-sidebar {
       --bs-offcanvas-width: 272px;
-      width: 272px;
-      flex: 0 0 272px;
       background-color: #FFFFFF;
       border-right: 1px solid var(--borde-suave);
-      position: sticky;
-      top: 0;
-      height: calc(100vh - 54px);
-      overflow-y: auto;
-      z-index: 1025;
+    }
+    /* Escritorio (>= 992 px): barra lateral fija junto al contenido. En pantallas
+       menores Bootstrap la convierte en panel deslizable (offcanvas-lg) y no debe
+       ocupar espacio: si estas reglas se aplican siempre, la barra oculta reserva
+       272 px y en un celular el contenido queda con ~118 px de ancho (RNF-013). */
+    @media (min-width: 992px) {
+      .app-sidebar {
+        width: 272px;
+        flex: 0 0 272px;
+        position: sticky;
+        top: 0;
+        height: calc(100vh - 54px);
+        overflow-y: auto;
+        z-index: 1025;
+      }
     }
     .app-sidebar-nav .nav-link {
       display: flex;
@@ -389,6 +397,61 @@
         font-size: 0.9rem;
       }
     }
+
+    /* Accesibilidad (WCAG 2.1 AA, criterio 1.4.3): los textos de color de Bootstrap no alcanzan
+       el contraste mínimo de 4,5:1 sobre los fondos claros del sistema (blanco, gris y tonos suaves).
+       Cada superficie declara qué tono usar y los elementos internos heredan el de la superficie más
+       cercana. Así, un botón blanco dentro de la cabecera roja vuelve a los tonos oscuros.
+       Tonos verificados: ≥ 4,5:1 sobre #FFF, #F8F9FA, #F4F6F9, #E2E3E5 y los fondos "subtle" de Bootstrap. */
+    :root, .card, .modal-content, .dropdown-menu, .alert, .bg-white, .bg-light, .bg-dark, .btn-light {
+      /* En este sistema .bg-dark es una superficie clara (#F8FAFC); ver regla "Adaptación limpia". */
+      --sgr-texto-secondary: #495057;
+      --sgr-texto-warning: #8a5300;
+      --sgr-texto-danger: #b02a37;
+      --sgr-texto-success: #146c43;
+      --sgr-texto-primary: #0a58ca;
+      --sgr-texto-info: #0b6b7f;
+    }
+    /* Superficies oscuras o rojas: se conservan tonos claros, que ahí sí contrastan. */
+    .institutional-header, .institutional-footer, .card.sgr-image-header, .bg-municipal, .bg-carmesi,
+    .text-bg-dark, .dropdown-menu-dark, .nav-dropdown-menu, [style*="linear-gradient"], [data-bs-theme="dark"] {
+      --sgr-texto-secondary: #dee2e6;
+      --sgr-texto-warning: #fde68a;
+      --sgr-texto-danger: #f8d7da;
+      --sgr-texto-success: #d1e7dd;
+      --sgr-texto-primary: #cfe2ff;
+      --sgr-texto-info: #9eeaf9;
+    }
+    .text-secondary { color: var(--sgr-texto-secondary) !important; }
+    .text-warning { color: var(--sgr-texto-warning) !important; }
+    .text-danger { color: var(--sgr-texto-danger) !important; }
+    .text-success { color: var(--sgr-texto-success) !important; }
+    .text-primary { color: var(--sgr-texto-primary) !important; }
+    .text-info { color: var(--sgr-texto-info) !important; }
+    .btn-outline-secondary { --bs-btn-color: var(--sgr-texto-secondary); }
+    .btn-outline-warning { --bs-btn-color: var(--sgr-texto-warning); }
+    .btn-outline-success { --bs-btn-color: var(--sgr-texto-success); }
+    .btn-outline-primary { --bs-btn-color: var(--sgr-texto-primary); }
+    .btn-outline-info { --bs-btn-color: var(--sgr-texto-info); }
+    /* En el degradado carmesí del acceso, la zona más clara (#CC1A1A) exige texto casi opaco. */
+    .bg-municipal .text-white-50, .bg-carmesi .text-white-50 { color: rgba(255, 255, 255, 0.92) !important; }
+    /* Foco visible y nítido para quien navega con teclado (criterio 2.4.7). */
+    /* En los campos de fecha, el Tab también se detiene en el botón del calendario: el campo
+       debe seguir resaltado mientras el foco esté en cualquiera de sus partes. */
+    .form-control:focus-within {
+      border-color: var(--carmesi-la-serena) !important;
+      box-shadow: 0 0 0 0.25rem rgba(179, 0, 0, 0.15) !important;
+    }
+    input::-webkit-calendar-picker-indicator:focus-visible {
+      outline: 2px solid var(--carmesi-la-serena);
+      outline-offset: 1px;
+      border-radius: 3px;
+    }
+    .table-responsive[data-sgr-desplazable]:focus-visible,
+    #mapa-territorial:focus-visible {
+      outline: 3px solid var(--carmesi-la-serena);
+      outline-offset: 2px;
+    }
   </style>
   {% block extra_css %}{% endblock %}
 </head>
@@ -424,7 +487,7 @@
             <span class="badge ms-1" style="background-color: #14284B; color: #FFFFFF;">{{ request.user.get_rol_display }}</span>
           </button>
           <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow-lg border mt-1">
-            <li><span class="dropdown-item-text text-secondary small">Delegación: <strong>{{ request.user.delegacion.nombre|default:"Central" }}</strong></span></li>
+            <li><span class="dropdown-item-text text-light small">Delegación: <strong>{{ request.user.delegacion.nombre|default:"Central" }}</strong></span></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item py-2" href="{% url 'web_mi_ficha' %}"><i class="bi bi-person-lines-fill me-2 text-danger"></i>Mi Ficha Personal</a></li>
             <li>
@@ -448,6 +511,7 @@
       <div class="offcanvas-body d-flex flex-column p-3">
         <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"></button>
         <div class="small text-uppercase fw-bold text-secondary px-2 mb-2" id="appSidebarLabel" style="font-size: 0.68rem; letter-spacing: 0.08rem;">Navegación</div>
+        <nav aria-labelledby="appSidebarLabel">
         <ul class="navbar-nav app-sidebar-nav gap-1">
           <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'web_dashboard' %}active{% endif %}" href="{% url 'web_dashboard' %}">
@@ -479,6 +543,9 @@
               <li><a class="dropdown-item nav-dropdown-item {% if 'tipos_actividad' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_tipos_actividad_list' %}"><i class="bi bi-list-task me-2"></i>Tipos de actividad</a></li>
               <li><a class="dropdown-item nav-dropdown-item {% if 'tipos_atencion' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_tipos_atencion_list' %}"><i class="bi bi-heart-pulse me-2"></i>Tipos de atención social</a></li>
               <li><a class="dropdown-item nav-dropdown-item {% if 'subatenciones' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_subatenciones_list' %}"><i class="bi bi-diagram-2 me-2"></i>Subatenciones sociales</a></li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item nav-dropdown-item {% if 'mantenedor_territorios' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_territorios_list' %}"><i class="bi bi-map me-2"></i>Territorios y sectores</a></li>
+              <li><a class="dropdown-item nav-dropdown-item {% if 'mantenedor_areas_apoyo' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_areas_apoyo_list' %}"><i class="bi bi-building me-2"></i>Áreas de apoyo</a></li>
             </ul>
           </li>
           {% endif %}
@@ -500,6 +567,21 @@
           <li class="nav-item">
             <a class="nav-link {% if request.resolver_match.url_name == 'web_terreno' %}active{% endif %}" href="{% url 'web_terreno' %}">
               <i class="bi bi-camera-fill me-1"></i> Evidencias de Terreno
+            </a>
+          </li>
+          {% endif %}
+          {% if not request.user.es_consulta %}
+          <li class="nav-item">
+            <a class="nav-link {% if 'web_consulta' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'web_consultas' %}">
+              <i class="bi bi-chat-dots me-1"></i> Consultas
+              {% if consultas_pendientes %}<span class="badge rounded-pill bg-danger ms-1" title="Consultas abiertas dirigidas a tu ámbito">{{ consultas_pendientes }}</span>{% endif %}
+            </a>
+          </li>
+          {% endif %}
+          {% if request.user.es_admin or request.user.es_coordinador or request.user.esta_limitado_a_delegacion or request.user.es_consulta %}
+          <li class="nav-item">
+            <a class="nav-link {% if 'web_catastro' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'web_catastro' %}">
+              <i class="bi bi-pin-map me-1"></i> Catastro territorial
             </a>
           </li>
           {% endif %}
@@ -574,6 +656,7 @@
           </li>
           {% endif %}
         </ul>
+        </nav>
       </div>
     </aside>
     <div class="app-main flex-grow-1 d-flex flex-column">
@@ -586,7 +669,7 @@
         {% for message in messages %}
           <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show shadow-sm" role="alert">
             {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button>
           </div>
         {% endfor %}
       {% endif %}
@@ -626,7 +709,7 @@
 
         <!-- Columna 2: Transparencia y Participación -->
         <div class="col-12 col-md-4 text-center text-md-start">
-          <h6 class="text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Transparencia y Participación</h6>
+          <h2 class="h6 text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Transparencia y Participación</h2>
           <ul class="list-unstyled mb-0 small" style="font-size: 0.82rem; line-height: 1.8;">
             <li><i class="bi bi-shield-check text-success me-2"></i>Transparencia Activa</li>
             <li><i class="bi bi-file-earmark-text text-light me-2"></i>Solicitar Información</li>
@@ -637,7 +720,7 @@
 
         <!-- Columna 3: Contacto y Horarios -->
         <div class="col-12 col-md-4 text-center text-md-start">
-          <h6 class="text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Contacto Institucional</h6>
+          <h2 class="h6 text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Contacto Institucional</h2>
           <div class="small text-white-50" style="font-size: 0.8rem; line-height: 1.7;">
             <div><i class="bi bi-geo-alt me-2 text-white"></i>Arturo Prat 451, La Serena, Coquimbo</div>
             <div><i class="bi bi-telephone me-2 text-white"></i>(56) 51 2 206601 | 2 206620</div>
@@ -666,6 +749,68 @@
       const campo = event.target.querySelector('[data-autofocus]');
       if (campo) campo.focus();
     });
+
+    // Accesibilidad (WCAG 2.1.1): una tabla más ancha que la pantalla se desplaza con las flechas
+    // del teclado. Solo las tablas que realmente se desplazan entran en el orden de tabulación,
+    // y el lector de pantalla las anuncia como región con el título de su tarjeta.
+    (function () {
+      function limpiar(texto) {
+        return (texto || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      }
+      // Nombre de la tabla: su leyenda (caption), o el título de su tarjeta/sección, o el último
+      // título que aparece antes de ella en la página.
+      function nombreTabla(contenedor) {
+        const tabla = contenedor.querySelector('table');
+        if (tabla && tabla.caption && limpiar(tabla.caption.textContent)) return limpiar(tabla.caption.textContent);
+        const etiqueta = tabla && tabla.getAttribute('aria-label');
+        if (etiqueta) return etiqueta;
+        const bloque = contenedor.closest('.card, section');
+        const titulo = bloque && bloque.querySelector('h1, h2, h3, h4, h5, h6');
+        if (titulo && limpiar(titulo.textContent)) return 'Tabla: ' + limpiar(titulo.textContent);
+        let anterior = null;
+        document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6').forEach(function (h) {
+          if (h.compareDocumentPosition(contenedor) & Node.DOCUMENT_POSITION_FOLLOWING) anterior = h;
+        });
+        if (anterior && limpiar(anterior.textContent)) return 'Tabla: ' + limpiar(anterior.textContent);
+        const cabecera = bloque && bloque.querySelector('.card-header');
+        return cabecera && limpiar(cabecera.textContent) ? 'Tabla: ' + limpiar(cabecera.textContent) : 'Tabla de datos';
+      }
+      function revisarTablasDesplazables() {
+        document.querySelectorAll('.table-responsive').forEach(function (contenedor) {
+          const desplazable = contenedor.scrollWidth > contenedor.clientWidth + 1;
+          if (desplazable && !contenedor.hasAttribute('tabindex')) {
+            contenedor.setAttribute('tabindex', '0');
+            contenedor.setAttribute('data-sgr-desplazable', '');
+            if (!contenedor.hasAttribute('role')) contenedor.setAttribute('role', 'region');
+            if (!contenedor.hasAttribute('aria-label') && !contenedor.hasAttribute('aria-labelledby')) {
+              contenedor.setAttribute('aria-label', nombreTabla(contenedor));
+            }
+          } else if (!desplazable && contenedor.hasAttribute('data-sgr-desplazable')) {
+            contenedor.removeAttribute('tabindex');
+            contenedor.removeAttribute('data-sgr-desplazable');
+          }
+        });
+      }
+      let espera;
+      document.addEventListener('DOMContentLoaded', revisarTablasDesplazables);
+      window.addEventListener('load', revisarTablasDesplazables);
+      window.addEventListener('resize', function () {
+        clearTimeout(espera);
+        espera = setTimeout(revisarTablasDesplazables, 200);
+      });
+      // El lector de pantalla anuncia "página actual" en el enlace activo del menú (criterio 2.4.8).
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.app-sidebar a.active:not(.dropdown-toggle)').forEach(function (enlace) {
+          enlace.setAttribute('aria-current', 'page');
+        });
+        document.querySelectorAll('.institutional-header .dropdown-item[href]').forEach(function (enlace) {
+          if (enlace.getAttribute('href') === window.location.pathname) enlace.setAttribute('aria-current', 'page');
+        });
+      });
+      document.addEventListener('shown.bs.tab', revisarTablasDesplazables);
+      document.addEventListener('shown.bs.collapse', revisarTablasDesplazables);
+      window.sgrRevisarTablasDesplazables = revisarTablasDesplazables;
+    })();
   </script>
 
   <!-- Script Modo Offline y Sincronización Automática -->

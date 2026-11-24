@@ -63,6 +63,28 @@ if not EVIDENCE_ALLOWED_FORMATS or not set(EVIDENCE_ALLOWED_FORMATS).issubset(
     raise ImproperlyConfigured(
         'EVIDENCE_ALLOWED_FORMATS solo puede contener JPEG, PNG y WEBP.'
     )
+# RF-012: documentos admitidos como evidencia además de fotografías (actas,
+# informes sociales). Vacío = solo imágenes.
+EVIDENCE_ALLOWED_DOCUMENTS = tuple(
+    formato.upper()
+    for formato in env('EVIDENCE_ALLOWED_DOCUMENTS', default='PDF', cast=Csv())
+    if formato.strip()
+)
+if not set(EVIDENCE_ALLOWED_DOCUMENTS).issubset({'PDF'}):
+    raise ImproperlyConfigured('EVIDENCE_ALLOWED_DOCUMENTS solo puede contener PDF.')
+
+# RNF-017: antivirus de evidencias. "off" en desarrollo; "clamd" usa el demonio
+# ClamAV (socket local o TCP) y es lo recomendado en producción.
+EVIDENCE_ANTIVIRUS = env('EVIDENCE_ANTIVIRUS', default='off').strip().lower()
+if EVIDENCE_ANTIVIRUS not in ('off', 'clamd'):
+    raise ImproperlyConfigured('EVIDENCE_ANTIVIRUS debe ser "off" o "clamd".')
+CLAMD_SOCKET = env('CLAMD_SOCKET', default='').strip()
+CLAMD_HOST = env('CLAMD_HOST', default='127.0.0.1').strip()
+CLAMD_PORT = env('CLAMD_PORT', default=3310, cast=int)
+CLAMD_TIMEOUT = env('CLAMD_TIMEOUT', default=30, cast=int)
+# Si el antivirus está activo y no responde: True = se rechaza la carga
+# (seguro); False = se acepta y queda una alerta en el registro.
+EVIDENCE_ANTIVIRUS_REQUIRED = env('EVIDENCE_ANTIVIRUS_REQUIRED', default=True, cast=bool)
 
 
 # Aplicaciones instaladas y middleware.
@@ -212,7 +234,11 @@ if USE_S3:
         raise ImproperlyConfigured(
             'Configura AWS_STORAGE_BUCKET_NAME cuando USE_S3=True.'
         )
-    AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
+    # RNF-006: las evidencias quedan cifradas en reposo en S3 (SSE con AES-256).
+    AWS_S3_OBJECT_PARAMETERS = {
+        'CacheControl': 'max-age=86400',
+        'ServerSideEncryption': env('AWS_S3_SSE', default='AES256'),
+    }
     AWS_DEFAULT_ACL = None
     AWS_QUERYSTRING_AUTH = True
 
@@ -309,6 +335,15 @@ SIMPLE_JWT = {
     'USER_ID_CLAIM': 'user_id',
     'TOKEN_OBTAIN_SERIALIZER': 'sgr_app.api_auth.ObtenerTokenSerializer',
 }
+
+# CTX-05: página pública con cartera, horarios, contactos y resultados agregados
+# de cada delegación (sin datos personales). False = no se publica.
+TRANSPARENCIA_PUBLICA = env('TRANSPARENCIA_PUBLICA', default=True, cast=bool)
+
+# Geocodificación de direcciones (servicio compatible con Nominatim). Vacío = desactivada.
+GEOCODIFICACION_URL = env('GEOCODIFICACION_URL', default='https://nominatim.openstreetmap.org').strip()
+if GEOCODIFICACION_URL and not GEOCODIFICACION_URL.startswith('https://'):
+    raise ImproperlyConfigured('GEOCODIFICACION_URL debe usar https://.')
 
 # Swagger público solo muestra la documentación: cada endpoint sigue exigiendo
 # token. Con API_DOCS_PUBLIC=False solo la ven usuarios con sesión iniciada.

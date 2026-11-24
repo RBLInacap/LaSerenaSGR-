@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Consultas entre delegaciones | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="badge bg-white text-danger text-uppercase align-self-start">Coordinación</span>
+    <h1 class="h3 fw-bold text-white mt-2 mb-0">Consultas entre delegaciones y coordinación</h1>
+    <p class="text-white-50 mb-0">Resuelve dudas operativas con contexto: cada mensaje queda con autor, fecha y registro relacionado.</p>
+  </section>
+
+  <div class="row g-4">
+    <div class="col-12 col-xl-5">
+      <section class="card p-4 shadow-sm border-0">
+        <h2 class="h5 fw-bold mb-3">Nueva consulta</h2>
+        <form method="post" class="d-flex flex-column gap-3">
+          {% csrf_token %}
+          {% for field in form %}
+            <div>
+              <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-danger align-self-start">Enviar consulta</button>
+        </form>
+      </section>
+    </div>
+    <div class="col-12 col-xl-7">
+      <section class="card shadow-sm border-0">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <h2 class="h6 fw-bold mb-0">Consultas</h2>
+          <nav aria-label="Filtrar consultas por estado">
+            <ul class="nav nav-pills small">
+              <li class="nav-item"><a class="nav-link py-1 {% if estado == 'ABIERTA' %}active{% endif %}" href="?estado=ABIERTA">Abiertas</a></li>
+              <li class="nav-item"><a class="nav-link py-1 {% if estado == 'RESUELTA' %}active{% endif %}" href="?estado=RESUELTA">Resueltas</a></li>
+              <li class="nav-item"><a class="nav-link py-1 {% if estado == 'TODAS' %}active{% endif %}" href="?estado=TODAS">Todas</a></li>
+            </ul>
+          </nav>
+        </div>
+        <ul class="list-group list-group-flush">
+          {% for consulta in consultas %}
+            <li class="list-group-item">
+              <a class="fw-semibold" href="{% url 'web_consulta_detalle' consulta.pk %}">#{{ consulta.pk }} · {{ consulta.asunto }}</a>
+              <span class="badge {% if consulta.estado == 'ABIERTA' %}bg-warning text-dark{% else %}bg-success{% endif %} ms-1">{{ consulta.get_estado_display }}</span>
+              <div class="small text-secondary">
+                De {{ consulta.delegacion_origen.nombre|default:"Coordinación" }} ({{ consulta.autor.get_full_name|default:consulta.autor.username }})
+                para {{ consulta.destino_texto }} · {{ consulta.creada_en|date:"d/m/Y H:i" }} · {{ consulta.total_mensajes }} mensaje(s)
+                {% if consulta.referencia %}· Ref.: {{ consulta.referencia }}{% endif %}
+              </div>
+            </li>
+          {% empty %}
+            <li class="list-group-item text-secondary">No hay consultas en esta vista.</li>
+          {% endfor %}
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}

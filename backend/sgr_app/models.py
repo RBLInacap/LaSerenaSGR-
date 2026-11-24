@@ -275,6 +275,11 @@ class Delegacion(models.Model):
     email = models.EmailField(blank=True, null=True)
     activo = models.BooleanField(default=True, verbose_name="Estado Activo")
     ambito = models.CharField(max_length=100, default="Urbano", verbose_name="Ámbito Territorio")
+    # Contexto institucional (p. 7): publicar horarios y contactos de cada delegación.
+    horario_atencion = models.CharField(
+        max_length=200, blank=True, default='', verbose_name='Horario de atención',
+        help_text='Ej.: Lunes a jueves 08:30-17:30, viernes 08:30-16:30.',
+    )
     creado_en = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -373,10 +378,29 @@ class Cargo(models.Model):
         related_name='cargos',
         verbose_name="Área",
     )
+    # Matriz municipal: los códigos verificadores llevan el prefijo del puesto
+    # (ORC, COM, SOC…). Vacío = se usa el código de la delegación.
+    prefijo_codigo = models.CharField(
+        max_length=6,
+        blank=True,
+        default='',
+        verbose_name='Prefijo de códigos de evidencia',
+        help_text='2 a 6 letras o números (p. ej. ORC, COM, SOC). Vacío = código de la delegación.',
+    )
 
     class Meta:
         verbose_name = "Cargo"
         verbose_name_plural = "Cargos"
+
+    def clean(self):
+        super().clean()
+        self.prefijo_codigo = (self.prefijo_codigo or '').strip().upper()
+        if self.prefijo_codigo and not (
+            2 <= len(self.prefijo_codigo) <= 6 and self.prefijo_codigo.isalnum()
+        ):
+            raise ValidationError({
+                'prefijo_codigo': 'El prefijo debe tener entre 2 y 6 letras o números.',
+            })
 
     def __str__(self):
         return self.nombre
@@ -1227,12 +1251,119 @@ class SubatencionSocial(models.Model):
 
 
 # =============================================================================
+# CATÁLOGOS DE LA AGENDA COLECTIVA (RF-017, RNF-015)
+# =============================================================================
+class AreaApoyo(models.Model):
+    """Unidad o área municipal a la que se derivan los compromisos (DIDECO, Tránsito…).
+
+    Los compromisos guardan una copia del nombre, por lo que modificar o
+    desactivar un área no altera el historial.
+    """
+    nombre = models.CharField(max_length=150, unique=True, verbose_name='Nombre')
+    descripcion = models.TextField(blank=True, default='', verbose_name='Descripción')
+    activo = models.BooleanField(default=True, verbose_name='Vigente')
+
+    class Meta:
+        ordering = ['nombre']
+        verbose_name = 'Área de apoyo'
+        verbose_name_plural = 'Áreas de apoyo'
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def resumen_mantenedor(self):
+        return self.descripcion or '—'
+
+
+class Territorio(models.Model):
+    """Sector o territorio de una delegación. Sin delegación, aplica a toda la comuna."""
+    nombre = models.CharField(max_length=150, verbose_name='Nombre')
+    delegacion = models.ForeignKey(
+        Delegacion,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='territorios',
+        verbose_name='Delegación',
+        help_text='Vacío = territorio disponible para toda la comuna.',
+    )
+    activo = models.BooleanField(default=True, verbose_name='Vigente')
+
+    class Meta:
+        ordering = ['delegacion__nombre', 'nombre']
+        verbose_name = 'Territorio'
+        verbose_name_plural = 'Territorios'
+        unique_together = ('delegacion', 'nombre')
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def resumen_mantenedor(self):
+        return self.delegacion.nombre if self.delegacion_id else 'Toda la comuna'
+
+    def clean(self):
+        super().clean()
+        self.nombre = (self.nombre or '').strip()
+        if not self.nombre:
+            raise ValidationError({'nombre': 'El nombre del territorio es obligatorio.'})
+        repetidos = type(self).objects.filter(
+            nombre__iexact=self.nombre,
+            delegacion_id=self.delegacion_id,
+        )
+        if self.pk:
+            repetidos = repetidos.exclude(pk=self.pk)
+        if repetidos.exists():
+            raise ValidationError({'nombre': 'Ya existe un territorio con ese nombre en la delegación.'})
+
+
+# =============================================================================
 # 11. CLASE ITEM / ITEMMEDICION
 # =============================================================================
+MODOS_PORCENTUALES = ('PCT_REALIZADOS', 'PCT_PENDIENTES')
+
+
+def calcular_cumplimiento_por_modo(modo, avance, meta, hay_base=True):
+    """
+    RN-002 / RN-004: % de cumplimiento de un ítem según su forma de cálculo.
+
+    - Cantidades (actividades o compromisos): avance / meta x 100.
+    - % de compromisos realizados: % realizado / meta % x 100 (100 % de 80 % = 125 %).
+    - % de compromisos pendientes (menos es mejor): 100 % si el porcentaje de
+      pendientes no supera la meta máxima; si la supera, meta / pendientes x 100.
+    Un ítem porcentual sin compromisos en el período no tiene base y cumple 0 %.
+    """
+    if not meta or meta <= 0:
+        return 0.0
+    if modo in MODOS_PORCENTUALES and not hay_base:
+        return 0.0
+    if modo == 'PCT_PENDIENTES':
+        if avance <= meta:
+            return 100.0
+        return meta / avance * 100.0
+    return avance / meta * 100.0
+
+
+def formula_cumplimiento_por_modo(modo):
+    """Texto de la fórmula que se muestra en la ficha (RN-002: fórmula declarada)."""
+    return {
+        'COMPROMISOS': 'compromisos realizados con evidencia aprobada / meta x 100',
+        'PCT_REALIZADOS': '(% de compromisos realizados / meta %) x 100',
+        'PCT_PENDIENTES': '100 % si % pendientes <= meta; si no, meta / % pendientes x 100',
+    }.get(modo, 'actividades con evidencia aprobada / meta x 100')
+
+
 class ItemMedicion(models.Model):
     """
     Entidad que representa las prestaciones o bienes medibles (Clase Item).
     """
+    class ModoCalculo(models.TextChoices):
+        ACTIVIDADES = 'ACTIVIDADES', 'Cantidad de actividades con evidencia aprobada'
+        COMPROMISOS = 'COMPROMISOS', 'Cantidad de compromisos realizados con evidencia aprobada'
+        PCT_REALIZADOS = 'PCT_REALIZADOS', '% de compromisos del tubo realizados'
+        PCT_PENDIENTES = 'PCT_PENDIENTES', '% de compromisos pendientes en el tubo (menos es mejor)'
+
     TIPO_UNIDAD_CHOICES = [
         ('UNIDAD', 'Unidades'),
         ('ATENCION', 'Atenciones'),
@@ -1253,6 +1384,14 @@ class ItemMedicion(models.Model):
         default=False,
         verbose_name='Incluir compromisos validados en el avance',
     )
+    # RN-002: forma de cálculo declarada. `medir_compromisos` se conserva por
+    # compatibilidad y queda sincronizado con el modo COMPROMISOS.
+    modo_calculo = models.CharField(
+        max_length=20,
+        choices=ModoCalculo.choices,
+        default=ModoCalculo.ACTIVIDADES,
+        verbose_name='Forma de cálculo del avance',
+    )
     activo = models.BooleanField(default=True)
 
     class Meta:
@@ -1260,13 +1399,31 @@ class ItemMedicion(models.Model):
         verbose_name_plural = "Ítems"
         unique_together = ('cargo', 'periodo', 'nombre_item')
 
+    @property
+    def es_porcentual(self):
+        return self.modo_calculo in MODOS_PORCENTUALES
+
+    def _sincronizar_modo_calculo(self):
+        # Datos y código heredados marcan solo `medir_compromisos`.
+        if self.medir_compromisos and self.modo_calculo == self.ModoCalculo.ACTIVIDADES:
+            self.modo_calculo = self.ModoCalculo.COMPROMISOS
+        self.medir_compromisos = self.modo_calculo == self.ModoCalculo.COMPROMISOS
+        if self.es_porcentual:
+            self.tipo_unidad = 'PORCENTAJE'
+            self.unidad_medida = '%'
+
     def clean(self):
+        self._sincronizar_modo_calculo()
         if self.periodo_id and self.periodo.cerrado:
             raise ValidationError(
                 'No se pueden crear ni modificar ítems de un período cerrado.'
             )
         if self.meta_cuantitativa <= 0:
             raise ValidationError("La meta del ítem debe ser estrictamente mayor que cero.")
+        if self.es_porcentual and self.meta_cuantitativa > 100:
+            raise ValidationError({
+                'meta_cuantitativa': 'En un ítem porcentual la meta es un porcentaje entre 0 y 100.',
+            })
         if not (0 <= self.ponderador <= 100):
             raise ValidationError("El ponderador debe estar entre 0% y 100%.")
         if (
@@ -1328,8 +1485,28 @@ class ItemMedicion(models.Model):
         return True
 
     def calcular_avance(self, funcionario=None, delegacion=None) -> float:
-        """RN-003: Cuenta las unidades validadas según el tipo de medición del ítem."""
+        """RN-003: Cuenta las unidades validadas según el tipo de medición del ítem.
+
+        En los ítems porcentuales devuelve el porcentaje de compromisos del período
+        (realizados o pendientes) del funcionario o la delegación.
+        """
         from sgr_app.models import Actividad, Evidencia
+        if self.es_porcentual:
+            compromisos = CompromisoAgenda.objects.filter(
+                fecha_comprometida__range=(self.periodo.fecha_inicio, self.periodo.fecha_termino),
+            )
+            if funcionario:
+                compromisos = compromisos.filter(responsable=funcionario)
+            if delegacion:
+                compromisos = compromisos.filter(delegacion=delegacion)
+            total = compromisos.count()
+            if not total:
+                return 0.0
+            if self.modo_calculo == self.ModoCalculo.PCT_REALIZADOS:
+                parte = compromisos.filter(estado=CompromisoAgenda.Estado.REALIZADO).count()
+            else:
+                parte = compromisos.filter(estado__in=CompromisoAgenda.ESTADOS_PENDIENTES).count()
+            return round(parte / total * 100.0, 2)
         if self.medir_compromisos:
             compromisos = CompromisoAgenda.objects.filter(
                 actividad__item_medicion=self,
@@ -1376,11 +1553,24 @@ class ItemMedicion(models.Model):
     calcularAvance = calcular_avance
 
     def calcular_cumplimiento(self, funcionario=None) -> float:
-        """RN-004: % de cumplimiento = (avance / meta) * 100."""
+        """RN-004: % de cumplimiento según la fórmula declarada del ítem (RN-002)."""
         if self.meta_cuantitativa <= 0:
             return 0.0
         avance = self.calcular_avance(funcionario)
-        return round((avance / self.meta_cuantitativa) * 100.0, 2)
+        hay_base = True
+        if self.es_porcentual:
+            compromisos = CompromisoAgenda.objects.filter(
+                fecha_comprometida__range=(self.periodo.fecha_inicio, self.periodo.fecha_termino),
+            )
+            if funcionario:
+                compromisos = compromisos.filter(responsable=funcionario)
+            hay_base = compromisos.exists()
+        return round(
+            calcular_cumplimiento_por_modo(
+                self.modo_calculo, avance, self.meta_cuantitativa, hay_base,
+            ),
+            2,
+        )
 
     calcularCumplimiento = calcular_cumplimiento
 
@@ -1720,6 +1910,10 @@ class CompromisoAgenda(models.Model):
         REPROGRAMADO = 'REPROGRAMADO', 'Reprogramado'
         REALIZADO = 'REALIZADO', 'Realizado'
 
+    # Compromisos que aún no se empiezan a resolver ("pendientes en tubo" de la
+    # matriz municipal): ingresados, pendientes o reprogramados.
+    ESTADOS_PENDIENTES = ('INGRESADO', 'PENDIENTE', 'REPROGRAMADO')
+
     origen = models.CharField(max_length=100, default='Vecino', verbose_name="Origen del Compromiso")
     solicitante = models.CharField(max_length=150, help_text="Nombre anonimizado de vecino u organización")
     territorio = models.CharField(max_length=150, default='La Serena', verbose_name="Territorio / Sector")
@@ -1925,6 +2119,8 @@ class CompromisoAgenda(models.Model):
         completado = evidencias.exists() and not evidencias.exclude(
             estado=Evidencia.Estado.APROBADA
         ).exists()
+        estado_anterior = self.estado
+        fecha_realizacion_anterior = self.fecha_realizacion
         self.estado = self.Estado.REALIZADO if completado else self.Estado.EN_PROCESO
         if completado and not self.fecha_realizacion:
             self.fecha_realizacion = (
@@ -1940,6 +2136,48 @@ class CompromisoAgenda(models.Model):
             'fecha_realizacion',
             'actualizado_en',
         ])
+        if self.estado != estado_anterior:
+            self._registrar_cambio_automatico(
+                estado_anterior,
+                fecha_realizacion_anterior,
+                evidencias,
+            )
+
+    def _registrar_cambio_automatico(self, estado_anterior, fecha_realizacion_anterior, evidencias):
+        """RF-018 / RF-036: el cambio de estado que provoca la revisión de evidencias
+        queda en el historial del compromiso y en la auditoría, igual que uno manual."""
+        from sgr_app.services.contexto import usuario_actual
+
+        usuario = usuario_actual()
+        etiquetas = dict(self.Estado.choices)
+        codigos = list(evidencias.order_by('pk').values_list('codigo_verificador', flat=True)[:5])
+        texto = (
+            f'Estado actualizado automáticamente de {etiquetas.get(estado_anterior, estado_anterior)} '
+            f'a {etiquetas.get(self.estado, self.estado)} por la revisión de sus evidencias'
+            + (f' ({", ".join(codigos)}).' if codigos else '.')
+        )
+        ObservacionCompromiso.objects.create(compromiso=self, autor=usuario, texto=texto)
+        RegistroAuditoria.objects.create(
+            usuario=usuario,
+            funcionario=usuario,
+            evento='MODIFICACION',
+            accion='CAMBIO_ESTADO_AUTOMATICO_COMPROMISO',
+            entidad='CompromisoAgenda',
+            identificador=str(self.pk),
+            identificador_registro=str(self.pk),
+            valor_anterior={
+                'estado': estado_anterior,
+                'fecha_realizacion': (
+                    fecha_realizacion_anterior.isoformat() if fecha_realizacion_anterior else None
+                ),
+            },
+            valor_nuevo={
+                'estado': self.estado,
+                'fecha_realizacion': self.fecha_realizacion.isoformat() if self.fecha_realizacion else None,
+                'origen': 'revision_de_evidencias',
+                'evidencias': codigos,
+            },
+        )
 
     @property
     def fechaCompromiso(self):
@@ -2063,6 +2301,26 @@ class EvidenciaVigenteManager(models.Manager):
         return super().get_queryset().filter(reemplazada_en__isnull=True)
 
 
+def ruta_archivo_evidencia(instance, filename):
+    """Matriz municipal: una carpeta de verificadores por delegación (y por mes)."""
+    actividad = getattr(instance, 'actividad', None)
+    delegacion = getattr(actividad, 'delegacion', None) if actividad else None
+    carpeta = (getattr(delegacion, 'codigo', '') or 'SGR').strip().upper() or 'SGR'
+    carpeta = ''.join(c for c in carpeta if c.isalnum()) or 'SGR'
+    hoy = timezone.localdate()
+    return f'evidencias/{carpeta}/{hoy:%Y}/{hoy:%m}/{filename}'
+
+
+def prefijo_codigo_evidencia(actividad):
+    """Prefijo del código verificador: el del cargo del funcionario o el de la delegación."""
+    if not actividad:
+        return 'SGR'
+    cargo = getattr(actividad.funcionario, 'cargo', None) if actividad.funcionario_id else None
+    if cargo and cargo.prefijo_codigo:
+        return cargo.prefijo_codigo
+    return actividad.delegacion.codigo if actividad.delegacion_id else 'SGR'
+
+
 class Evidencia(models.Model):
     """
     Entidad que almacena los medios de prueba y archivos adjuntos (Clase Evidencia).
@@ -2075,12 +2333,12 @@ class Evidencia(models.Model):
 
     actividad = models.ForeignKey(Actividad, on_delete=models.PROTECT, related_name='evidencias', verbose_name="Actividad Asociada")
     codigo_verificador = models.CharField(max_length=30, unique=True, editable=False, db_index=True)
-    archivo = models.FileField(upload_to='evidencias/%Y/%m/', blank=True, null=True, verbose_name="Archivo Adjunto")
+    archivo = models.FileField(upload_to=ruta_archivo_evidencia, blank=True, null=True, verbose_name="Archivo Adjunto")
     # Una evidencia = una fotografía con su propio código verificador (CU de
     # registro: "adjunta hasta tres fotos… les asigna código verificador").
     # Las columnas archivo_foto_2/_3 y url_foto_simulada_2/_3 se separaron en
     # evidencias propias en la migración 0047.
-    archivo_foto = models.ImageField(upload_to='evidencias/%Y/%m/', blank=True, null=True)
+    archivo_foto = models.ImageField(upload_to=ruta_archivo_evidencia, blank=True, null=True)
     url_foto_simulada = models.URLField(max_length=500, blank=True, null=True)
     fecha_evidencia = models.DateField(default=timezone.localdate, blank=True, verbose_name="Fecha de Carga")
     metadatos = models.JSONField(blank=True, null=True, verbose_name="Metadatos (GPS, formato, peso)")
@@ -2136,6 +2394,22 @@ class Evidencia(models.Model):
 
     CAMPOS_ARCHIVO = ('archivo_foto',)
 
+    @property
+    def es_documento(self):
+        """RF-012: evidencia en PDF (acta, informe) en vez de fotografía."""
+        if self.archivo_foto or not self.archivo:
+            return False
+        formato = next((m.get('formato') for m in self._metadatos_archivos() if m.get('formato')), '')
+        return formato == 'PDF' or (self.archivo.name or '').lower().endswith('.pdf')
+
+    def _archivos_vigentes(self):
+        """Archivo principal de la evidencia: la foto o, si es un documento, el PDF."""
+        if self.archivo_foto:
+            return [self.archivo_foto]
+        if self.es_documento:
+            return [self.archivo]
+        return []
+
     def reemplazar(self, usuario):
         """Retira la evidencia de la revisión sin borrarla (queda en el historial)."""
         self.reemplazada_en = timezone.now()
@@ -2172,11 +2446,9 @@ class Evidencia(models.Model):
         """RN-010: SHA-256 del contenido real de la fotografía principal."""
         from sgr_app.services.evidencias import sha256_archivo
 
-        for campo in self.CAMPOS_ARCHIVO:
-            archivo = getattr(self, campo)
-            if archivo:
-                with archivo.open('rb') as contenido:
-                    return sha256_archivo(contenido)
+        for archivo in self._archivos_vigentes():
+            with archivo.open('rb') as contenido:
+                return sha256_archivo(contenido)
         return None
 
     def verificar_integridad(self):
@@ -2192,11 +2464,9 @@ class Evidencia(models.Model):
         if not esperados:
             return None
         actuales = []
-        for campo in self.CAMPOS_ARCHIVO:
-            archivo = getattr(self, campo)
-            if archivo:
-                with archivo.open('rb') as contenido:
-                    actuales.append(sha256_archivo(contenido))
+        for archivo in self._archivos_vigentes():
+            with archivo.open('rb') as contenido:
+                actuales.append(sha256_archivo(contenido))
         return sorted(actuales) == sorted(esperados)
 
     calcularSha256 = calcular_sha256
@@ -2272,7 +2542,7 @@ class Evidencia(models.Model):
                 kwargs['update_fields'] = set(kwargs['update_fields']) | {'hash_sha256'}
 
         if not self.codigo_verificador:
-            prefijo = self.actividad.delegacion.codigo if self.actividad and self.actividad.delegacion else "SGR"
+            prefijo = prefijo_codigo_evidencia(self.actividad if self.actividad_id else None)
             codigos_intentados = set()
             for _ in range(5):
                 codigo = generar_codigo_evidencia(prefijo)
@@ -2544,6 +2814,20 @@ class ConceptoAjuste(models.Model):
 
     nombre = models.CharField(max_length=100, unique=True)
     naturaleza = models.CharField(max_length=10, choices=Naturaleza.choices)
+    # RN-011: valores parametrizables (la matriz usa felicitaciones de +10 %,
+    # máximo 3, y reclamos de -20 % o -30 %); nada queda fijo en el código.
+    valor_por_defecto = models.FloatField(
+        null=True,
+        blank=True,
+        verbose_name='Valor sugerido (%)',
+        help_text='Porcentaje que se propone al registrar el ajuste; se puede cambiar en cada registro.',
+    )
+    maximo_por_periodo = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name='Máximo por funcionario y período',
+        help_text='Vacío = sin límite. Ej.: felicitaciones, máximo 3 por trimestre.',
+    )
     activo = models.BooleanField(default=True)
 
     class Meta:
@@ -2711,6 +2995,22 @@ class AjusteIncentivo(models.Model):
             ).first()
             if concepto:
                 self.concepto = concepto
+        maximo = self.concepto.maximo_por_periodo if self.concepto_id else None
+        if maximo and self.funcionario_id and self.periodo_id:
+            registrados = AjusteIncentivo.objects.filter(
+                funcionario_id=self.funcionario_id,
+                periodo_id=self.periodo_id,
+                concepto_id=self.concepto_id,
+            ).exclude(estado='RECHAZADO')
+            if self.pk:
+                registrados = registrados.exclude(pk=self.pk)
+            if registrados.count() >= maximo:
+                raise ValidationError({
+                    'concepto': (
+                        f'Este funcionario ya tiene {maximo} ajuste(s) de «{self.concepto.nombre}» '
+                        'en el período, que es el máximo permitido.'
+                    ),
+                })
 
 
 # =============================================================================
@@ -2779,8 +3079,14 @@ class CasoSocial(models.Model):
         fecha_gestion,
         tipo_atencion_catalogo=None,
         subatencion_catalogo=None,
+        actividad=None,
+        requiere_visita=False,
     ):
-        """RN-012: Registra una de las hasta 3 gestiones para este caso social."""
+        """RN-012: Registra una de las hasta 3 gestiones para este caso social.
+
+        `actividad` es la actividad medible y verificable que respalda la gestión
+        (código, evidencias, validación y aporte al ítem del gestor social).
+        """
         with transaction.atomic():
             caso = type(self).objects.select_for_update().get(pk=self.pk)
             if caso.cerrado:
@@ -2813,6 +3119,8 @@ class CasoSocial(models.Model):
                 subatencion_catalogo=subatencion_catalogo,
                 detalle=detalle,
                 resultado=resultado,
+                actividad=actividad,
+                requiere_visita=bool(requiere_visita),
                 **fecha_por_etapa[etapa_actual],
             )
 
@@ -2865,6 +3173,33 @@ class AtencionSocial(models.Model):
     detalle = models.TextField()
     resultado = models.CharField(max_length=150)
     funcionario = models.ForeignKey(Usuario, on_delete=models.PROTECT)
+    # Matriz del área social (diapositiva 8): cada gestión se respalda con una
+    # actividad que tiene código, evidencias, validación y aporte a las metas.
+    actividad = models.OneToOneField(
+        Actividad,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='atencion_social',
+        verbose_name='Actividad medida',
+    )
+    requiere_visita = models.BooleanField(default=False, verbose_name='Requiere visita')
+
+    @property
+    def estado_validacion(self):
+        """Estado de la verificación de la gestión según las evidencias de su actividad."""
+        if not self.actividad_id:
+            return 'SIN_ACTIVIDAD'
+        estados = set(self.actividad.evidencias.values_list('estado', flat=True))
+        if not estados:
+            return 'SIN_EVIDENCIA'
+        if Evidencia.Estado.APROBADA in estados:
+            return Evidencia.Estado.APROBADA
+        if Evidencia.Estado.PENDIENTE in estados:
+            return Evidencia.Estado.PENDIENTE
+        if Evidencia.Estado.CORRECCION in estados:
+            return Evidencia.Estado.CORRECCION
+        return Evidencia.Estado.RECHAZADA
 
     def clean(self):
         super().clean()
@@ -3323,6 +3658,7 @@ class EventoSeguridad(models.Model):
         ACCESOS_DENEGADOS_REPETIDOS = 'ACCESOS_DENEGADOS_REPETIDOS', 'Accesos denegados repetidos'
         INTENTO_ALTERAR_AUDITORIA = 'INTENTO_ALTERAR_AUDITORIA', 'Intento de alterar la auditoría'
         TRIGGERS_AUDITORIA_AUSENTES = 'TRIGGERS_AUDITORIA_AUSENTES', 'Protección de la auditoría desactivada'
+        EVIDENCIA_INFECTADA = 'EVIDENCIA_INFECTADA', 'Evidencia bloqueada por el antivirus'
 
     tipo = models.CharField(max_length=40, choices=Tipo.choices, db_index=True)
     detalle = models.TextField()
@@ -3494,3 +3830,123 @@ class AccionIncidente(models.Model):
         if self.pk and not self._state.adding:
             raise ValidationError('La bitácora del incidente no se modifica: registra una nueva acción.')
         super().save(*args, **kwargs)
+
+
+# =============================================================================
+# COMUNICACIÓN ENTRE DELEGACIONES Y COORDINACIÓN (COL-06, HU-24)
+# =============================================================================
+class ConsultaInterna(models.Model):
+    """Hilo de consulta entre una delegación y otra delegación o la coordinación.
+
+    Reemplaza la comunicación informal de la matriz (diapositiva 20): queda con
+    autor, fecha y referencia al registro, y nunca se borra.
+    """
+
+    class Estado(models.TextChoices):
+        ABIERTA = 'ABIERTA', 'Abierta'
+        RESUELTA = 'RESUELTA', 'Resuelta'
+
+    asunto = models.CharField(max_length=200, verbose_name='Asunto')
+    autor = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='consultas_creadas')
+    delegacion_origen = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='consultas_enviadas', verbose_name='Delegación de origen',
+    )
+    delegacion_destino = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='consultas_recibidas', verbose_name='Destino',
+        help_text='Vacío = coordinación del sistema.',
+    )
+    referencia = models.CharField(
+        max_length=120, blank=True, default='', verbose_name='Registro relacionado',
+        help_text='Opcional: código de actividad, N° de compromiso o caso.',
+    )
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ABIERTA)
+    creada_en = models.DateTimeField(auto_now_add=True)
+    resuelta_en = models.DateTimeField(null=True, blank=True)
+    resuelta_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='consultas_resueltas',
+    )
+
+    class Meta:
+        ordering = ['-creada_en', '-pk']
+        verbose_name = 'Consulta interna'
+        verbose_name_plural = 'Consultas internas'
+
+    def __str__(self):
+        return f'Consulta #{self.pk}: {self.asunto}'
+
+    @property
+    def destino_texto(self):
+        return self.delegacion_destino.nombre if self.delegacion_destino_id else 'Coordinación del sistema'
+
+
+class MensajeConsulta(models.Model):
+    consulta = models.ForeignKey(ConsultaInterna, on_delete=models.PROTECT, related_name='mensajes')
+    autor = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='mensajes_consulta')
+    texto = models.TextField()
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['creado_en', 'pk']
+        verbose_name = 'Mensaje de consulta'
+        verbose_name_plural = 'Mensajes de consultas'
+
+    def save(self, *args, **kwargs):
+        if self.pk and not self._state.adding:
+            raise ValidationError('Los mensajes de una consulta no se modifican.')
+        self.texto = (self.texto or '').strip()
+        if not self.texto:
+            raise ValidationError({'texto': 'El mensaje no puede estar vacío.'})
+        super().save(*args, **kwargs)
+
+
+# =============================================================================
+# CATASTRO TERRITORIAL (CTX-01: organizaciones, infraestructura crítica, riesgos)
+# =============================================================================
+class ElementoCatastro(models.Model):
+    """Elemento del catastro territorial de una delegación (contexto institucional, p. 7)."""
+
+    class Tipo(models.TextChoices):
+        INFRAESTRUCTURA = 'INFRAESTRUCTURA', 'Infraestructura crítica'
+        RIESGO = 'RIESGO', 'Riesgo territorial'
+        EQUIPAMIENTO = 'EQUIPAMIENTO', 'Equipamiento comunitario'
+        REQUERIMIENTO = 'REQUERIMIENTO', 'Requerimiento ciudadano recurrente'
+
+    class Nivel(models.TextChoices):
+        BAJO = 'BAJO', 'Bajo'
+        MEDIO = 'MEDIO', 'Medio'
+        ALTO = 'ALTO', 'Alto'
+
+    tipo = models.CharField(max_length=20, choices=Tipo.choices, verbose_name='Tipo')
+    nombre = models.CharField(max_length=200, verbose_name='Nombre')
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, related_name='catastro', verbose_name='Delegación',
+    )
+    territorio = models.CharField(max_length=150, blank=True, default='', verbose_name='Territorio / sector')
+    direccion = models.CharField(max_length=255, blank=True, default='', verbose_name='Dirección o referencia')
+    descripcion = models.TextField(blank=True, default='', verbose_name='Descripción')
+    nivel_criticidad = models.CharField(
+        max_length=10, choices=Nivel.choices, default=Nivel.MEDIO, verbose_name='Nivel de criticidad',
+    )
+    latitud = models.FloatField(null=True, blank=True)
+    longitud = models.FloatField(null=True, blank=True)
+    activo = models.BooleanField(default=True, verbose_name='Vigente')
+    actualizado_en = models.DateTimeField(auto_now=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['delegacion__nombre', 'tipo', 'nombre']
+        verbose_name = 'Elemento del catastro territorial'
+        verbose_name_plural = 'Catastro territorial'
+
+    def __str__(self):
+        return f'{self.get_tipo_display()}: {self.nombre}'
+
+    @property
+    def resumen_mantenedor(self):
+        partes = [self.get_tipo_display(), self.delegacion.nombre if self.delegacion_id else '']
+        if self.territorio:
+            partes.append(self.territorio)
+        partes.append(f'criticidad {self.get_nivel_criticidad_display().lower()}')
+        return ' · '.join(p for p in partes if p)

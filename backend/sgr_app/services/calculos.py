@@ -2,6 +2,7 @@ from datetime import date
 from django.utils import timezone
 from django.db.models import Count, F, Q
 from sgr_app.models import (
+    MODOS_PORCENTUALES,
     Actividad,
     AjusteIncentivo,
     CompromisoAgenda,
@@ -9,8 +10,30 @@ from sgr_app.models import (
     Evidencia,
     PeriodoMedicion,
     Usuario,
+    calcular_cumplimiento_por_modo,
+    formula_cumplimiento_por_modo,
 )
 from sgr_app.services.configuracion import items_calculo, parametros_calculo
+
+
+def modo_calculo_item(item):
+    """Forma de cálculo del ítem; los snapshots antiguos solo traen `medir_compromisos`."""
+    modo = getattr(item, 'modo_calculo', None)
+    if modo and modo != 'ACTIVIDADES':
+        return modo
+    return 'COMPROMISOS' if getattr(item, 'medir_compromisos', False) else 'ACTIVIDADES'
+
+
+def _base_compromisos_porcentual(funcionario, periodo):
+    """Totales del tubo del funcionario en el período, para ítems porcentuales."""
+    compromisos = CompromisoAgenda.objects.filter(
+        responsable=funcionario,
+        fecha_comprometida__range=(periodo.fecha_inicio, periodo.fecha_termino),
+    )
+    total = compromisos.count()
+    realizados = compromisos.filter(estado=CompromisoAgenda.Estado.REALIZADO).count()
+    pendientes = compromisos.filter(estado__in=CompromisoAgenda.ESTADOS_PENDIENTES).count()
+    return {'total': total, 'realizados': realizados, 'pendientes': pendientes}
 
 
 def calcular_dias_periodo(periodo: PeriodoMedicion, fecha_corte: date = None):
@@ -47,6 +70,8 @@ def calcular_dias_periodo(periodo: PeriodoMedicion, fecha_corte: date = None):
         'fecha_termino': periodo.fecha_termino,
         'dias_totales': dias_totales,
         'dias_transcurridos': dias_transcurridos,
+        # Cuadro de fechas de la matriz (diapositivas 17 y 19): días al cierre.
+        'dias_restantes': dias_totales - dias_transcurridos,
         'pct_diario_esperado': pct_diario_esperado,
         'meta_esperada_pct': meta_esperada_dia_pct,
         'umbral_verde_ratio': parametros.umbral_semaforo_verde,
@@ -98,7 +123,7 @@ def _conteos_actividades_por_item_y_estado(actividades_base, items):
 
 def _avances_compromisos_por_item(funcionario, periodo, items):
     """{item_id: compromisos cumplidos con evidencia aprobada} para ítems por compromisos."""
-    item_ids = [item.id for item in items if item.medir_compromisos]
+    item_ids = [item.id for item in items if modo_calculo_item(item) == 'COMPROMISOS']
     if not item_ids:
         return {}
     compromisos = CompromisoAgenda.objects.filter(
@@ -151,11 +176,29 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
     items = list(items)
     conteos_evidencia = _conteos_actividades_por_item_y_estado(actividades_base, items)
     avances_compromisos = _avances_compromisos_por_item(funcionario, periodo, items)
+    base_porcentual = (
+        _base_compromisos_porcentual(funcionario, periodo)
+        if any(modo_calculo_item(item) in MODOS_PORCENTUALES for item in items)
+        else None
+    )
 
     for item in items:
+        modo = modo_calculo_item(item)
+        hay_base = True
         # Solo actividades cuya evidencia esté APROBADA (RN-009, CA-01, CA-02)
-        if item.medir_compromisos:
+        if modo == 'COMPROMISOS':
             avance_aprobado = avances_compromisos.get(item.id, 0)
+        elif modo in MODOS_PORCENTUALES:
+            # RN-002: ítems porcentuales del tubo (p. ej. "Soluciones al ingreso al
+            # tubo", meta 80 %, o "Pendientes en tubo menor a 10 %").
+            total = base_porcentual['total']
+            hay_base = total > 0
+            parte = (
+                base_porcentual['realizados']
+                if modo == 'PCT_REALIZADOS'
+                else base_porcentual['pendientes']
+            )
+            avance_aprobado = round(parte / total * 100.0, 2) if hay_base else 0.0
         else:
             avance_aprobado = conteos_evidencia.get((item.id, Evidencia.Estado.APROBADA), 0)
 
@@ -164,11 +207,10 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         evidencias_rechazadas = conteos_evidencia.get((item.id, Evidencia.Estado.RECHAZADA), 0)
         evidencias_correccion = conteos_evidencia.get((item.id, Evidencia.Estado.CORRECCION), 0)
 
-        # % Cumplimiento del ítem (RN-004)
-        if item.meta_cuantitativa > 0:
-            cumplimiento_item_pct = (avance_aprobado / item.meta_cuantitativa) * 100.0
-        else:
-            cumplimiento_item_pct = 0.0
+        # % Cumplimiento del ítem según su fórmula declarada (RN-002, RN-004)
+        cumplimiento_item_pct = calcular_cumplimiento_por_modo(
+            modo, avance_aprobado, item.meta_cuantitativa, hay_base,
+        )
 
         # Ponderación con tope máximo (RN-005: tope configurable, ej 150%)
         tope = parametros.tope_cumplimiento or 150.0
@@ -193,7 +235,11 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
             'meta': item.meta_cuantitativa,
             'unidad': item.unidad_medida,
             'ponderador': item.ponderador,
-            'medir_compromisos': item.medir_compromisos,
+            'medir_compromisos': modo == 'COMPROMISOS',
+            'modo_calculo': modo,
+            'es_porcentual': modo in MODOS_PORCENTUALES,
+            'formula': formula_cumplimiento_por_modo(modo),
+            'base_compromisos': base_porcentual if modo in MODOS_PORCENTUALES else None,
             'avance_aprobado': avance_aprobado,
             'evidencias_pendientes': evidencias_pendientes,
             'evidencias_rechazadas': evidencias_rechazadas,
@@ -286,6 +332,8 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         'meta_esperada_pct': meta_esperada_pct,
         'dias_transcurridos': info_tiempo['dias_transcurridos'],
         'dias_totales': info_tiempo['dias_totales'],
+        'dias_restantes': info_tiempo['dias_restantes'],
+        'fecha_termino': info_tiempo['fecha_termino'],
         'total_ponderado_pct': round(total_ponderado_acumulado, 2),
         'total_ajustado_pct': round(total_ajustado, 2),
         'ajustes': detalles_ajustes,

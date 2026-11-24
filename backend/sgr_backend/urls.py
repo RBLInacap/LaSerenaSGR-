@@ -19,7 +19,9 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required, login_required
-from sgr_app import dos_factores, incidentes_views, mantenedores, salud_views, web_views
+from sgr_app import (
+    dos_factores, gestion_territorial_views, incidentes_views, mantenedores, salud_views, web_views,
+)
 
 urlpatterns = [
     path('health/', salud_views.health, name='health'),
@@ -74,6 +76,14 @@ urlpatterns = [
     path('mantenedores/roles/crear/', mantenedores.RolCreateView.as_view(), name='mantenedor_roles_create'),
     path('mantenedores/roles/<int:pk>/modificar/', mantenedores.RolUpdateView.as_view(), name='mantenedor_roles_update'),
     path('mantenedores/roles/<int:pk>/desactivar/', mantenedores.RolDeleteView.as_view(), name='mantenedor_roles_delete'),
+    path('mantenedores/areas-apoyo/', mantenedores.AreaApoyoListView.as_view(), name='mantenedor_areas_apoyo_list'),
+    path('mantenedores/areas-apoyo/crear/', mantenedores.AreaApoyoCreateView.as_view(), name='mantenedor_areas_apoyo_create'),
+    path('mantenedores/areas-apoyo/<int:pk>/modificar/', mantenedores.AreaApoyoUpdateView.as_view(), name='mantenedor_areas_apoyo_update'),
+    path('mantenedores/areas-apoyo/<int:pk>/desactivar/', mantenedores.AreaApoyoDeleteView.as_view(), name='mantenedor_areas_apoyo_delete'),
+    path('mantenedores/territorios/', mantenedores.TerritorioListView.as_view(), name='mantenedor_territorios_list'),
+    path('mantenedores/territorios/crear/', mantenedores.TerritorioCreateView.as_view(), name='mantenedor_territorios_create'),
+    path('mantenedores/territorios/<int:pk>/modificar/', mantenedores.TerritorioUpdateView.as_view(), name='mantenedor_territorios_update'),
+    path('mantenedores/territorios/<int:pk>/desactivar/', mantenedores.TerritorioDeleteView.as_view(), name='mantenedor_territorios_delete'),
     path('mantenedores/areas/', mantenedores.AreaListView.as_view(), name='mantenedor_areas_list'),
     path('mantenedores/areas/crear/', mantenedores.AreaCreateView.as_view(), name='mantenedor_areas_create'),
     path('mantenedores/areas/<int:pk>/modificar/', mantenedores.AreaUpdateView.as_view(), name='mantenedor_areas_update'),
@@ -136,6 +146,7 @@ urlpatterns = [
     path('evidencias/', web_views.web_verificacion, name='web_evidencias'),
     path('verificacion/<int:evidencia_id>/validar/', web_views.web_validar_evidencia, name='web_validar_evidencia'),
     path('tubo/', web_views.web_tubo, name='web_tubo'),
+    path('tubo/calendario/', web_views.web_tubo_calendario, name='web_tubo_calendario'),
     path('tubo/<int:compromiso_id>/cambiar-estado/', web_views.web_cambiar_estado_compromiso, name='web_cambiar_estado_compromiso'),
     path('tubo/<int:compromiso_id>/comentarios/', web_views.web_comentar_compromiso, name='web_comentar_compromiso'),
     path('tubo/<int:compromiso_id>/editar/', web_views.CompromisoUpdateView.as_view(), name='web_editar_compromiso'),
@@ -143,6 +154,13 @@ urlpatterns = [
     path('tubo/<int:compromiso_id>/reactivar/', web_views.web_reactivar_compromiso, name='web_reactivar_compromiso'),
     path('tubo/crear/', web_views.CompromisoCreateView.as_view(), name='web_crear_compromiso'),
     path('terreno/', web_views.web_terreno, name='web_terreno'),
+    path('consultas/', gestion_territorial_views.consultas_lista, name='web_consultas'),
+    path('consultas/<int:pk>/', gestion_territorial_views.consulta_detalle, name='web_consulta_detalle'),
+    path('catastro/', gestion_territorial_views.catastro_lista, name='web_catastro'),
+    path('catastro/agregar/', gestion_territorial_views.catastro_formulario, name='web_catastro_crear'),
+    path('catastro/<int:pk>/modificar/', gestion_territorial_views.catastro_formulario, name='web_catastro_editar'),
+    path('catastro/<int:pk>/estado/', gestion_territorial_views.catastro_cambiar_estado, name='web_catastro_estado'),
+    path('transparencia/', gestion_territorial_views.transparencia_delegaciones, name='web_transparencia'),
     path('casos-sociales/', web_views.web_casos_sociales, name='web_casos_sociales'),
     path('auditoria/', web_views.web_auditoria, name='web_auditoria'),
     # Ley 21.663: incidentes de ciberseguridad y su reporte al CSIRT Nacional.
