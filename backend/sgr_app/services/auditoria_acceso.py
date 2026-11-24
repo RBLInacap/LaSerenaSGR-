@@ -63,6 +63,14 @@ def exception_handler_api(exc, context):
     if response is not None:
         if response.status_code == 403 and request is not None:
             registrar_acceso_denegado(request, getattr(exc, 'detail', ''))
+        if response.status_code == 404:
+            # Mensaje único en español: no revela el nombre del modelo ni si el
+            # registro existe fuera del ámbito del usuario.
+            response.data = {
+                'detail': 'El registro no existe o está fuera de tu ámbito.',
+                'code': 'no_encontrado',
+            }
+            return response
         # Código legible por máquinas junto al mensaje, p. ej. "not_authenticated".
         datos = response.data
         if isinstance(datos, dict) and 'detail' in datos and 'code' not in datos:

@@ -716,7 +716,7 @@ class CompromisoAgendaViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, views
         with transaction.atomic():
             try:
                 compromiso = self.get_queryset().select_for_update().get(pk=pk)
-            except CompromisoAgenda.DoesNotExist as exc:
+            except (CompromisoAgenda.DoesNotExist, ValueError, TypeError) as exc:  # id inexistente o mal formado
                 raise NotFound() from exc
             self.check_object_permissions(request, compromiso)
             if not _puede_gestionar_compromiso(request.user, compromiso):
@@ -777,13 +777,15 @@ PARAMETRO_MOTIVO = OpenApiParameter(
         description=(
             'Registra la actividad del funcionario autenticado (o, para Coordinador y '
             'Administrador, del funcionario indicado). Involucra los mantenedores: '
-            '`funcionario` y `delegacion`. Si se omiten, se usan los del usuario del token.'
+            '`funcionario` y `delegacion`. Si se omiten, se usan los del usuario del token.\n\n'
+            '`item_medicion` es obligatorio cuando el cargo del funcionario tiene ítems vigentes '
+            'en el período (consúltalos en `GET /api/v1/items-medicion/?cargo=<id>&periodo=<id>`).'
         ),
         responses={201: ActividadSerializer, **ERRORES_ESCRITURA},
         examples=[
             OpenApiExample(
                 'Actividad en terreno',
-                value={'fecha_actividad': '2026-11-18', 'actividad_solicitud': 'Luminaria apagada',
+                value={'item_medicion': 12, 'fecha_actividad': '2026-11-18', 'actividad_solicitud': 'Luminaria apagada',
                        'accion_ejecutada': 'Se derivó a Alumbrado Público', 'direccion': 'Av. del Mar 1200',
                        'contacto_nombre': 'Vecina J.P.', 'contacto_telefono': '912345678'},
                 request_only=True,
@@ -1037,7 +1039,7 @@ class ActividadViewSet(BajaLogicaMixin, ConcurrenciaAPIMixin, viewsets.ModelView
         with transaction.atomic():
             try:
                 actividad = self.get_queryset().select_for_update().get(pk=pk)
-            except Actividad.DoesNotExist as exc:
+            except (Actividad.DoesNotExist, ValueError, TypeError) as exc:  # id inexistente o mal formado
                 raise NotFound() from exc
             self.check_object_permissions(request, actividad)
             estado_anterior = {
@@ -1181,7 +1183,7 @@ class EvidenciaViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, viewsets.Mod
         with transaction.atomic():
             try:
                 evidencia = self.get_queryset().select_for_update().get(pk=pk)
-            except Evidencia.DoesNotExist as exc:
+            except (Evidencia.DoesNotExist, ValueError, TypeError) as exc:  # id inexistente o mal formado
                 raise NotFound() from exc
             self.check_object_permissions(request, evidencia)
             if evidencia.es_autovalidacion(request.user):

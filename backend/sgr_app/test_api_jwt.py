@@ -273,7 +273,9 @@ class MantenedorFuncionariosTests(BaseJWT):
     def test_inexistente_responde_404(self):
         respuesta = self.cliente(self.admin).get(f'{self.URL}999999/')
         self.assertEqual(respuesta.status_code, 404)
-        self.assertIn('detail', respuesta.json())
+        # Mensaje en español, con código, y sin revelar el nombre interno del modelo.
+        self.assertEqual(respuesta.json(), {'detail': 'El registro no existe o está fuera de tu ámbito.',
+                                            'code': 'no_encontrado'})
 
 
 class MantenedorDelegacionesTests(BaseJWT):
@@ -361,6 +363,16 @@ class TransaccionActividadesTests(BaseJWT):
         self.assertEqual(self.cliente(self.delegado).delete(f'{self.URL}{self.act_b.pk}/?motivo=x').status_code, 404)
         self.assertEqual(self.cliente(self.funcionario).delete(f'{self.URL}{self.act_a.pk}/?motivo=x').status_code, 403)
         self.assertEqual(self.cliente(self.consulta).delete(f'{self.URL}{self.act_a.pk}/?motivo=x').status_code, 403)
+
+    def test_id_mal_formado_responde_404_json_y_no_500(self):
+        for ruta in (f'{self.URL}abc/?motivo=x', f'{self.URL}abc/anular/'):
+            metodo = self.cliente(self.admin).delete if 'anular' not in ruta else self.cliente(self.admin).post
+            respuesta = metodo(ruta, {'motivo': 'x'}, format='json') if 'anular' in ruta else metodo(ruta)
+            with self.subTest(ruta=ruta):
+                self.assertEqual(respuesta.status_code, 404)
+                self.assertEqual(respuesta['Content-Type'].split(';')[0], 'application/json')
+        respuesta = self.cliente(self.admin).post('/api/v1/compromisos/abc/anular/', {'motivo': 'x'}, format='json')
+        self.assertEqual(respuesta.status_code, 404)
 
     def test_usuario_de_consulta_no_escribe_con_jwt(self):
         self.assertEqual(self.cliente(self.consulta).post(self.URL, self.payload(), format='json').status_code, 403)
