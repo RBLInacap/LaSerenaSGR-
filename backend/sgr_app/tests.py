@@ -20,6 +20,10 @@ from sgr_app.services.calculos import (
     calcular_resumen_delegacion
 )
 
+
+# Nuevo Requerimientos oct. 2026: sin nombre y teléfono del usuario la actividad no suma.
+CONTACTO_PUNTUABLE = {'contacto_nombre': 'Vecina de prueba', 'contacto_telefono': '+56912345678'}
+
 class MatrizSGRTestSuite(TestCase):
     def setUp(self):
         self.delegacion = Delegacion.objects.create(nombre="Las Compañías", codigo="CIA")
@@ -121,7 +125,7 @@ class MatrizSGRTestSuite(TestCase):
 
     # 2. Criterio CA-01 y CA-02: Validación de Evidencia Aprobada vs Rechazada
     def test_ca01_ca02_validacion_evidencia(self):
-        act = Actividad.objects.create(
+        act = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.usuario, delegacion=self.delegacion,
             item_medicion=self.item1, actividad_solicitud="Bacheo pasaje",
             accion_ejecutada="Reparado", fecha_actividad=date(2026, 8, 1)
@@ -162,7 +166,7 @@ class MatrizSGRTestSuite(TestCase):
             (date(2026, 8, 15), Evidencia.Estado.PENDIENTE),
         )
         for fecha, estado in actividades:
-            actividad = Actividad.objects.create(
+            actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
                 funcionario=self.usuario,
                 delegacion=self.delegacion,
                 item_medicion=self.item1,
@@ -243,7 +247,7 @@ class MatrizSGRTestSuite(TestCase):
     def test_rn005_tope_maximo_cumplimiento(self):
         # Meta es 10 actividades. Registramos 20 actividades aprobadas (200%)
         for i in range(20):
-            act = Actividad.objects.create(
+            act = Actividad.objects.create(**CONTACTO_PUNTUABLE,
                 funcionario=self.usuario, delegacion=self.delegacion,
                 item_medicion=self.item1, actividad_solicitud=f"Actividad {i}",
                 accion_ejecutada="Ejecutada", fecha_actividad=date(2026, 8, 1)
@@ -254,7 +258,8 @@ class MatrizSGRTestSuite(TestCase):
         it = next(i for i in metricas['items'] if i['item_id'] == self.item1.id)
 
         self.assertEqual(it['cumplimiento_pct'], 200.0)
-        # Con tope de 150%, aporte ponderado = (60% * 150) / 100 = 90.0%
+        # Este período fija el tope en 150 % (configurable): aporte = (60 % x 150) / 100 = 90.0 %.
+        # El tope por defecto del Nuevo Requerimientos (120 %) se prueba en test_requerimientos_octubre.
         self.assertEqual(it['aporte_ponderado'], 90.0)
 
     # 5. Código Único e Inmutable de Evidencia (RN-010, HU-10)
@@ -457,7 +462,8 @@ class MatrizSGRTestSuite(TestCase):
         )
 
     # 11. Registro de Evidencias de Terreno con Dirección y Múltiples Fotos
-    def test_registro_evidencias_terreno_con_direccion_y_fotos(self):
+    @patch('sgr_app.services.reglas_matriz.fecha_minima_ingreso', return_value=date(2026, 8, 10))
+    def test_registro_evidencias_terreno_con_direccion_y_fotos(self, _fecha_minima):
         c = Client()
         c.force_login(self.usuario)
         payload = {

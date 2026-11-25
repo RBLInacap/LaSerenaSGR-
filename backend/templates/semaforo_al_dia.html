@@ -1,29 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Semáforo: Seguimiento de Avance al Día | Matriz SGR{% endblock %}
+{% block title %}Semáforo al día | Matriz SGR{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-column gap-4">
-  <!-- Cabecera Institucional Oficial Metodología APG -->
-  <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+  <div class="card sgr-page-header sgr-image-header shadow-sm">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
       <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="badge text-white fw-bold px-2 py-1 shadow-sm" style="background-color: var(--carmesi-la-serena);">
-            <i class="bi bi-traffic-light me-1"></i> Control Metodología APG Municipal
-          </span>
-          <span class="badge bg-white text-danger font-monospace">Trimestre: {{ comunal.periodo_nombre }}</span>
-        </div>
-        <h1 class="h3 fw-black mb-0 text-white text-uppercase tracking-tight">Semáforo: Seguimiento de Avance al Día</h1>
-        <small class="text-white-50">Control proporcional de avance diario según metas trimestrales y umbrales de seguridad comunal.</small>
+        <span class="sgr-antetitulo">Resultados · {{ comunal.periodo_nombre }}</span>
+        <h1>Semáforo al día</h1>
+        <p class="text-white-50 mb-0">Compara el avance de cada funcionario con la meta proporcional esperada para hoy.</p>
       </div>
 
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <!-- Filtro Delegación -->
         <form method="GET" class="d-flex align-items-center gap-2 bg-white p-1 px-2 rounded border shadow-sm ms-md-2">
-          <i class="bi bi-funnel text-danger"></i>
-          <label class="small fw-bold text-secondary text-uppercase mb-0">Delegación:</label>
-          <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" onchange="this.form.submit()">
-            <option value="" {% if not delegacion_seleccionada %}selected{% endif %}>Todas las Delegaciones (6)</option>
+          <i class="bi bi-funnel text-danger" aria-hidden="true"></i>
+          <label class="small fw-semibold text-secondary mb-0" for="filtro-delegacion-semaforo">Delegación</label>
+          <select id="filtro-delegacion-semaforo" name="delegacion_id" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" onchange="this.form.submit()">
+            <option value="" {% if not delegacion_seleccionada %}selected{% endif %}>Todas las delegaciones</option>
             {% for d in delegaciones %}
               <option value="{{ d.id }}" {% if delegacion_seleccionada == d.id %}selected{% endif %}>
                 {{ d.nombre }} ({{ d.codigo }})
@@ -40,44 +33,42 @@
     <!-- Columna Izquierda: Tarjetas de Control Temporal -->
     <div class="col-12 col-lg-7">
       <div class="card p-3 h-100 shadow-sm border-0">
-        <h2 class="h6 fw-bold text-dark text-uppercase small mb-3">
-          <i class="bi bi-sliders text-danger me-1"></i> Parámetros de Medición Proporcional Diaria
-        </h2>
+        <h2 class="h6 fw-bold text-dark mb-3 sgr-titulo-seccion">Parámetros del día</h2>
         <div class="row g-2 text-center">
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border">
-              <span class="text-secondary small d-block" style="font-size: 0.68rem;">DÍAS TRIM.</span>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border h-100">
+              <span class="text-secondary small d-block">Días del trimestre</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_totales }}</strong>
             </div>
           </div>
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border">
-              <span class="text-secondary small d-block" style="font-size: 0.68rem;">DÍAS TRANS.</span>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border h-100">
+              <span class="text-secondary small d-block">Días transcurridos</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_transcurridos }}</strong>
             </div>
           </div>
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border">
-              <span class="text-secondary small d-block" style="font-size: 0.68rem;">DÍAS AL CIERRE</span>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border h-100">
+              <span class="text-secondary small d-block">Días al cierre</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_restantes }}</strong>
             </div>
           </div>
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border">
-              <span class="text-secondary small d-block" style="font-size: 0.68rem;">% DIARIO</span>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border h-100">
+              <span class="text-secondary small d-block">Avance diario</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.pct_diario_esperado }}%</strong>
             </div>
           </div>
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border border-warning-subtle">
-              <span class="text-secondary small d-block fw-bold" style="font-size: 0.68rem;">OBJETIVO AL DÍA</span>
-              <strong class="text-warning fs-5">{{ meta_esperada_pct }}%</strong>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border border-warning-subtle h-100">
+              <span class="text-secondary small d-block fw-bold">Objetivo al día</span>
+              <strong class="text-warning fs-6 text-nowrap">{{ meta_esperada_pct }}%</strong>
             </div>
           </div>
-          <div class="col-4 col-sm-2">
-            <div class="p-2 rounded bg-light border border-danger-subtle">
-              <span class="text-secondary small d-block fw-bold" style="font-size: 0.68rem;">{{ umbral_ambar }}% (UMBRAL ÁMBAR)</span>
-              <strong class="text-danger fs-5">{{ umbral_60_dia }}%</strong>
+          <div class="col-6 col-sm-4 col-xl-2">
+            <div class="p-2 rounded bg-light border border-danger-subtle h-100">
+              <span class="text-secondary small d-block fw-bold">Umbral ámbar</span>
+              <strong class="text-danger fs-6 text-nowrap">{{ umbral_60_dia }}%</strong>
             </div>
           </div>
         </div>
@@ -103,17 +94,12 @@
 
     <!-- Columna Derecha: Tarjeta Explicativa Oficial -->
     <div class="col-12 col-lg-5">
-      <div class="card p-3 h-100 shadow-sm border border-secondary-subtle bg-light">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <div class="p-1 px-2 rounded bg-danger text-white fs-6">
-            <i class="bi bi-info-circle-fill"></i>
-          </div>
-          <h2 class="h6 fw-bold mb-0 text-dark">Definición Metodológica del Semáforo</h2>
-        </div>
-        <p class="small text-secondary mb-2" style="font-size: 0.86rem; line-height: 1.6;">
+      <div class="card p-3 h-100 shadow-sm">
+        <h2 class="h6 fw-bold mb-2 text-dark sgr-titulo-seccion">Cómo se calcula</h2>
+        <p class="small text-secondary mb-2" style="line-height: 1.6;">
           El semáforo compara el avance con la meta proporcional esperada para la fecha actual, calculada con los días corridos del trimestre vigente.
         </p>
-        <div class="d-flex flex-wrap gap-2 pt-1 border-top" style="font-size: 0.72rem;">
+        <div class="d-flex flex-wrap gap-2 pt-2 border-top">
           <span class="badge badge-verde px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_verde }}% del objetivo (Verde)</span>
           <span class="badge badge-ambar px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_ambar }}% del objetivo (Ámbar)</span>
           <span class="badge badge-rojo px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &lt; {{ umbral_ambar }}% del objetivo (Rojo)</span>
@@ -122,46 +108,40 @@
     </div>
   </div>
 
-  {% if not periodo_configurado %}
-    <div class="alert alert-warning d-flex justify-content-between align-items-center gap-3 mb-0" role="status">
-      <span>No hay un período guardado para este trimestre. Las fechas y los días se calculan automáticamente; se aplican los umbrales iniciales de {{ umbral_verde }}% verde y {{ umbral_ambar }}% ámbar.</span>
-      {% if request.user.is_staff %}
-      {% endif %}
+  {% if not periodo_configurado or total_inactivos %}
+    <div class="alert alert-warning mb-0" role="status">
+      <ul class="mb-0 ps-3">
+        {% if not periodo_configurado %}
+        <li>No hay un período guardado para este trimestre. Las fechas y los días se calculan automáticamente; se aplican los umbrales iniciales de {{ umbral_verde }}% verde y {{ umbral_ambar }}% ámbar.</li>
+        {% endif %}
+        {% if total_inactivos %}
+        <li>
+          {{ total_inactivos }} funcionario{{ total_inactivos|pluralize }} lleva{{ total_inactivos|pluralize:"n" }}
+          {{ umbral_inactividad }} días o más sin registros válidos: en la tabla tiene{{ total_inactivos|pluralize:"n" }} una barra ámbar a la izquierda.
+        </li>
+        {% endif %}
+      </ul>
     </div>
   {% endif %}
 
-  {% if total_inactivos %}
-    <div class="alert alert-warning d-flex align-items-center gap-2 mb-0" role="status">
-      <i class="bi bi-exclamation-triangle-fill"></i>
-      <span>
-        {{ total_inactivos }} funcionario{{ total_inactivos|pluralize }} lleva{{ total_inactivos|pluralize:"n" }}
-        {{ umbral_inactividad }} días o más sin registros válidos (destacado{{ total_inactivos|pluralize }} en la tabla).
-      </span>
-    </div>
-  {% endif %}
-
-  <!-- TABLA MAESTRA: SEMAFORO Y SEGUIMIENTO DE AVANCE AL DIA -->
   <div class="card shadow-sm border-0 overflow-hidden">
-    <div class="card-header bg-white p-3 border-bottom d-flex justify-content-between align-items-center">
+    <div class="card-header bg-white p-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
       <div>
-        <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-          <i class="bi bi-table text-danger"></i>
-          Tabla Maestra de Semáforo y Cumplimiento Individual
-        </h2>
-        <small class="text-secondary">Monitoreo de avance real ponderado vs meta acumulada al día de hoy.</small>
+        <h2 class="h5 fw-bold mb-0 text-dark sgr-titulo-seccion">Semáforo por funcionario</h2>
+        <small class="text-secondary">Avance real ponderado frente a la meta acumulada a hoy · {{ funcionarios_semaforo|length }} funcionario{{ funcionarios_semaforo|length|pluralize }} evaluado{{ funcionarios_semaforo|length|pluralize }}.</small>
       </div>
-      <div class="d-flex flex-wrap align-items-center gap-2"><div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div><span class="badge bg-secondary font-monospace">{{ funcionarios_semaforo|length }} Colaboradores Evaluados</span></div>
+      <div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div>
     </div>
 
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 small">
-        <thead class="bg-light text-secondary text-uppercase border-bottom" style="font-size: 0.76rem; letter-spacing: 0.05rem;">
+        <thead>
           <tr>
-            <th class="ps-4 py-3" style="min-width: 180px;">Área / Cargo</th>
+            <th class="py-3" style="min-width: 180px;">Área / cargo</th>
             <th class="py-3" style="min-width: 200px;">Responsable</th>
-            <th class="py-3 text-center" style="min-width: 140px;">Objetivo al Día de Hoy</th>
-            <th class="py-3 text-center text-warning" style="min-width: 110px;">{{ umbral_ambar }}% (Umbral)</th>
-            <th class="py-3 text-center fw-bold text-dark" style="min-width: 120px;">Avance Real</th>
+            <th class="py-3 text-center" style="min-width: 140px;">Objetivo a hoy</th>
+            <th class="py-3 text-center" style="min-width: 110px;">Umbral ámbar ({{ umbral_ambar }}%)</th>
+            <th class="py-3 text-center" style="min-width: 120px;">Avance real</th>
             <th class="py-3 text-center" style="min-width: 110px;" title="Avance real menos objetivo al día, en puntos porcentuales">Brecha</th>
             <th class="py-3 text-center" style="min-width: 130px;">Semáforo</th>
             <th class="py-3 text-center" style="min-width: 120px;">Delegación</th>
@@ -169,20 +149,25 @@
             <th class="py-3 text-center" style="min-width: 110px;" title="Umbral de inactividad: {{ umbral_inactividad }} días">Días sin registros</th>
             <th class="py-3 text-center" style="min-width: 90px;">Registros</th>
             <th class="py-3 text-center" style="min-width: 100px;">Promedio diario</th>
-            <th class="text-end pe-4 py-3" style="min-width: 110px;">Ficha</th>
+            <th class="text-end py-3" style="min-width: 110px;">Ficha</th>
           </tr>
         </thead>
         <tbody>
           {% for f in funcionarios_semaforo %}
-            <tr{% if f.inactivo %} class="table-warning" data-inactivo="1"{% endif %}>
-              <td class="ps-4 py-2">
+            <tr{% if f.inactivo %} class="sgr-fila-alerta" data-inactivo="1"{% endif %}>
+              <td class="py-2">
                 <div class="fw-bold text-dark">{{ f.area }}</div>
               </td>
               <td class="py-2">
                 <span class="fw-semibold text-dark">{{ f.responsable }}</span>
+                {% if f.motivos_registro %}
+                  <span class="badge bg-warning text-dark d-inline-block mt-1">Revisar registro</span>
+                  {% for motivo in f.motivos_registro %}<small class="d-block text-secondary">{{ motivo }}</small>{% endfor %}
+                {% endif %}
               </td>
               <td class="text-center text-secondary fw-semibold">
                 {{ f.objetivo_al_dia }}%
+                {% if f.dias_ausencia %}<small class="d-block fw-normal" title="Las metas se ajustan por días libres, vacaciones, días administrativos y licencias">{{ f.dias_ausencia }} d de ausencia</small>{% endif %}
               </td>
               <td class="text-center text-warning fw-semibold">
                 {{ f.umbral_60 }}%
@@ -203,7 +188,7 @@
                 {% endif %}
               </td>
               <td class="text-center">
-                <span class="badge bg-secondary font-monospace">{{ f.delegacion }}</span>
+                {{ f.delegacion }}
               </td>
               <td class="text-center text-secondary">
                 {% if f.ultimo_registro %}{{ f.ultimo_registro|date:"d/m/Y" }}{% else %}Sin registros{% endif %}
@@ -219,7 +204,7 @@
               </td>
               <td class="text-center">{{ f.total_registros }}</td>
               <td class="text-center">{{ f.promedio_diario }}</td>
-              <td class="text-end pe-4">
+              <td class="text-end">
                 <a href="{% url 'web_personal' %}?id={{ f.id }}" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold">
                   <i class="bi bi-eye"></i> Ver
                 </a>
@@ -235,7 +220,7 @@
         </tbody>
         <tfoot class="table-light fw-bold border-top border-2">
           <tr>
-            <td class="ps-4 text-uppercase text-dark" colspan="2">PROMEDIO CONSOLIDADO</td>
+            <td class="text-dark" colspan="2">Promedio consolidado</td>
             <td class="text-center text-secondary">{{ meta_esperada_pct }}%</td>
             <td class="text-center text-warning">{{ umbral_60_dia }}%</td>
             <td class="text-center text-dark fs-6">{{ promedio_avance }}%</td>
@@ -255,5 +240,80 @@
       </table>
     </div>
   </div>
+
+  {% if puede_registrar_ausencias %}
+  <!-- Nuevo Requerimientos oct. 2026: ausencias para el ajuste de metas -->
+  <section id="ausencias" class="card shadow-sm border-0" aria-labelledby="tituloAusencias">
+    <div class="card-header bg-white p-3 border-bottom">
+      <h2 id="tituloAusencias" class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-calendar-x text-danger" aria-hidden="true"></i>
+        Ausencias para el ajuste de metas
+      </h2>
+      <small class="text-secondary">Días libres, vacaciones, días administrativos y licencias. Los días de ausencia se descuentan del período del funcionario: su meta y su objetivo al día se ajustan.</small>
+    </div>
+    <div class="card-body">
+      <div class="row g-4">
+        <div class="col-12 col-xl-4">
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="registrar_ausencia">
+            {% if ausencia_form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ ausencia_form.non_field_errors|join:" " }}</div>{% endif %}
+            {% for field in ausencia_form %}
+            <div class="mb-2">
+              <label class="form-label fw-semibold small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-danger w-100">Registrar ausencia</button>
+          </form>
+        </div>
+        <div class="col-12 col-xl-8">
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Ausencias del período">
+            <table class="table table-sm align-middle mb-0 small">
+              <caption class="visually-hidden">Ausencias del período</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Funcionario</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Fechas</th>
+                  <th scope="col">Registró</th>
+                  <th scope="col" class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for ausencia in ausencias %}
+                <tr{% if ausencia.anulada %} class="text-secondary"{% endif %}>
+                  <td>{{ ausencia.funcionario.get_full_name|default:ausencia.funcionario.username }}</td>
+                  <td>{{ ausencia.get_tipo_display }}{% if ausencia.observacion %}<small class="d-block">{{ ausencia.observacion }}</small>{% endif %}</td>
+                  <td>{{ ausencia.fecha_inicio|date:"d/m/Y" }} al {{ ausencia.fecha_termino|date:"d/m/Y" }} <small class="d-block">{{ ausencia.dias }} día(s)</small></td>
+                  <td>{{ ausencia.registrado_por.get_full_name|default:ausencia.registrado_por.username }}</td>
+                  <td class="text-end">
+                    {% if ausencia.anulada %}
+                      <span class="badge bg-secondary">Anulada</span>
+                      <small class="d-block">{{ ausencia.motivo_anulacion }}</small>
+                    {% else %}
+                    <form method="post" class="d-flex gap-1 justify-content-end">
+                      {% csrf_token %}
+                      <input type="hidden" name="accion" value="anular_ausencia">
+                      <input type="hidden" name="ausencia_id" value="{{ ausencia.pk }}">
+                      <label class="visually-hidden" for="motivoAnular{{ ausencia.pk }}">Motivo de anulación</label>
+                      <input id="motivoAnular{{ ausencia.pk }}" name="motivo_anulacion" class="form-control form-control-sm" placeholder="Motivo" required>
+                      <button type="submit" class="btn btn-sm sgr-btn-baja">Anular</button>
+                    </form>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-secondary py-3">No hay ausencias registradas en este período.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

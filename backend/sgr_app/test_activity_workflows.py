@@ -60,6 +60,10 @@ from sgr_app.services.evidencias import validar_archivo_evidencia
 from sgr_app.web_views import _agrupar_funcionarios_por_cargo
 
 
+
+# Nuevo Requerimientos oct. 2026: sin nombre y teléfono del usuario la actividad no suma.
+CONTACTO_PUNTUABLE = {'contacto_nombre': 'Vecina de prueba', 'contacto_telefono': '+56912345678'}
+
 class ActivityWorkflowTests(TestCase):
     def setUp(self):
         self.today = timezone.localdate()
@@ -437,7 +441,7 @@ class ActivityWorkflowTests(TestCase):
         )
         for funcionario, cantidad in ((self.funcionario, 1), (colega, 2)):
             for _ in range(cantidad):
-                actividad = Actividad.objects.create(
+                actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
                     funcionario=funcionario,
                     delegacion=self.delegacion,
                     item_medicion=self.item,
@@ -613,7 +617,7 @@ class ActivityWorkflowTests(TestCase):
         self.item.meta_cuantitativa = 2
         self.item.save()
 
-        actividad_aprobada = Actividad.objects.create(
+        actividad_aprobada = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -624,7 +628,7 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad_aprobada,
             estado=Evidencia.Estado.APROBADA,
         )
-        actividad_pendiente = Actividad.objects.create(
+        actividad_pendiente = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -635,7 +639,7 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad_pendiente,
             estado=Evidencia.Estado.PENDIENTE,
         )
-        Actividad.objects.create(
+        Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -684,7 +688,7 @@ class ActivityWorkflowTests(TestCase):
 
     def test_personal_dashboard_paginates_all_item_source_activities(self):
         for index in range(51):
-            actividad = Actividad.objects.create(
+            actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
                 funcionario=self.funcionario,
                 delegacion=self.delegacion,
                 item_medicion=self.item,
@@ -758,7 +762,7 @@ class ActivityWorkflowTests(TestCase):
         self.assertEqual(actividad.evidencias.count(), 1)
 
     def test_compliance_calculation_applies_approved_adjustments_and_preserves_base(self):
-        actividad = Actividad.objects.create(
+        actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -1139,7 +1143,7 @@ class ActivityWorkflowTests(TestCase):
         self.assertEqual(evidencia.metadatos['nombre_archivo'], 'foto-api.jpg')
 
     def test_activity_api_annulment_recalculates_metrics_and_keeps_audit(self):
-        actividad = Actividad.objects.create(
+        actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -2281,7 +2285,7 @@ class ActivityWorkflowTests(TestCase):
         personal_page = self.client.get('/personal/')
         self.assertContains(personal_page, 'Dirección de prueba')
         self.assertNotContains(personal_page, 'modalRegistroActividad')
-        self.assertContains(personal_page, 'Actividad Diaria')
+        self.assertContains(personal_page, 'Actividad diaria')
         self.assertContains(self.client.get('/tubo/'), 'Territorio histórico')
         self.assertContains(self.client.get('/terreno/'), 'Dirección de prueba')
 
@@ -2343,6 +2347,7 @@ class ActivityWorkflowTests(TestCase):
                     self.client.post('/terreno/', {
                         'direccion': 'Pasaje de prueba 456',
                         'accion_ejecutada': 'Inspección de luminaria',
+                        'contacto_nombre': 'Vecino de prueba',
                         'contacto_telefono': '12345678',
                         'item_medicion': str(self.item.pk),
                         'fotos': [self.upload('foto-terreno-rollback.jpg')],
@@ -2369,6 +2374,7 @@ class ActivityWorkflowTests(TestCase):
             response = self.client.post('/terreno/', {
                 'direccion': 'Pasaje de prueba 456',
                 'accion_ejecutada': 'Inspección de luminaria',
+                'contacto_nombre': 'Vecino de prueba',
                 'contacto_telefono': '12345678',
                 'item_medicion': 'no-es-un-id',
                 'fotos': [self.upload('foto-terreno-item-invalido.jpg')],
@@ -2387,6 +2393,7 @@ class ActivityWorkflowTests(TestCase):
             response = self.client.post('/terreno/', {
                 'direccion': 'Pasaje de prueba 456',
                 'accion_ejecutada': 'Inspección de luminaria',
+                'contacto_nombre': 'Vecino de prueba',
                 'contacto_telefono': '12345678',
                 'item_medicion': str(self.item.pk),
                 'fotos': [self.upload('foto-terreno-ok.jpg')],
@@ -2475,7 +2482,7 @@ class ActivityWorkflowTests(TestCase):
             avance=0,
             cumplimiento=0,
         )
-        actividad = Actividad.objects.create(
+        actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -2904,7 +2911,7 @@ class ActivityWorkflowTests(TestCase):
         self.assertEqual(anterior['total_actividades'], 0)
         self.assertIsNone(anterior['ultima_actividad'])
 
-        actividad = Actividad.objects.create(
+        actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -4090,7 +4097,7 @@ class RequisitosPendientesTests(TestCase):
         )
 
     def test_personal_dashboard_distinguishes_correction_and_shows_all_commitment_links(self):
-        actividad = Actividad.objects.create(
+        actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
             funcionario=self.funcionario,
             delegacion=self.delegacion,
             item_medicion=self.item,
@@ -4174,7 +4181,7 @@ class RequisitosPendientesTests(TestCase):
 
     def test_closed_period_results_use_frozen_configuration(self):
         for indice in range(2):
-            actividad = Actividad.objects.create(
+            actividad = Actividad.objects.create(**CONTACTO_PUNTUABLE,
                 funcionario=self.funcionario,
                 delegacion=self.delegacion,
                 item_medicion=self.item,

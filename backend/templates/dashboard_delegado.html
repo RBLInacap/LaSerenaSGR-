@@ -2,7 +2,8 @@
 {% comment %}
 Panel Territorial del delegado: mismo seguimiento del equipo que el coordinador,
 más la gestión del territorio (demandas, plazos, unidades de apoyo, mapa).
-Todos los datos se limitan a la delegación del usuario.
+Todos los datos se limitan a la delegación del usuario. La comparación entre
+delegaciones es solo para la supervisión comunal, por eso aquí no aparece.
 {% endcomment %}
 {% block title %}Panel Territorial | Matriz SGR La Serena{% endblock %}
 
@@ -10,10 +11,12 @@ Todos los datos se limitan a la delegación del usuario.
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 {% endblock %}
 
-{% block panel_territorial %}{% include "partials/panel_territorial.html" %}{% endblock %}
-
-{# La comparación entre delegaciones es solo para la supervisión comunal. #}
-{% block comparacion_territorial %}{% endblock %}
+{% block panel_territorial %}
+<div class="p-3 d-flex flex-column gap-3">
+  {% with resumen_equipo=delegaciones_filtradas.0 %}{% include "partials/puntaje_equipo.html" with equipo=resumen_equipo.equipo mostrar_nombres=True %}{% endwith %}
+  {% include "partials/panel_territorial.html" %}
+</div>
+{% endblock %}
 
 {% block mapa_js %}
 {% if territorial.puntos_mapa %}
@@ -30,7 +33,14 @@ Todos los datos se limitan a la delegación del usuario.
       return L.circleMarker([p.lat, p.lng], { radius: 6, color: '#B30000', fillOpacity: 0.6 })
         .bindTooltip('Solicitud del ' + p.fecha.split('-').reverse().join('/'));
     })).addTo(mapa);
-    mapa.fitBounds(capa.getBounds(), { padding: [20, 20], maxZoom: 15 });
+    const encuadrar = function () {
+      mapa.invalidateSize();
+      mapa.fitBounds(capa.getBounds(), { padding: [20, 20], maxZoom: 15 });
+    };
+    encuadrar();
+    // Si el panel se abrió en otra pestaña, el mapa se dibuja al mostrar la suya.
+    const pestana = document.getElementById('pestana-principal');
+    if (pestana) pestana.addEventListener('shown.bs.tab', encuadrar);
   })();
 </script>
 {% endif %}

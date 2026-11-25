@@ -4,8 +4,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase align-self-start">Administración SGR</span>
-    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ title }}</h1>
+    <span class="sgr-antetitulo">Administración · Mantenedores</span>
+    <h1>{{ title }}</h1>
     <p class="text-white-50 mb-0">Los catálogos se desactivan sin borrar las categorías usadas en registros históricos.</p>
   </section>
   <section class="card shadow-sm border-0">
@@ -41,7 +41,7 @@
         <tbody>
           {% for item in object_list %}
           <tr>
-            <th scope="row">{{ item.nombre }}</th>
+            <th scope="row">{{ item.nombre }}{% if catalog_type == 'actividad' and not item.suma_puntaje %} <span class="badge bg-light text-dark border">Otra gestión: no suma</span>{% endif %}</th>
             <td>{% if catalog_type == 'subatencion' %}{{ item.tipo_atencion.area.nombre }}{% else %}{{ item.area.nombre }}{% endif %}</td>
             {% if catalog_type == 'subatencion' %}<td>{{ item.tipo_atencion.nombre }}</td>{% endif %}
             <td>{{ item.descripcion|default:"—" }}</td>
@@ -55,7 +55,7 @@
                 </form>
               {% else %}
                 <a href="{% url update_url_name item.pk %}" class="btn btn-sm btn-outline-secondary">Modificar</a>
-                <a href="{% url delete_url_name item.pk %}" class="btn btn-sm btn-outline-danger">Desactivar</a>
+                <a href="{% url delete_url_name item.pk %}" class="btn btn-sm sgr-btn-baja">Desactivar</a>
               {% endif %}
             </td>
             {% endif %}

@@ -3,12 +3,9 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <div class="d-flex align-items-center gap-2 mb-1">
-      <span class="badge text-white fw-bold px-2 py-1" style="background-color: var(--carmesi-la-serena);">DIDECO / Gestión Social</span>
-      <span class="text-white-50 small">Trazabilidad y Protección de Datos (Ley 19.628)</span>
-    </div>
-    <h1 class="h3 fw-black mb-0 text-white">Seguimiento de Casos y Atenciones Sociales</h1>
-    <small class="text-white-50">Registro de hasta tres gestiones secuenciales para un mismo caso o persona sin duplicar el expediente principal.</small>
+    <span class="sgr-antetitulo">Comunidad · DIDECO</span>
+    <h1>Casos sociales</h1>
+    <p class="text-white-50 mb-0">Hasta tres gestiones seguidas por caso, sin duplicar el expediente. Datos protegidos según la Ley 19.628.</p>
   </div>
   {% if messages %}
     {% for message in messages %}
@@ -22,14 +19,25 @@
   {% endif %}
 
   <section class="card p-4 shadow-sm border-0" aria-labelledby="titulo-estadisticas-sociales">
-    <h2 id="titulo-estadisticas-sociales" class="h5 fw-bold mb-3">Estadísticas de atención social</h2>
+    <h2 id="titulo-estadisticas-sociales" class="h5 fw-bold mb-3 sgr-titulo-seccion">Estadísticas de atención social</h2>
     <div class="row g-2 text-center">
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Casos</span><strong class="fs-5">{{ estadisticas_sociales.casos_total }}</strong></div></div>
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Abiertos</span><strong class="fs-5">{{ estadisticas_sociales.casos_abiertos }}</strong></div></div>
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Gestiones</span><strong class="fs-5">{{ estadisticas_sociales.gestiones_total }}</strong></div></div>
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Validadas</span><strong class="fs-5 text-success">{{ estadisticas_sociales.validadas }}</strong></div></div>
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Requieren visita</span><strong class="fs-5">{{ estadisticas_sociales.requieren_visita }}</strong></div></div>
-      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border"><span class="small text-secondary d-block">Etapas 1 / 2 / 3</span><strong class="fs-6">{{ estadisticas_sociales.por_etapa.0 }} / {{ estadisticas_sociales.por_etapa.1 }} / {{ estadisticas_sociales.por_etapa.2 }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Casos</span><strong class="fs-5">{{ estadisticas_sociales.casos_total }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Abiertos</span><strong class="fs-5">{{ estadisticas_sociales.casos_abiertos }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Gestiones</span><strong class="fs-5">{{ estadisticas_sociales.gestiones_total }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Validadas</span><strong class="fs-5 text-success">{{ estadisticas_sociales.validadas }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Requieren visita</span><strong class="fs-5">{{ estadisticas_sociales.requieren_visita }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Etapas 1 / 2 / 3</span><strong class="fs-6">{{ estadisticas_sociales.por_etapa.0 }} / {{ estadisticas_sociales.por_etapa.1 }} / {{ estadisticas_sociales.por_etapa.2 }}</strong></div></div>
+    </div>
+    <div class="row g-2 mt-1">
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Informes entregados</span><strong class="fs-5">{{ estadisticas_sociales.informes_entregados }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Devueltos 1.ª vez</span><strong class="fs-5">{{ estadisticas_sociales.devueltos_1ra }}</strong></div></div>
+      <div class="col-6 col-md-2"><div class="p-2 rounded bg-light border h-100"><span class="small text-secondary d-block">Devueltos 2.ª vez</span><strong class="fs-5">{{ estadisticas_sociales.devueltos_2da }}</strong></div></div>
+      <div class="col-12 col-md-6">
+        <div class="p-2 rounded bg-light border h-100">
+          <span class="small text-secondary d-block">Tiempos de respuesta promedio (días)</span>
+          {% for t in estadisticas_sociales.tiempos_promedio %}<span class="small d-block">{{ t.nombre }}: <strong>{{ t.promedio }}</strong> <span class="text-secondary">({{ t.casos }} caso{{ t.casos|pluralize }})</span></span>{% empty %}<span class="small text-secondary">Aún sin datos.</span>{% endfor %}
+        </div>
+      </div>
     </div>
     {% if estadisticas_sociales.por_tipo %}
       <div class="table-responsive mt-3">
@@ -76,7 +84,7 @@
         <div class="card p-4 border-secondary-subtle h-100 shadow-sm bg-white">
           <div class="d-flex justify-content-between align-items-start mb-3">
             <div>
-              <span class="badge bg-dark font-monospace">{{ c.codigo_caso }}</span>
+              <span class="badge bg-dark">{{ c.codigo_caso }}</span>
               <h2 class="h5 fw-bold text-dark mt-1 mb-0">{{ c.persona_anonimizada }}</h2>
               <small class="text-secondary">Delegación: {{ c.delegacion.nombre }} &bull; Apertura: {{ c.fecha_apertura|date:"d/m/Y" }}</small>
             </div>
@@ -94,7 +102,7 @@
                 <div class="small text-dark">
                   {{ at.tipo_atencion }}{% if at.subatencion %} / {{ at.subatencion }}{% endif %} - {{ at.detalle }}
                 </div>
-                <div class="small text-secondary" style="font-size: 0.7rem;">
+                <div class="small text-secondary" style="font-size: 0.75rem;">
                   {% if at.etapa == 1 %}
                     Visita programada: <strong>{{ at.fecha_visita_programada|date:"d/m/Y" }}</strong>
                   {% elif at.etapa == 2 %}
@@ -103,11 +111,11 @@
                     Beneficio entregado: <strong>{{ at.fecha_entrega_beneficio|date:"d/m/Y" }}</strong>
                   {% endif %}
                   &bull; Resultado: <strong class="text-success">{{ at.resultado }}</strong>
-                  {% if at.requiere_visita %}&bull; <span class="badge bg-info-subtle text-dark border">Requiere visita</span>{% endif %}
+                  {% if at.requiere_visita %}&bull; <span class="badge badge-teja">Requiere visita</span>{% endif %}
                 </div>
                 {% if at.actividad %}
                   <div class="small mt-1">
-                    <span class="font-monospace text-secondary">{{ at.actividad.codigo_registro }}</span>
+                    <span class="text-secondary">{{ at.actividad.codigo_registro }}</span>
                     {% with estado=at.estado_validacion %}
                       {% if estado == 'APROBADA' %}<span class="badge badge-verde ms-1">Validada</span>
                       {% elif estado == 'PENDIENTE' %}<span class="badge bg-warning text-dark ms-1">En revisión</span>
@@ -115,7 +123,7 @@
                       {% elif estado == 'RECHAZADA' %}<span class="badge badge-rojo ms-1">Rechazada</span>
                       {% else %}<span class="badge bg-light text-secondary border ms-1">Sin evidencia</span>{% endif %}
                     {% endwith %}
-                    {% for ev in at.actividad.evidencias.all %}<span class="font-monospace small text-secondary ms-1">{{ ev.codigo_verificador }}</span>{% endfor %}
+                    {% for ev in at.actividad.evidencias.all %}<span class="small text-secondary ms-1">{{ ev.codigo_verificador }}</span>{% endfor %}
                     {% if at.actividad.compromiso_agenda_id %}<a class="ms-1" href="{% url 'web_tubo' %}#compromiso-{{ at.actividad.compromiso_agenda_id }}">Compromiso #{{ at.actividad.compromiso_agenda_id }}</a>{% endif %}
                   </div>
                 {% endif %}
@@ -123,6 +131,35 @@
             {% empty %}
               <div class="text-secondary small">Sin gestiones registradas aún.</div>
             {% endfor %}
+          </div>
+          <div class="border-top mt-3 pt-2 small">
+            <div class="fw-bold mb-1">Informe social y tiempos de respuesta</div>
+            <div>Informe entregado: {% if c.fecha_entrega_informe %}<strong>{{ c.fecha_entrega_informe|date:"d/m/Y" }}</strong>{% else %}<span class="text-secondary">pendiente</span>{% endif %}
+              {% with total=c.devoluciones_informe.all|length %}{% if total %} &bull; Devuelto {{ total }} vez{{ total|pluralize:"es" }}{% endif %}{% endwith %}</div>
+            {% for d in c.devoluciones_informe.all %}<div class="text-secondary">Devolución {{ d.numero }} ({{ d.fecha|date:"d/m/Y" }}): {{ d.motivo }}</div>{% endfor %}
+            <ul class="list-unstyled mb-2 mt-1">
+              {% for t in c.tiempos_respuesta %}<li>{{ t.nombre }}: {% if t.dias is not None %}<strong>{{ t.dias }} día{{ t.dias|pluralize }}</strong>{% else %}<span class="text-secondary">—</span>{% endif %}</li>{% endfor %}
+            </ul>
+            {% if not c.cerrado %}
+            <div class="d-flex flex-wrap gap-2">
+              <form method="post" class="d-flex flex-wrap gap-1 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="registrar_informe"><input type="hidden" name="caso_id" value="{{ c.pk }}">
+                <label class="visually-hidden" for="fechaInforme{{ c.pk }}">Fecha de entrega del informe</label>
+                <input type="date" id="fechaInforme{{ c.pk }}" name="fecha" class="form-control form-control-sm w-auto" max="{{ hoy|date:'Y-m-d' }}" value="{{ hoy|date:'Y-m-d' }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">{% if c.fecha_entrega_informe %}Corregir fecha del informe{% else %}Registrar entrega del informe{% endif %}</button>
+              </form>
+              {% if c.fecha_entrega_informe and c.devoluciones_informe.all|length < max_devoluciones %}
+              <form method="post" class="d-flex flex-wrap gap-1 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="registrar_devolucion"><input type="hidden" name="caso_id" value="{{ c.pk }}">
+                <label class="visually-hidden" for="motivoDevolucion{{ c.pk }}">Motivo de la devolución</label>
+                <input id="motivoDevolucion{{ c.pk }}" name="motivo" class="form-control form-control-sm w-auto" placeholder="Motivo de la devolución" required>
+                <button type="submit" class="btn btn-sm btn-outline-danger">Registrar devolución</button>
+              </form>
+              {% endif %}
+            </div>
+            {% endif %}
           </div>
           {% if not c.cerrado and c.atenciones.count < 3 %}
             <form method="post" class="border-top mt-3 pt-3" enctype="multipart/form-data">
@@ -160,6 +197,12 @@
                 <div class="col-12 col-md-3">
                   <label class="form-label" for="resultado-{{ c.pk }}">Resultado</label>
                   <input class="form-control" id="resultado-{{ c.pk }}" name="resultado" maxlength="150" required>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label" for="telefono-{{ c.pk }}">Teléfono del usuario</label>
+                  <input class="form-control" type="tel" inputmode="tel" id="telefono-{{ c.pk }}" name="contacto_telefono"
+                         maxlength="50" placeholder="+56 9 1234 5678" aria-describedby="ayuda-telefono-{{ c.pk }}">
+                  <div id="ayuda-telefono-{{ c.pk }}" class="form-text">Obligatorio si eliges un ítem: sin teléfono la gestión no suma.</div>
                 </div>
                 <div class="col-12 col-md-4">
                   <label class="form-label" for="fecha-gestion-{{ c.pk }}">

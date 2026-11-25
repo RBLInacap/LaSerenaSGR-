@@ -3,165 +3,69 @@
 {% block extra_css %}{% block mapa_css %}{% endblock %}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-4">
-  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+<div class="d-flex flex-column gap-3">
+  <section class="card sgr-page-header sgr-image-header shadow-sm">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
       <div>
-        <span class="badge bg-white text-danger text-uppercase">
-          {% if request.user.esta_limitado_a_delegacion %}Panel Delegado Territorial{% else %}Panel Coordinador{% endif %}
-        </span>
-        <h1 class="h3 fw-bold text-white mt-2 mb-1">Seguimiento de gestión</h1>
-        <p class="text-white-50 mb-0">
-          Período: {{ periodo_nombre_actual }}{% if periodo.fecha_inicio %} ({{ periodo.fecha_inicio|date:"d/m/Y" }} – {{ periodo.fecha_termino|date:"d/m/Y" }}){% endif %}
-          {% if request.user.esta_limitado_a_delegacion %}
-            · Delegación: {{ request.user.delegacion.nombre|default:"Sin delegación asignada" }}
-          {% endif %}
-        </p>
+        <span class="sgr-antetitulo">{% if request.user.esta_limitado_a_delegacion %}Panel Delegado{% else %}Panel Coordinador{% endif %}</span>
+        <h1>Seguimiento de gestión</h1>
+        {% if request.user.esta_limitado_a_delegacion %}
+        <p class="text-white-50 mb-0">Delegación {{ request.user.delegacion.nombre|default:"sin asignar" }}<span class="d-md-none"> · {{ periodo_nombre_actual }}</span></p>
+        {% else %}
+        {# En pantallas medianas y grandes el período ya está en la barra superior. #}
+        <p class="text-white-50 mb-0 d-md-none">{{ periodo_nombre_actual }}</p>
+        {% endif %}
       </div>
-      <a href="{% url 'web_verificacion' %}" class="btn btn-light text-danger fw-semibold">
-        <i class="bi bi-check2-circle me-1"></i> Validar evidencias
-      </a>
+      {% include "partials/contador_trimestre.html" %}
     </div>
   </section>
 
-  {% if not periodo_configurado %}
-  <div class="alert alert-warning mb-0" role="alert">
-    No hay un período de medición configurado. Los indicadores reflejan el trimestre calendario actual.
-  </div>
-  {% endif %}
+  {% include "partials/aviso_sin_periodo.html" %}
 
-  <div class="row g-3">
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Cumplimiento promedio</div>
-        <div class="fs-2 fw-bold mt-2">{{ promedio_ponderado }}%</div>
-        <div class="small text-secondary">Meta al día: {{ comunal.meta_esperada_pct|default:0 }}%</div>
+  {% include "partials/kpis_gestion.html" %}
+
+  {# Detalle en pestañas: se ve una sección a la vez. El Delegado ve su equipo y territorio; #}
+  {# el Coordinador, todas las delegaciones (semáforo y gestión territorial en una sola tabla). #}
+  <section class="card shadow-sm border-0 overflow-hidden" aria-label="Detalle del seguimiento">
+    <div class="card-header sgr-pestanas-cabecera">
+      <ul class="nav nav-tabs card-header-tabs" role="tablist" data-sgr-pestanas>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="pestana-principal" data-sgr-nombre="{% if request.user.esta_limitado_a_delegacion %}territorio{% else %}delegaciones{% endif %}" data-bs-toggle="tab" data-bs-target="#panel-principal" type="button" role="tab" aria-controls="panel-principal" aria-selected="true">
+            {% if request.user.esta_limitado_a_delegacion %}Equipo y territorio{% else %}Delegaciones <span class="sgr-pestana-conteo">{{ filas_delegaciones|length }}</span>{% endif %}
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="pestana-cargos" data-sgr-nombre="cargos" data-bs-toggle="tab" data-bs-target="#panel-cargos" type="button" role="tab" aria-controls="panel-cargos" aria-selected="false" tabindex="-1">
+            Cargos <span class="sgr-pestana-conteo">{{ resumenes_por_cargo|length }}</span>
+          </button>
+        </li>
+      </ul>
+      <div class="d-flex flex-wrap align-items-center gap-2 sgr-pestanas-acciones">
+        <a href="{% url 'web_semaforo' %}" class="btn btn-sm btn-outline-danger">Semáforo al día</a>
+        {% if request.user.es_admin or request.user.es_coordinador %}
+        <a href="{% url 'web_brechas_historicas' %}" class="btn btn-sm btn-outline-secondary">Comparar períodos</a>
+        {% endif %}
       </div>
     </div>
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Funcionarios activos</div>
-        <div class="fs-2 fw-bold mt-2">{{ total_funcionarios }}</div>
-      </div>
-    </div>
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Evidencias pendientes</div>
-        <div class="fs-2 fw-bold text-warning mt-2">{{ total_pendientes_check }}</div>
-      </div>
-    </div>
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Compromisos vencidos</div>
-        <div class="fs-2 fw-bold text-danger mt-2">{{ total_vencidos }}</div>
-      </div>
-    </div>
-  </div>
 
-  {% block panel_territorial %}{% endblock %}
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="panel-principal" role="tabpanel" aria-labelledby="pestana-principal" tabindex="0">
+        {% block panel_territorial %}
+        <h2 class="visually-hidden">Delegaciones bajo seguimiento</h2>
+        {% include "partials/tabla_delegaciones.html" %}
+        {% endblock %}
+      </div>
 
-  {% block comparacion_territorial %}{% include "partials/comparacion_territorial.html" %}{% endblock %}
-
-  <section class="card shadow-sm border-0 overflow-hidden">
-    <div class="card-header bg-white">
-      <h2 class="h5 mb-1">Desempeño por cargo</h2>
-      <p class="small text-secondary mb-0">Resumen calculado desde los funcionarios activos de las delegaciones visibles.</p>
-    </div>
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col">Cargo</th>
-            <th scope="col" class="text-center">Funcionarios</th>
-            <th scope="col" class="text-center">Resultado promedio</th>
-            <th scope="col" class="text-center">Meta esperada al día</th>
-            <th scope="col" class="text-center">Brecha vs. esperado</th>
-            <th scope="col">Detalle</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for grupo in resumenes_por_cargo %}
-          <tr>
-            <th scope="row">{{ grupo.cargo }}</th>
-            <td class="text-center">{{ grupo.total_funcionarios }}</td>
-            <td class="text-center fw-semibold">{{ grupo.promedio_ponderado_pct }}%</td>
-            <td class="text-center text-secondary">{{ grupo.meta_esperada_pct }}%</td>
-            <td class="text-center fw-semibold {% if grupo.brecha_pct >= 0 %}text-success{% else %}text-danger{% endif %}">
-              {{ grupo.brecha_pct }} pp
-            </td>
-            <td>
-              <details>
-                <summary class="text-danger fw-semibold">Ver funcionarios</summary>
-                <ul class="mb-0 mt-2">
-                  {% for f in grupo.funcionarios %}
-                  <li>
-                    <a href="{% url 'web_personal' %}?id={{ f.funcionario_id }}&periodo={{ periodo.pk }}">
-                      {{ f.nombre_completo }} — {{ f.total_ponderado_pct }}%
-                    </a>
-                    <small class="text-secondary">· último ingreso: {% if f.ultima_actividad_fecha %}{{ f.ultima_actividad_fecha|date:"d/m/Y H:i" }}{% else %}sin registros{% endif %}</small>
-                  </li>
-                  {% endfor %}
-                </ul>
-              </details>
-            </td>
-          </tr>
-          {% empty %}
-          <tr><td colspan="6" class="text-center text-secondary py-3">No hay funcionarios con cargo asignado para este período.</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="tab-pane fade" id="panel-cargos" role="tabpanel" aria-labelledby="pestana-cargos" tabindex="0">
+        <h2 class="visually-hidden">Desempeño por cargo</h2>
+        {% include "partials/tabla_cargos.html" with mostrar_ultimo_ingreso=True %}
+      </div>
     </div>
   </section>
-
-  <section class="card shadow-sm border-0">
-    <div class="card-header bg-white">
-      <h2 class="h5 mb-0">Delegaciones bajo seguimiento</h2>
-    </div>
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col">Delegación</th>
-            <th scope="col">Funcionarios</th>
-            <th scope="col">Avance</th>
-            <th scope="col">Evidencias pendientes</th>
-            <th scope="col">Compromisos vencidos</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for item in delegaciones_filtradas %}
-          <tr>
-            <th scope="row">{{ item.nombre }}</th>
-            <td>{{ item.total_funcionarios }}</td>
-            <td>{{ item.promedio_ponderado_pct }}%</td>
-            <td>{{ item.evidencias_pendientes_check }}</td>
-            <td>{{ item.compromisos.vencidos }}</td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="5" class="text-center text-secondary py-4">
-              {% if request.user.esta_limitado_a_delegacion and not request.user.delegacion_id %}
-                Tu cuenta aún no tiene una delegación asignada.
-              {% else %}
-                No hay datos disponibles para este período.
-              {% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  </section>
-
-  <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'web_semaforo' %}" class="btn btn-outline-danger">Ver semáforo al día</a>
-    {% if request.user.es_admin or request.user.es_coordinador %}
-    <a href="{% url 'web_brechas_historicas' %}" class="btn btn-outline-secondary">Comparar períodos cerrados</a>
-    {% endif %}
-    <a href="{% url 'web_tubo' %}" class="btn btn-outline-secondary">Abrir tubo de trabajo</a>
-    <a href="{% url 'web_personal' %}" class="btn btn-outline-secondary">Consultar fichas personales</a>
-  </div>
 </div>
 {% endblock %}
 
-{% block extra_js %}{% block mapa_js %}{% endblock %}{% endblock %}
+{% block extra_js %}
+{% include "partials/panel_interacciones.html" %}
+{% block mapa_js %}{% endblock %}
+{% endblock %}

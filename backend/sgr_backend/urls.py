@@ -20,7 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required, login_required
 from sgr_app import (
-    dos_factores, gestion_territorial_views, incidentes_views, mantenedores, salud_views, web_views,
+    cartas_views, descriptor_views, dos_factores, gestion_territorial_views, regalos_views, incidentes_views, mantenedores, salud_views, web_views,
 )
 
 urlpatterns = [
@@ -161,6 +161,16 @@ urlpatterns = [
     path('catastro/<int:pk>/modificar/', gestion_territorial_views.catastro_formulario, name='web_catastro_editar'),
     path('catastro/<int:pk>/estado/', gestion_territorial_views.catastro_cambiar_estado, name='web_catastro_estado'),
     path('transparencia/', gestion_territorial_views.transparencia_delegaciones, name='web_transparencia'),
+    path('organizaciones/', descriptor_views.organizaciones_lista, name='web_organizaciones'),
+    path('organizaciones/registrar/', descriptor_views.organizacion_formulario, name='web_organizacion_crear'),
+    path('organizaciones/<int:pk>/modificar/', descriptor_views.organizacion_formulario, name='web_organizacion_editar'),
+    path('organizaciones/<int:pk>/estado/', descriptor_views.organizacion_cambiar_estado, name='web_organizacion_estado'),
+    path('equipo/fortalezas/', descriptor_views.informe_equipo, name='web_informe_equipo'),
+    path('regalos/', regalos_views.regalos, name='web_regalos'),
+    path('cartas/', cartas_views.cartas_lista, name='web_cartas'),
+    path('cartas/registrar/', cartas_views.carta_formulario, name='web_carta_crear'),
+    path('cartas/<int:pk>/', cartas_views.carta_formulario, name='web_carta_editar'),
+    path('regalos/<int:pk>/estado/', regalos_views.regalo_cambiar_estado, name='web_regalo_estado'),
     path('casos-sociales/', web_views.web_casos_sociales, name='web_casos_sociales'),
     path('auditoria/', web_views.web_auditoria, name='web_auditoria'),
     # Ley 21.663: incidentes de ciberseguridad y su reporte al CSIRT Nacional.

@@ -2,17 +2,19 @@
 {% block title %}Incentivos y penalizaciones | Matriz SGR{% endblock %}
 
 {% block content %}
-<div class="container-fluid">
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+<div class="container-fluid px-0">
+  <section class="card sgr-page-header sgr-image-header shadow-sm mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div>
-      <h1 class="h3 fw-bold mb-1">Incentivos y penalizaciones</h1>
-      <p class="text-secondary mb-0">Registra ajustes con motivo y responsable, y revisa su efecto en el resultado personal.</p>
+      <span class="sgr-antetitulo">Revisión</span>
+      <h1>Incentivos y penalizaciones</h1>
+      <p class="text-white-50 mb-0">Registra ajustes con motivo y responsable, y revisa su efecto en el resultado personal.</p>
       {% if request.user.es_admin %}
-      <a href="{% url 'mantenedor_conceptos_ajuste_list' %}" class="btn btn-sm btn-outline-secondary mt-2">Administrar conceptos</a>
+      <a href="{% url 'mantenedor_conceptos_ajuste_list' %}" class="btn btn-sm btn-outline-light mt-2">Administrar conceptos</a>
       {% endif %}
     </div>
-    <form method="get" class="d-flex align-items-center gap-2">
-      <label for="periodoAjustes" class="small fw-bold text-nowrap">Período:</label>
+    <form method="get" class="d-flex align-items-center gap-2 bg-white p-1 px-2 rounded border shadow-sm">
+      <label for="periodoAjustes" class="small fw-semibold text-secondary text-nowrap">Período</label>
       <select id="periodoAjustes" name="periodo" class="form-select form-select-sm">
         {% for opcion in periodos %}
         <option value="{{ opcion.pk }}" {% if periodo_seleccionado == opcion.pk|stringformat:"s" %}selected{% endif %}>
@@ -23,6 +25,8 @@
       <button class="btn btn-sm btn-outline-danger" type="submit">Consultar</button>
     </form>
   </div>
+  </section>
+  <p class="small text-secondary">Las felicitaciones valen solo si el usuario las entrega al delegado o en la delegación, con respaldo formal; las que llegan al funcionario por mensaje no son válidas. Las informa el delegado y las aprueba la coordinación.</p>
 
   {% if periodo.pk and periodo.cerrado %}
   <div class="alert alert-warning">El período está cerrado: no se pueden registrar ni aprobar nuevos ajustes.</div>
@@ -38,7 +42,7 @@
           {% elif periodo_cerrado %}
           <p class="text-secondary mb-0">Selecciona un período abierto para registrar un ajuste.</p>
           {% else %}
-          <form method="post">
+          <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             <input type="hidden" name="periodo" value="{{ periodo.pk }}">
             {% if ajuste_form.non_field_errors %}
@@ -48,10 +52,11 @@
             <div class="mb-3">
               <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
               {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
               {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
             </div>
             {% endfor %}
-            <button type="submit" class="btn btn-danger w-100">Registrar para aprobación</button>
+            <button type="submit" class="btn btn-danger w-100">{% if es_delegado_informante %}Informar a la coordinación{% else %}Registrar para aprobación{% endif %}</button>
           </form>
           {% endif %}
         </div>
@@ -96,6 +101,8 @@
                     {{ ajuste.get_tipo_display }} {{ ajuste.valor_porcentaje }}%
                   </span>
                   <div class="small mt-1">{{ ajuste.motivo }}</div>
+                  {% if ajuste.canal_recepcion %}<small class="d-block text-secondary">{{ ajuste.get_canal_recepcion_display }}</small>{% endif %}
+                  {% if ajuste.respaldo %}<a class="small" href="{{ ajuste.respaldo.url }}" target="_blank" rel="noopener">Ver respaldo formal</a>{% endif %}
                 </td>
                 <td>
                   {% if ajuste.registrado_por %}{{ ajuste.registrado_por.get_full_name|default:ajuste.registrado_por.username }}{% else %}Responsable no registrado{% endif %}
@@ -116,7 +123,9 @@
                   {% endif %}
                 </td>
                 <td class="text-end">
-                  {% if ajuste.estado == 'PENDIENTE' and not periodo_cerrado and ajuste.registrado_por_id == request.user.pk %}
+                  {% if ajuste.estado == 'PENDIENTE' and not puede_decidir %}
+                  <small class="text-secondary">Pendiente de aprobación de la coordinación.</small>
+                  {% elif ajuste.estado == 'PENDIENTE' and not periodo_cerrado and ajuste.registrado_por_id == request.user.pk %}
                   <small class="text-secondary">Lo registraste tú: debe decidirlo otra persona.</small>
                   {% elif ajuste.estado == 'PENDIENTE' and not periodo_cerrado and ajuste.funcionario_id == request.user.pk %}
                   <small class="text-secondary">Es tu propio ajuste: debe decidirlo otra persona.</small>

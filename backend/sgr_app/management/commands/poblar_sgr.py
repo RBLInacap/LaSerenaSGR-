@@ -107,7 +107,7 @@ class Command(BaseCommand):
                 "dias_computables": 92,
                 "cerrado": False,
                 "umbral_colectivo": 80.0,
-                "tope_cumplimiento": 150.0
+                "tope_cumplimiento": 120.0
             }
         )
 

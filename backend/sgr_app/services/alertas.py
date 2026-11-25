@@ -16,6 +16,14 @@ REGLAS_POR_DEFECTO = {
         'unidad': '% del avance esperado (vacío = umbral ámbar del período)',
     },
     'INACTIVIDAD': {'umbral': 7, 'unidad': 'días sin registros'},
+    # Nuevo Requerimientos oct. 2026 (REQ-OCT-10): registro en bloque o solo para cumplir.
+    # Por defecto no se avisa al propio funcionario: es un indicador para la supervisión.
+    'REGISTRO_SOLO_PUNTAJE': {
+        'umbral': 50,
+        'unidad': '% de actividades ingresadas días después de realizadas (últimos 14 días); '
+                  'también alerta con 3 o más días al máximo diario',
+        'destinatarios': ['DELEGADO', 'COORDINADOR', 'ADMINISTRADOR'],
+    },
 }
 
 
@@ -54,7 +62,12 @@ def reglas_vigentes(momento=None):
                 version_id=version.pk,
             )
         else:
-            reglas[tipo] = ReglaVigente(tipo=tipo, umbral=base['umbral'], unidad=base['unidad'])
+            reglas[tipo] = ReglaVigente(
+                tipo=tipo,
+                umbral=base['umbral'],
+                unidad=base['unidad'],
+                destinatarios=list(base.get('destinatarios', TODOS_LOS_ROLES)),
+            )
     return reglas
 
 

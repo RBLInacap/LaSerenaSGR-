@@ -77,6 +77,7 @@ def _auditoria_periodo_snapshot(periodo):
         'umbral_semaforo_ambar': periodo.umbral_semaforo_ambar,
         'umbral_colectivo': periodo.umbral_colectivo,
         'tope_cumplimiento': periodo.tope_cumplimiento,
+        'max_actividades_diarias': periodo.max_actividades_diarias,
         'version_de_parametro': periodo.version_de_parametro,
         'version_cierre': periodo.version_cierre,
         'cerrado_en': periodo.cerrado_en.isoformat() if periodo.cerrado_en else None,
@@ -120,6 +121,8 @@ def _auditoria_valor(instance):
         return {
             'nombre': instance.nombre,
             'naturaleza': instance.naturaleza,
+            'requiere_respaldo': instance.requiere_respaldo,
+            'informa_delegado': instance.informa_delegado,
             'activo': instance.activo,
         }
     if isinstance(instance, Area):
@@ -133,6 +136,7 @@ def _auditoria_valor(instance):
             'area_id': instance.area_id,
             'nombre': instance.nombre,
             'descripcion': instance.descripcion,
+            'suma_puntaje': instance.suma_puntaje,
             'activo': instance.activo,
         }
     if isinstance(instance, TipoAtencionSocial):
@@ -167,6 +171,8 @@ def _auditoria_valor(instance):
             'descripcion': instance.descripcion,
             'area_id': instance.area_id,
             'prefijo_codigo': instance.prefijo_codigo,
+            've_equipo': instance.ve_equipo,
+            'gestiona_organizaciones': instance.gestiona_organizaciones,
             'activo': instance.activo,
         }
     if isinstance(instance, Solicitante):
@@ -1420,6 +1426,7 @@ class PeriodoUpdateView(AdministradorRequiredMixin, AuditedSaveMixin, UpdateView
             'umbral_semaforo_ambar',
             'umbral_colectivo',
             'tope_cumplimiento',
+            'max_actividades_diarias',
         )
         if any(
             getattr(anterior, campo) != getattr(periodo, campo)

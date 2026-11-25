@@ -8,6 +8,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required, login_required
+from django.views.decorators.http import require_POST
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q
@@ -306,8 +307,9 @@ def catastro_formulario(request, pk=None):
 
 
 @login_required(login_url='web_login')
+@require_POST
 def catastro_cambiar_estado(request, pk):
-    if request.method != 'POST' or not _puede_gestionar_catastro(request.user):
+    if not _puede_gestionar_catastro(request.user):
         raise PermissionDenied
     elemento = get_object_or_404(_catastro_visible(request.user), pk=pk)
     anterior = _snapshot_catastro(elemento)

@@ -27,6 +27,7 @@ class ApiConsultaTests(TestCase):
         RegistroTuboTrabajo.objects.create(hoja='TUBO COMPAÑIAS', fila_origen=3, actividad='Poda', delegacion=cls.cia, estatus='REALIZADO')
         RegistroTuboTrabajo.objects.create(hoja='TUBO', fila_origen=3, actividad='Retiro de basura', estatus='EN PROCESO')
         CartaSeguimiento.objects.create(hoja='CARTAS', fila_origen=3, remite='JJVV Ejemplo', estado='APROBADA')
+        CartaSeguimiento.objects.create(remite='JJVV Centro', estado='EN PROCESO', delegacion=cls.cen)
         crear = Usuario.objects.create_user
         cls.usuarios = {
             'admin': Usuario.objects.create_superuser(username='api.admin', password=PASSWORD, rol=Usuario.Rol.ADMINISTRADOR),
@@ -79,11 +80,19 @@ class ApiConsultaTests(TestCase):
         self.assertEqual(self._filas(self._get('delegado_cen', 'tubo-excel')), [])
         self.assertEqual(self._get('coordinador', 'tubo-excel').json()['count'], 2)
 
-    def test_cartas_solo_sin_limite_territorial(self):
-        self.assertEqual(self._get('consulta', 'cartas').json()['count'], 1)
-        for perfil in ('funcionario_cia', 'delegado_cen'):
-            with self.subTest(perfil=perfil):
-                self.assertEqual(self._get(perfil, 'cartas').json()['count'], 0)
+    def test_cartas_con_el_alcance_de_la_pantalla(self):
+        # Igual que /cartas/: la coordinación ve todas (también las importadas sin
+        # delegación), cada delegación las suyas y el perfil de consulta no entra.
+        self.assertEqual(self._get('coordinador', 'cartas').json()['count'], 2)
+        self.assertEqual([c['remite'] for c in self._filas(self._get('delegado_cen', 'cartas'))], ['JJVV Centro'])
+        self.assertEqual(self._get('funcionario_cia', 'cartas').json()['count'], 0)
+        self.assertEqual(self._get('consulta', 'cartas').status_code, 403)
+
+    def test_casos_sociales_no_para_consulta(self):
+        for ruta in ('casos-sociales', 'atenciones-sociales'):
+            with self.subTest(ruta=ruta):
+                self.assertEqual(self._get('consulta', ruta).status_code, 403)
+                self.assertEqual(self._get('delegado_cen', ruta).status_code, 200)
 
     def test_solicitantes_no_para_consulta_ni_datos_de_contacto(self):
         self.assertEqual(self._get('consulta', 'solicitantes').status_code, 403)

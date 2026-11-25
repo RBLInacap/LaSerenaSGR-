@@ -5,8 +5,8 @@
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div>
-        <span class="badge bg-white text-danger text-uppercase fw-bold mb-1">{{ incidente.codigo }} · {{ incidente.get_estado_display }}</span>
-        <h1 class="h3 fw-black mb-0 text-white">{{ incidente.titulo }}</h1>
+        <span class="badge bg-white text-danger fw-bold mb-1">{{ incidente.codigo }} · {{ incidente.get_estado_display }}</span>
+        <h1>{{ incidente.titulo }}</h1>
         <small class="text-white-50">Detectado el {{ incidente.detectado_en|date:"d/m/Y H:i" }} · {{ incidente.get_categoria_display }} · Severidad {{ incidente.get_severidad_display|lower }}</small>
       </div>
       <div class="d-flex gap-2">

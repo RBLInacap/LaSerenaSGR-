@@ -1,0 +1,22 @@
+{% comment %}
+Comportamiento común de los paneles: pestañas y tooltips de ayuda (ⓘ).
+La pestaña abierta queda en la dirección (#cargos, #funcionarios...), así la
+recarga automática de cada minuto no la cierra y el enlace se puede compartir.
+{% endcomment %}
+<script>
+  (() => {
+    if (!window.bootstrap) return;
+    const lista = document.querySelector('[data-sgr-pestanas]');
+    if (lista) {
+      const botones = Array.from(lista.querySelectorAll('[data-bs-toggle="tab"]'));
+      const guardada = botones.find((boton) => '#' + boton.dataset.sgrNombre === window.location.hash);
+      if (guardada) bootstrap.Tab.getOrCreateInstance(guardada).show();
+      botones.forEach((boton) => boton.addEventListener('shown.bs.tab', () => {
+        history.replaceState(null, '', '#' + boton.dataset.sgrNombre);
+      }));
+    }
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((elemento) => {
+      bootstrap.Tooltip.getOrCreateInstance(elemento);
+    });
+  })();
+</script>

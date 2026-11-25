@@ -10,8 +10,10 @@ from django.forms import modelformset_factory
 
 from sgr_app.models import (
     Actividad,
+    AjusteIncentivo,
     Area,
     AreaApoyo,
+    AusenciaFuncionario,
     Territorio,
     Cargo,
     CasoSocial,
@@ -78,6 +80,28 @@ class AjusteIncentivoForm(forms.Form):
         help_text='Si lo dejas vacío se usa el valor sugerido del concepto.',
         widget=forms.NumberInput(attrs={'step': '0.01', 'min': '0.01'}),
     )
+    # Nuevo Requerimientos oct. 2026: felicitaciones con respaldo formal, entregadas
+    # al delegado o en la delegación (no las enviadas al funcionario por mensaje).
+    canal_recepcion = forms.ChoiceField(
+        label='Cómo se recibió',
+        required=False,
+        choices=[('', 'Selecciona una opción')] + list(AjusteIncentivo.CanalRecepcion.choices),
+        help_text='Obligatorio en felicitaciones.',
+    )
+    respaldo = forms.FileField(
+        label='Respaldo formal (PDF o imagen)',
+        required=False,
+        help_text='Carta, correo o acta. Obligatorio en felicitaciones.',
+        widget=forms.ClearableFileInput(attrs={'accept': 'application/pdf,image/jpeg,image/png,image/webp'}),
+    )
+
+    def clean_respaldo(self):
+        archivo = self.cleaned_data.get('respaldo')
+        if archivo:
+            from sgr_app.services.evidencias import validar_archivo_evidencia
+
+            validar_archivo_evidencia(archivo)
+        return archivo
 
     def clean(self):
         cleaned_data = super().clean()
@@ -104,6 +128,8 @@ class AjusteIncentivoForm(forms.Form):
         self.fields['concepto'].widget.attrs.update({'class': 'form-select'})
         self.fields['motivo'].widget.attrs.update({'class': 'form-control'})
         self.fields['valor_porcentaje'].widget.attrs.update({'class': 'form-control'})
+        self.fields['canal_recepcion'].widget.attrs.update({'class': 'form-select'})
+        self.fields['respaldo'].widget.attrs.update({'class': 'form-control'})
 
     def clean_motivo(self):
         motivo = self.cleaned_data['motivo'].strip()
@@ -550,6 +576,11 @@ class CasoSocialForm(forms.ModelForm):
     class Meta:
         model = CasoSocial
         fields = ('codigo_caso', 'persona_anonimizada', 'delegacion', 'fecha_apertura')
+        labels = {
+            'codigo_caso': 'Código del caso',
+            'persona_anonimizada': 'Persona (seudonimizada)',
+            'delegacion': 'Delegación',
+        }
         widgets = {
             'persona_anonimizada': forms.TextInput(attrs={
                 'autocomplete': 'off',
@@ -566,10 +597,28 @@ class CasoSocialForm(forms.ModelForm):
             self.fields['delegacion'].queryset = self.fields['delegacion'].queryset.filter(
                 pk=user.delegacion_id,
             )
-        for field in self.fields.values():
-            field.widget.attrs.setdefault(
-                'class',
-                'form-select' if isinstance(field.widget, forms.Select) else 'form-control',
+        preparar_campos(self)
+
+
+class AusenciaFuncionarioForm(forms.ModelForm):
+    """Nuevo Requerimientos oct. 2026: el delegado ingresa las ausencias en el semáforo."""
+
+    class Meta:
+        model = AusenciaFuncionario
+        fields = ('funcionario', 'tipo', 'fecha_inicio', 'fecha_termino', 'observacion')
+        widgets = {
+            'fecha_inicio': FechaInput(),
+            'fecha_termino': FechaInput(),
+        }
+
+    def __init__(self, *args, funcionarios=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['funcionario'].queryset = (
+            funcionarios if funcionarios is not None else Usuario.objects.none()
+        )
+        for nombre, campo in self.fields.items():
+            campo.widget.attrs.setdefault(
+                'class', 'form-select' if nombre in ('funcionario', 'tipo') else 'form-control',
             )
 
 
@@ -588,6 +637,12 @@ class AtencionSocialForm(forms.Form):
         widget=forms.Textarea(attrs={'rows': 2}),
     )
     resultado = forms.CharField(max_length=150, label='Resultado')
+    # Nuevo Requerimientos oct. 2026: sin nombre y teléfono del usuario no hay puntaje.
+    contacto_telefono = forms.CharField(
+        required=False,
+        max_length=50,
+        label='Teléfono del usuario',
+    )
     fecha_gestion = forms.DateField(
         label='Fecha',
         error_messages={'required': 'La fecha de esta gestión es obligatoria.'},
@@ -612,10 +667,14 @@ class AtencionSocialForm(forms.Form):
         widget=forms.Textarea(attrs={'rows': 2}),
     )
 
-    def __init__(self, *args, etapa, area_id=None, item_queryset=None, periodo=None, delegacion_id=None, **kwargs):
+    def __init__(
+        self, *args, etapa, area_id=None, item_queryset=None, periodo=None,
+        delegacion_id=None, funcionario=None, **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.etapa = etapa
         self.periodo = periodo
+        self.funcionario = funcionario
         self.fields['item_medicion_id'].queryset = (
             item_queryset if item_queryset is not None else ItemMedicion.objects.none()
         )
@@ -673,6 +732,15 @@ class AtencionSocialForm(forms.Form):
         for field in self.fields.values():
             field.widget.attrs.setdefault('class', 'form-control')
 
+    def clean_contacto_telefono(self):
+        value = (self.cleaned_data.get('contacto_telefono') or '').strip()
+        if not value:
+            return ''
+        try:
+            return normalize_chilean_phone(value)
+        except ValidationError as exc:
+            raise ValidationError(exc.messages) from exc
+
     def clean(self):
         cleaned_data = super().clean()
         tipo_atencion = cleaned_data.get('tipo_atencion_catalogo_id')
@@ -697,6 +765,16 @@ class AtencionSocialForm(forms.Form):
                 'item_medicion_id',
                 'La fecha de la gestión debe pertenecer al período del ítem seleccionado.',
             )
+        if item and 'contacto_telefono' in cleaned_data and not cleaned_data['contacto_telefono']:
+            self.add_error(
+                'contacto_telefono',
+                'Sin teléfono del usuario la gestión no suma: ingrésalo o elige «Sin ítem».',
+            )
+        if fecha_actividad and 'fecha_gestion' not in self.errors:
+            from sgr_app.services.reglas_matriz import errores_reglas_ingreso
+
+            for mensaje in errores_reglas_ingreso(self.funcionario, fecha_actividad).values():
+                self.add_error('fecha_gestion', mensaje)
         if cleaned_data.get('ingreso_tubo'):
             fecha = cleaned_data.get('compromiso_fecha')
             if not fecha:
@@ -731,6 +809,10 @@ class AtencionSocialForm(forms.Form):
 
 
 class MiFichaPersonalForm(forms.ModelForm):
+    field_order = [
+        'first_name', 'last_name', 'email', 'email_confirmacion', 'telefono',
+        'password_actual', 'password_nueva', 'password_confirmacion',
+    ]
     email_confirmacion = forms.EmailField(
         label='Confirmar correo electrónico',
         required=True,
@@ -838,11 +920,32 @@ class MiFichaPersonalForm(forms.ModelForm):
         return user
 
 
+OPCION_VACIA = 'Selecciona una opción'
+
+
+def preparar_campos(form):
+    """Clase de Bootstrap según el control y texto claro para la opción vacía de las listas."""
+    for field in form.fields.values():
+        widget = field.widget
+        if isinstance(widget, forms.CheckboxInput):
+            clase = 'form-check-input'
+        elif isinstance(widget, (forms.Select, forms.SelectMultiple)):
+            clase = 'form-select'
+        else:
+            clase = 'form-control'
+        widget.attrs.setdefault('class', clase)
+        if getattr(field, 'empty_label', None) == '---------':
+            field.empty_label = OPCION_VACIA
+        if isinstance(field, forms.TypedChoiceField) or type(field) is forms.ChoiceField:
+            opciones = list(field.choices)
+            if opciones and opciones[0] == ('', '---------'):
+                field.choices = [('', OPCION_VACIA)] + opciones[1:]
+
+
 class MantenedorModelForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
-            field.widget.attrs.setdefault('class', 'form-control')
+        preparar_campos(self)
 
 
 class DelegacionForm(MantenedorModelForm):
@@ -877,9 +980,12 @@ class CargoForm(MantenedorModelForm):
 
     class Meta:
         model = Cargo
-        fields = ('nombre', 'descripcion', 'area', 'prefijo_codigo')
+        fields = ('nombre', 'descripcion', 'area', 'prefijo_codigo', 've_equipo', 'gestiona_organizaciones')
+        labels = {'descripcion': 'Funciones del cargo'}
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3}),
+            've_equipo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'gestiona_organizaciones': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -1023,6 +1129,7 @@ class MantenedorPeriodoForm(MantenedorModelForm):
             'umbral_semaforo_ambar',
             'umbral_colectivo',
             'tope_cumplimiento',
+            'max_actividades_diarias',
             'version_de_parametro',
             'cerrado',
             'estado',
@@ -1037,6 +1144,7 @@ class MantenedorPeriodoForm(MantenedorModelForm):
             'umbral_semaforo_ambar': 'Semáforo ámbar respecto al objetivo (%)',
             'umbral_colectivo': 'Umbral colectivo (%)',
             'tope_cumplimiento': 'Tope de cumplimiento (%)',
+            'max_actividades_diarias': 'Máximo de actividades por día',
             'version_de_parametro': 'Versión de parámetros',
             'cerrado': 'Período cerrado',
             'estado': 'Activo',
@@ -1048,6 +1156,7 @@ class MantenedorPeriodoForm(MantenedorModelForm):
             'umbral_semaforo_ambar': forms.NumberInput(attrs={'step': '0.1', 'min': '0'}),
             'umbral_colectivo': forms.NumberInput(attrs={'step': '0.1', 'min': '0'}),
             'tope_cumplimiento': forms.NumberInput(attrs={'step': '0.1', 'min': '0.1'}),
+            'max_actividades_diarias': forms.NumberInput(attrs={'step': '1', 'min': '0'}),
             'cerrado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'estado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -1064,6 +1173,11 @@ class MantenedorPeriodoForm(MantenedorModelForm):
         self.user = user
         super().__init__(*args, **kwargs)
         self.fields['version_de_parametro'].disabled = True
+        # Si no se envía, se conserva el valor actual (7 por defecto en uno nuevo).
+        self.fields['max_actividades_diarias'].required = False
+        self.fields['max_actividades_diarias'].help_text = (
+            'Actividades que un funcionario puede ingresar con una misma fecha. 0 = sin límite.'
+        )
         if not (self.instance.pk and self.instance.cerrado):
             del self.fields['motivo_reapertura']
         today = timezone.localdate()
@@ -1087,6 +1201,12 @@ class MantenedorPeriodoForm(MantenedorModelForm):
             if self.instance.pk and current_value:
                 maximum_field_date = max(maximum_field_date, current_value)
             self.fields[field_name].widget.attrs['max'] = maximum_field_date.isoformat()
+
+    def clean_max_actividades_diarias(self):
+        valor = self.cleaned_data.get('max_actividades_diarias')
+        if valor is None:
+            return self.instance.max_actividades_diarias if self.instance.pk else 7
+        return valor
 
     def clean(self):
         cleaned_data = super().clean()
@@ -1112,6 +1232,7 @@ class MantenedorPeriodoForm(MantenedorModelForm):
                 'umbral_semaforo_ambar',
                 'umbral_colectivo',
                 'tope_cumplimiento',
+                'max_actividades_diarias',
             )
             if any(
                 campo in cleaned_data
@@ -1576,15 +1697,22 @@ class CatalogoServicioForm(MantenedorModelForm):
 class ConceptoAjusteForm(MantenedorModelForm):
     class Meta:
         model = ConceptoAjuste
-        fields = ('nombre', 'naturaleza', 'valor_por_defecto', 'maximo_por_periodo', 'activo')
+        fields = (
+            'nombre', 'naturaleza', 'valor_por_defecto', 'maximo_por_periodo',
+            'requiere_respaldo', 'informa_delegado', 'activo',
+        )
         labels = {
             'nombre': 'Nombre del concepto',
             'naturaleza': 'Naturaleza',
             'valor_por_defecto': 'Valor sugerido (%)',
             'maximo_por_periodo': 'Máximo por funcionario y período',
+            'requiere_respaldo': 'Exige respaldo formal',
+            'informa_delegado': 'Lo informa el delegado',
             'activo': 'Vigente',
         }
         widgets = {
+            'requiere_respaldo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'informa_delegado': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'activo': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
@@ -1610,7 +1738,10 @@ class AreaCatalogForm(MantenedorModelForm):
 class TipoActividadForm(AreaCatalogForm):
     class Meta:
         model = TipoActividad
-        fields = ('area', 'nombre', 'descripcion')
+        fields = ('area', 'nombre', 'descripcion', 'suma_puntaje')
+        widgets = {
+            'suma_puntaje': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1733,6 +1864,12 @@ class ActividadTerrenoForm(forms.Form):
         queryset=Solicitante.objects.all(),
         label='Solicitante',
     )
+    # Descriptor (Apoyo Administrativo): la llamada preventiva se liga a la atención.
+    actividad_origen_id = forms.ModelChoiceField(
+        queryset=Actividad.objects.none(),
+        required=False,
+        label='Atención de origen (llamada o seguimiento preventivo)',
+    )
     contacto_telefono = forms.CharField(
         required=True,
         max_length=50,
@@ -1781,9 +1918,15 @@ class ActividadTerrenoForm(forms.Form):
         tipo_actividad_queryset,
         catalogo_queryset,
         periodo,
+        funcionario_ejecutor=None,
+        origen_queryset=None,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
+        # Cuando registra el propio funcionario, el campo funcionario_id no se exige.
+        self.funcionario_ejecutor = funcionario_ejecutor
+        if origen_queryset is not None:
+            self.fields['actividad_origen_id'].queryset = origen_queryset
         self.fields['funcionario_id'].queryset = funcionario_queryset
         self.fields['item_medicion_id'].queryset = item_queryset
         self.fields['tipo_actividad_id'].queryset = tipo_actividad_queryset
@@ -1828,10 +1971,33 @@ class ActividadTerrenoForm(forms.Form):
                 'La fecha de actividad debe pertenecer al período del ítem seleccionado.',
             )
 
-        if funcionario and funcionario.cargo_id and self.fields['item_medicion_id'].queryset.exists() and not item:
+        tipo_actividad = cleaned_data.get('tipo_actividad_id')
+        solicitante = cleaned_data.get('solicitante_id')
+        # Nuevo Requerimientos oct. 2026: lo pedido por el delegado y las gestiones
+        # previas son «otra gestión»: se registran sin ítem porque no suman.
+        otra_gestion = bool(
+            (tipo_actividad and not tipo_actividad.suma_puntaje)
+            or (solicitante and solicitante.tipo_solicitante == 'DELEGADO')
+        )
+        if otra_gestion:
+            cleaned_data['item_medicion_id'] = None
+        elif funcionario and funcionario.cargo_id and self.fields['item_medicion_id'].queryset.exists() and not item:
             self.add_error('item_medicion_id', 'Selecciona un ítem válido.')
 
-        tipo_actividad = cleaned_data.get('tipo_actividad_id')
+        origen = cleaned_data.get('actividad_origen_id')
+        if origen and actividad_fecha and origen.fecha_actividad > actividad_fecha:
+            self.add_error(
+                'actividad_origen_id',
+                'La atención de origen no puede ser posterior a la llamada o seguimiento.',
+            )
+
+        ejecutor = funcionario or self.funcionario_ejecutor
+        if actividad_fecha and 'fecha_actividad' not in self.errors:
+            from sgr_app.services.reglas_matriz import errores_reglas_ingreso
+
+            for campo, mensaje in errores_reglas_ingreso(ejecutor, actividad_fecha).items():
+                self.add_error(campo, mensaje)
+
         servicio = cleaned_data.get('catalogo_servicio_id')
         if servicio and tipo_actividad and servicio.area_ref_id != tipo_actividad.area_id:
             self.add_error(

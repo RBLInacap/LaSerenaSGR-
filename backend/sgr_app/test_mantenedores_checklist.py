@@ -428,8 +428,12 @@ class MantenedoresChecklistTests(TestCase):
         response = self.client.get('/mantenedores/delegaciones/')
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'dropdown-menu nav-dropdown-menu')
-        self.assertContains(response, 'dropdown-item nav-dropdown-item active')
+        html = response.content.decode()
+        # Mantenedores y Actividad diaria usan el mismo submenú desplegable del menú lateral.
+        self.assertIn('data-bs-target="#submenu-mantenedores"', html)
+        self.assertIn('data-bs-target="#submenu-actividad"', html)
+        self.assertEqual(html.count('<ul class="sgr-subnav">'), 2)
+        self.assertContains(response, 'class="sgr-subnav-link active" href="/mantenedores/delegaciones/"')
         self.assertContains(response, 'bi-geo-alt')
 
     def test_cargo_maintainer_assigns_area_and_generates_code(self):

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if carta %}Seguimiento de carta{% else %}Registrar carta{% endif %} | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4 sgr-contenedor-form">
+  <header class="sgr-encabezado mb-0">
+    <span class="sgr-antetitulo">Comunidad · Cartas</span>
+    <h1>{% if carta %}Seguimiento de la carta {{ carta.numero|default:carta.pk }}{% else %}Registrar carta{% endif %}</h1>
+  </header>
+  <section class="card p-4 shadow-sm border-0">
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ error }}</div></div>{% endfor %}
+      {% for field in form %}
+        <div class="col-12 {% if field.name == 'actividad_tema' or field.name == 'observacion' %}{% else %}col-md-6 col-xl-4{% endif %}">
+          <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-danger">Guardar</button>
+        <a class="btn btn-outline-secondary" href="{% url 'web_cartas' %}">Volver</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

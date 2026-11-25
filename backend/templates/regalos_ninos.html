@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Regalos niños | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="sgr-antetitulo">Comunidad · Infancias</span>
+    <h1>Regalos niños</h1>
+    <p class="text-white-50 mb-0">Inscripción de beneficiarios de Navidad, Día del Niño y Aniversario. Cada niño queda inscrito a nombre del delegado de la unidad elegida y su RUT solo puede inscribirse una vez por campaña.</p>
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-column flex-lg-row gap-3 justify-content-between">
+      <form method="get" class="d-flex flex-wrap gap-2 align-items-center">
+        <label class="small fw-bold" for="selCampana">Campaña</label>
+        <select id="selCampana" name="campana" class="form-select w-auto">
+          {% for c in campanas %}<option value="{{ c.pk }}" {% if campana.pk == c.pk %}selected{% endif %}>{{ c.nombre }}{% if not c.inscripcion_abierta %} (cerrada){% endif %}</option>{% empty %}<option value="">Sin campañas</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline-danger">Ver</button>
+      </form>
+      {% if campana %}
+      <form method="get" class="d-flex flex-wrap gap-2 align-items-center" aria-label="Verificar RUT del menor">
+        <input type="hidden" name="campana" value="{{ campana.pk }}">
+        <label class="small fw-bold" for="verificarRut">RUT del menor</label>
+        <input id="verificarRut" name="verificar_rut" class="form-control w-auto" placeholder="12345678-K" autocomplete="off" value="{{ request.GET.verificar_rut }}">
+        <button type="submit" class="btn btn-outline-secondary">Verificar</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if verificacion %}
+      <div class="mx-3 mb-3 alert {% if not verificacion.valido %}alert-danger{% elif verificacion.disponible %}alert-success{% else %}alert-warning{% endif %}" role="status">{{ verificacion.mensaje }}</div>
+    {% endif %}
+  </section>
+
+  {% if not campana %}
+    <div class="alert alert-info mb-0" role="status">Todavía no hay campañas de regalos{% if ve_todas %}: crea la primera más abajo{% else %}: la coordinación debe crearla{% endif %}.</div>
+  {% else %}
+  <section class="row g-3" aria-label="Totales de la campaña">
+    <div class="col-6 col-md-3"><div class="card p-3 shadow-sm border-0 h-100"><span class="small text-secondary">Inscritos vigentes</span><strong class="fs-3">{{ totales.total }}</strong></div></div>
+    <div class="col-6 col-md-3"><div class="card p-3 shadow-sm border-0 h-100"><span class="small text-secondary">Regalos entregados</span><strong class="fs-3">{{ totales.entregados }}</strong></div></div>
+    <div class="col-12 col-md-6">
+      <div class="card p-3 shadow-sm border-0 h-100">
+        <h2 class="h6 fw-bold">Para la compra de regalos (vigentes)</h2>
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Inscritos por edad y género">
+          <table class="table table-sm mb-0 small">
+            <caption class="visually-hidden">Inscritos por rango de edad y género</caption>
+            <thead><tr><th scope="col">Edad</th><th scope="col" class="text-end">Masc.</th><th scope="col" class="text-end">Fem.</th><th scope="col" class="text-end">Total</th></tr></thead>
+            <tbody>{% for f in totales.por_edad %}<tr><th scope="row" class="fw-normal">{{ f.rango }}</th><td class="text-end">{{ f.M }}</td><td class="text-end">{{ f.F }}</td><td class="text-end fw-bold">{{ f.total }}</td></tr>{% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="row g-4">
+    <div class="col-12 col-xl-4">
+      <section class="card shadow-sm border-0" aria-labelledby="tituloInscribir">
+        <div class="card-header bg-light"><h2 id="tituloInscribir" class="h6 fw-bold mb-0">Inscribir menor en {{ campana.nombre }}</h2></div>
+        <div class="card-body">
+          {% if campana.inscripcion_abierta %}
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="inscribir">
+            <input type="hidden" name="campana" value="{{ campana.pk }}">
+            {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+            {% for field in form %}
+            <div class="mb-2">
+              <label class="form-label fw-semibold small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            <p class="form-text">Al guardar, la inscripción queda a nombre del delegado de la delegación elegida.</p>
+            <button type="submit" class="btn btn-danger w-100">Inscribir</button>
+          </form>
+          {% else %}
+          <p class="text-secondary mb-0">La inscripción de esta campaña está cerrada{% if campana.fecha_cierre_inscripcion %} desde el {{ campana.fecha_cierre_inscripcion|date:"d/m/Y" }}{% endif %}.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card shadow-sm border-0 mt-4" aria-labelledby="tituloPorUnidad">
+        <div class="card-header bg-light"><h2 id="tituloPorUnidad" class="h6 fw-bold mb-0">Inscritos por unidad</h2></div>
+        <ul class="list-group list-group-flush small">
+          {% for f in totales.por_unidad %}<li class="list-group-item d-flex justify-content-between"><span>{{ f.unidad }}<small class="d-block text-secondary">a nombre de {{ f.a_nombre_de }}</small></span><strong>{{ f.total }}</strong></li>{% empty %}<li class="list-group-item text-secondary">Sin inscripciones.</li>{% endfor %}
+        </ul>
+      </section>
+    </div>
+
+    <div class="col-12 col-xl-8">
+      <section class="card shadow-sm border-0" aria-labelledby="tituloInscritos">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between gap-2 align-items-center">
+          <h2 id="tituloInscritos" class="h6 fw-bold mb-0">Inscripciones {% if not ve_todas %}de tu delegación{% endif %}</h2>
+          <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&campana={{ campana.pk }}&formato=csv">CSV</a>
+            <a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&campana={{ campana.pk }}&formato=xlsx">Excel</a>
+          </div>
+        </div>
+        <div class="card-body pb-0">
+          <form method="get" class="d-flex flex-wrap gap-2">
+            <input type="hidden" name="campana" value="{{ campana.pk }}">
+            <label class="visually-hidden" for="filtroQ">Buscar</label>
+            <input id="filtroQ" name="q" value="{{ filtros.q }}" class="form-control form-control-sm w-auto" placeholder="Nombre o RUT">
+            <label class="visually-hidden" for="filtroEstado">Estado</label>
+            <select id="filtroEstado" name="estado" class="form-select form-select-sm w-auto">
+              <option value="">Todos los estados</option>
+              {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+            </select>
+            {% if unidades_filtro %}
+            <label class="visually-hidden" for="filtroUnidad">Unidad</label>
+            <select id="filtroUnidad" name="unidad" class="form-select form-select-sm w-auto">
+              <option value="">Todas las unidades</option>
+              {% for valor, etiqueta in unidades_filtro %}<option value="{{ valor }}" {% if filtros.unidad == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+            </select>
+            {% endif %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">Filtrar</button>
+          </form>
+        </div>
+        <div class="table-responsive mt-2" tabindex="0" role="region" aria-label="Inscripciones de la campaña">
+          <table class="table table-hover align-middle mb-0 small">
+            <caption class="visually-hidden">Inscripciones de la campaña</caption>
+            <thead><tr><th scope="col">Menor</th><th scope="col">Edad / género</th><th scope="col">RSH</th><th scope="col">Unidad</th><th scope="col">Estado</th><th scope="col" class="text-end">Acciones</th></tr></thead>
+            <tbody>
+              {% for i in inscripciones %}
+              <tr{% if i.estado == 'ANULADO' %} class="text-secondary"{% endif %}>
+                <th scope="row">{{ i.nombre_menor }}<small class="d-block fw-normal">{{ i.rut_menor }}</small><small class="d-block fw-normal">{{ i.organizacion_nombre }} · {{ i.telefono_contacto }}</small></th>
+                <td>{% if i.rango_edad == 'OTRO' %}{{ i.edad_otra }}{% else %}{{ i.get_rango_edad_display }}{% endif %}<small class="d-block">{{ i.get_genero_display }}</small></td>
+                <td>Folio {{ i.folio_rsh }}<small class="d-block">Tramo {{ i.tramo_rsh }} %</small></td>
+                <td>{{ i.unidad_nombre }}<small class="d-block">a nombre de {{ i.inscrito_a_nombre_de.get_full_name|default:i.inscrito_a_nombre_de.username }}</small></td>
+                <td>
+                  <span class="badge {% if i.estado == 'ENTREGADO' %}badge-verde{% elif i.estado == 'ANULADO' %}bg-secondary{% else %}badge-ambar{% endif %}">{{ i.get_estado_display }}</span>
+                  {% if i.motivo_anulacion %}<small class="d-block">{{ i.motivo_anulacion }}</small>{% endif %}
+                </td>
+                <td class="text-end">
+                  {% if i.estado == 'INSCRITO' %}
+                  <form method="post" action="{% url 'web_regalo_estado' i.pk %}" class="mb-1">
+                    {% csrf_token %}<input type="hidden" name="accion" value="entregar">
+                    <button type="submit" class="btn btn-sm btn-outline-success">Registrar entrega</button>
+                  </form>
+                  {% endif %}
+                  {% if i.estado != 'ANULADO' %}
+                  <form method="post" action="{% url 'web_regalo_estado' i.pk %}" class="d-flex gap-1 justify-content-end">
+                    {% csrf_token %}<input type="hidden" name="accion" value="anular">
+                    <label class="visually-hidden" for="motivoRegalo{{ i.pk }}">Motivo de anulación</label>
+                    <input id="motivoRegalo{{ i.pk }}" name="motivo_anulacion" class="form-control form-control-sm" placeholder="Motivo" required>
+                    <button type="submit" class="btn btn-sm sgr-btn-baja">Anular</button>
+                  </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="6" class="text-center text-secondary py-4">No hay inscripciones con estos filtros.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if campana_form %}
+  <section class="card shadow-sm border-0" aria-labelledby="tituloNuevaCampana">
+    <div class="card-header bg-light"><h2 id="tituloNuevaCampana" class="h6 fw-bold mb-0">Nueva campaña</h2></div>
+    <div class="card-body">
+      <form method="post" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="crear_campana">
+        {% for field in campana_form %}
+        <div class="col-12 col-md-3">
+          <label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <div class="col-12"><button type="submit" class="btn btn-outline-danger">Crear campaña</button></div>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

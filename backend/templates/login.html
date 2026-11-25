@@ -6,12 +6,12 @@
   <div class="col-12 col-md-8 col-lg-5">
     <div class="card shadow-lg border-0 rounded-4 overflow-hidden">
       <!-- Cabecera Roja Municipal -->
-      <div class="card-header bg-municipal text-white text-center py-4 border-0">
+      <div class="card-header bg-municipal sgr-image-header text-white text-center py-4 border-0">
         <div class="bg-white rounded-3 d-inline-flex p-0 mb-2 shadow overflow-hidden" style="width: 80px; height: 80px; align-items: center; justify-content: center;">
           <img src="/static/img/logo_la_serena.png" alt="Logo Municipalidad de La Serena" style="width: 100%; height: 100%; object-fit: cover;">
         </div>
-        <h1 class="h4 fw-black text-uppercase mb-0 tracking-wide">Municipalidad de La Serena</h1>
-        <small class="text-white-50 text-uppercase fw-bold" style="letter-spacing: 1px;">Sistema de Gestión de Resultados (SGR)</small>
+        <h1 class="h4 fw-bold mb-0">Municipalidad de La Serena</h1>
+        <small class="text-white-50 fw-bold" style="letter-spacing: 1px;">Sistema de Gestión de Resultados (SGR)</small>
       </div>
 
       <div class="card-body p-4 bg-white">
@@ -29,14 +29,14 @@
             <input type="hidden" name="user_id" value="{{ user_id }}">
             <div class="text-center p-3 bg-light border border-danger-subtle rounded-3 mb-3">
               <i class="bi bi-shield-lock text-danger fs-2"></i>
-              <h2 class="h6 fw-bold mt-2 text-dark">Autenticación de Dos Factores (2FA)</h2>
+              <h2 class="h6 fw-bold mt-2 text-dark">Autenticación de dos factores (2FA)</h2>
               <p class="text-secondary small mb-0">Ingrese el código numérico de seguridad generado por su aplicación autenticadora.</p>
             </div>
             <div class="mb-3">
-              <input type="text" name="code" class="form-control form-control-lg text-center font-monospace fw-bold fs-4" placeholder="000000" maxlength="6" required autofocus autocomplete="one-time-code">
+              <input type="text" name="code" class="form-control form-control-lg text-center fw-bold fs-4" placeholder="000000" maxlength="6" required autofocus autocomplete="one-time-code">
             </div>
             <button type="submit" class="btn btn-danger w-100 fw-bold py-2 shadow-sm">
-              <i class="bi bi-check-circle me-1"></i> Confirmar Código 2FA
+              <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Confirmar código
             </button>
             <a href="{% url 'web_login' %}" class="btn btn-sm btn-link text-muted mt-2 d-block text-center text-decoration-none small">
               <i class="bi bi-arrow-left"></i> Volver a usuario y contraseña
@@ -46,15 +46,15 @@
           <form method="POST" action="{% url 'web_login' %}">
             {% csrf_token %}
             <div class="mb-3">
-              <label for="inp-usr" class="form-label text-uppercase fw-bold small text-secondary">Correo electrónico</label>
+              <label for="inp-usr" class="form-label fw-semibold small text-secondary">Usuario o correo electrónico</label>
               <div class="input-group">
                 <span class="input-group-text bg-light border-secondary-subtle"><i class="bi bi-person text-secondary"></i></span>
-                <input type="text" name="username" id="inp-usr" value="{{ username_val|default:'' }}" class="form-control border-secondary-subtle" required placeholder="ej. pedrito@correo.cl" autocomplete="username">
+                <input type="text" name="username" id="inp-usr" value="{{ username_val|default:'' }}" class="form-control border-secondary-subtle" required placeholder="nombre.apellido o correo" autocomplete="username">
               </div>
             </div>
 
             <div class="mb-3">
-              <label for="inp-pwd" class="form-label text-uppercase fw-bold small text-secondary">Contraseña</label>
+              <label for="inp-pwd" class="form-label fw-semibold small text-secondary">Contraseña</label>
               <div class="input-group password-input-group">
                 <span class="input-group-text bg-light border-secondary-subtle"><i class="bi bi-lock text-secondary"></i></span>
                 <input type="password" name="password" id="inp-pwd" class="form-control border-secondary-subtle border-end-0" required placeholder="••••••••••••">
@@ -66,8 +66,8 @@
               </div>
             </div>
 
-            <button type="submit" class="btn btn-danger w-100 py-2 fw-bold text-uppercase shadow-sm mt-2" style="background-color: var(--carmesi-la-serena); border-color: var(--carmesi-la-serena);">
-              <i class="bi bi-box-arrow-in-right me-2"></i> Iniciar Sesión
+            <button type="submit" class="btn btn-danger w-100 py-2 fw-bold shadow-sm mt-2" style="background-color: var(--carmesi-la-serena); border-color: var(--carmesi-la-serena);">
+              <i class="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i> Iniciar sesión
             </button>
             <div class="text-center mt-3">
               <a href="{% url 'password_reset' %}" class="small text-danger text-decoration-none">

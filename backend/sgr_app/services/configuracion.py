@@ -21,15 +21,19 @@ from sgr_app.models import (
 # Versión de las reglas de cálculo vigentes. Si cambia alguna fórmula, se
 # incrementa esta versión para que los snapshots registren qué reglas aplicaban.
 REGLAS_CALCULO = {
-    'version': '2026.12',
-    'avance': 'Actividades no anuladas del período con evidencia aprobada '
+    'version': '2026.13',
+    'avance': 'Actividades no anuladas del período con evidencia aprobada, con nombre y teléfono '
+              'del usuario, cuyo usuario no es el delegado y cuyo tipo suma puntaje '
               '(o compromisos cerrados con evidencia aprobada si el ítem mide compromisos; '
               'en ítems porcentuales, % de compromisos del tubo realizados o pendientes).',
     'cumplimiento_item': 'avance / meta x 100; % pendientes (menos es mejor): '
                          '100 si pendientes <= meta, si no meta / pendientes x 100',
     'aporte_ponderado': 'ponderador x min(cumplimiento, tope) / 100, redondeado a 2 decimales',
     'semaforo': 'avance ponderado / meta esperada al día x 100 comparado con umbrales verde y ámbar',
-    'meta_esperada_dia': 'días transcurridos / días totales x 100, máximo 100',
+    'meta_esperada_dia': 'días transcurridos / días totales x 100, máximo 100; '
+                         'se descuentan las ausencias del funcionario',
+    'meta_item': 'meta del ítem x días disponibles / días totales (ausencias); '
+                 'las metas porcentuales no se ajustan',
 }
 
 PARAMETROS_PERIODO = (
@@ -51,6 +55,7 @@ def _snapshot_periodo(periodo):
         'umbral_semaforo_ambar': periodo.umbral_semaforo_ambar,
         'umbral_colectivo': periodo.umbral_colectivo,
         'tope_cumplimiento': periodo.tope_cumplimiento,
+        'max_actividades_diarias': periodo.max_actividades_diarias,
         'version_de_parametro': periodo.version_de_parametro,
         'version_cierre': periodo.version_cierre,
         'cerrado_en': periodo.cerrado_en.isoformat() if periodo.cerrado_en else None,
@@ -65,7 +70,9 @@ def _snapshot_catalogos():
             )
         ),
         'tipos_actividad': list(
-            TipoActividad.objects.order_by('pk').values('id', 'area_id', 'nombre', 'activo')
+            TipoActividad.objects.order_by('pk').values(
+                'id', 'area_id', 'nombre', 'activo', 'suma_puntaje',
+            )
         ),
         'tipos_atencion': list(
             TipoAtencionSocial.objects.order_by('pk').values('id', 'area_id', 'nombre', 'activo')
@@ -147,6 +154,19 @@ def parametros_calculo(periodo):
             if valor is not None:
                 parametros[campo] = valor
     return SimpleNamespace(**parametros)
+
+
+def tipos_sin_puntaje_ids(periodo):
+    """
+    Ids de los tipos de actividad que no suman según la configuración congelada
+    del período cerrado; None si el período no está congelado o la versión es
+    anterior a la regla (entonces se usa el valor actual de cada tipo).
+    """
+    congelada = configuracion_congelada(periodo) if getattr(periodo, 'pk', None) else None
+    tipos = ((congelada or {}).get('catalogos') or {}).get('tipos_actividad')
+    if not tipos or 'suma_puntaje' not in tipos[0]:
+        return None
+    return [tipo['id'] for tipo in tipos if not tipo['suma_puntaje']]
 
 
 def items_calculo(periodo, cargo_id):

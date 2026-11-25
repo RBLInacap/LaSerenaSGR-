@@ -29,53 +29,120 @@ AREAS = ('Gestión Territorial', 'DIDECO Social', 'Administración', 'Servicios 
          'Planificación y Control', 'Seguridad')
 
 # (cargo, área, prefijo, [(ítem, modo, meta, ponderador, unidad)])
+# Metas y ponderadores de la matriz Excel del 3.er trimestre 2026 (hojas por cargo).
+# «Emergencia»: en el Excel la meta es igual al avance (cualquier emergencia
+# atendida cumple el ítem); aquí se representa con meta 1.
 CARGOS = (
     ('Territorial OO.CC.', 'Gestión Territorial', 'ORC', [
-        ('Atención de usuario teléfono y presencial', 'ACTIVIDADES', 45, 10, 'Atenciones'),
+        ('Atención de usuario teléfono y presencial', 'ACTIVIDADES', 60, 15, 'Atenciones'),
         ('Visitas, reuniones con organizaciones', 'ACTIVIDADES', 24, 15, 'Visitas'),
-        ('Conformación de directivas definitiva', 'ACTIVIDADES', 2, 25, 'Directivas'),
-        ('Gestión de talleres y actividades', 'ACTIVIDADES', 24, 15, 'Talleres'),
-        ('Emergencia', 'ACTIVIDADES', 8, 5, 'Atenciones'),
-        ('Soluciones al ingreso al tubo', 'PCT_REALIZADOS', 80, 30, '%'),
+        ('Conformación de organizaciones', 'ACTIVIDADES', 1, 25, 'Organizaciones'),
+        ('Gestión de talleres y actividades', 'ACTIVIDADES', 6, 15, 'Talleres'),
+        ('Emergencia', 'ACTIVIDADES', 1, 5, 'Atenciones'),
+        ('Soluciones al ingreso al tubo', 'PCT_REALIZADOS', 80, 25, '%'),
     ]),
     ('Gestor social', 'DIDECO Social', 'SOC', [
-        ('Atención social a usuario presencial', 'ACTIVIDADES', 72, 30, 'Atenciones'),
-        ('Visita social en terreno', 'ACTIVIDADES', 10, 25, 'Visitas'),
-        ('Entrega informe', 'ACTIVIDADES', 24, 20, 'Informes'),
-        ('Entrega beneficio', 'ACTIVIDADES', 6, 15, 'Beneficios'),
-        ('Emergencia', 'ACTIVIDADES', 4, 10, 'Atenciones'),
+        ('Atención social a usuario presencial', 'ACTIVIDADES', 90, 20, 'Atenciones'),
+        ('Visita social en terreno', 'ACTIVIDADES', 12, 20, 'Visitas'),
+        ('Entrega informe', 'ACTIVIDADES', 40, 25, 'Informes'),
+        ('Entrega beneficio', 'ACTIVIDADES', 8, 20, 'Beneficios'),
+        ('Emergencia', 'ACTIVIDADES', 1, 5, 'Atenciones'),
+        ('Soluciones de ingresos al tubo', 'PCT_REALIZADOS', 80, 10, '%'),
     ]),
     ('Apoyo administrativo', 'Administración', 'APA', [
-        ('Atención de usuario teléfono y presencial', 'ACTIVIDADES', 240, 30, 'Atenciones'),
-        ('Llamadas preventivas a usuarios', 'ACTIVIDADES', 90, 25, 'Llamadas'),
-        ('Informe de inventarios', 'ACTIVIDADES', 1, 15, 'Informes'),
+        ('Atención de usuario teléfono y presencial', 'ACTIVIDADES', 240, 20, 'Atenciones'),
+        ('Llamadas preventivas a usuarios', 'ACTIVIDADES', 90, 30, 'Llamadas'),
+        ('Informe de inventarios', 'ACTIVIDADES', 1, 25, 'Informes'),
         ('Informe a comunicaciones', 'ACTIVIDADES', 12, 20, 'Informes'),
-        ('Emergencia', 'ACTIVIDADES', 4, 10, 'Atenciones'),
+        ('Emergencia', 'ACTIVIDADES', 1, 5, 'Atenciones'),
     ]),
     ('Coordinador DISERCO', 'Servicios a la Comunidad', 'COS', [
-        ('Informes', 'ACTIVIDADES', 15, 15, 'Informes'),
-        ('Operativos', 'ACTIVIDADES', 36, 25, 'Operativos'),
-        ('Talleres', 'ACTIVIDADES', 12, 20, 'Talleres'),
-        ('Terreno', 'ACTIVIDADES', 24, 20, 'Salidas'),
-        ('Atención requerimiento usuario', 'ACTIVIDADES', 24, 20, 'Atenciones'),
+        ('Informes del personal', 'ACTIVIDADES', 3, 10, 'Informes'),
+        ('Informe de trabajo semanal', 'ACTIVIDADES', 12, 10, 'Informes'),
+        ('Operativo de la delegación', 'ACTIVIDADES', 24, 15, 'Operativos'),
+        ('Operativo DISERCO', 'ACTIVIDADES', 12, 10, 'Operativos'),
+        ('Talleres', 'ACTIVIDADES', 12, 10, 'Talleres'),
+        ('Terreno', 'ACTIVIDADES', 24, 10, 'Salidas'),
+        ('Atención requerimiento usuario', 'ACTIVIDADES', 24, 15, 'Atenciones'),
+        ('Emergencia', 'ACTIVIDADES', 1, 5, 'Atenciones'),
+        ('Soluciones de ingresos al tubo', 'PCT_REALIZADOS', 80, 15, '%'),
     ]),
+    # No aparece en la matriz Excel de esta delegación: se mantienen sus ítems.
     ('Supervisor DISERCO', 'Servicios a la Comunidad', 'SUP', [
         ('Operativos', 'ACTIVIDADES', 36, 30, 'Operativos'),
         ('Terreno', 'ACTIVIDADES', 24, 30, 'Salidas'),
         ('Atención requerimiento usuario', 'ACTIVIDADES', 24, 25, 'Atenciones'),
-        ('Emergencia', 'ACTIVIDADES', 4, 15, 'Atenciones'),
+        ('Emergencia', 'ACTIVIDADES', 1, 15, 'Atenciones'),
     ]),
+    # En el Excel los ponderadores suman 85 % (15/30/5/35): aquí se reparten
+    # proporcionalmente para que sumen 100 % (ver Anexo B del checklist).
     ('Planificación y control', 'Planificación y Control', 'PYC', [
-        ('Reunión semanal con el equipo', 'ACTIVIDADES', 12, 20, 'Reuniones'),
-        ('Solución de problemas a usuarios particulares', 'ACTIVIDADES', 8, 20, 'Soluciones'),
-        ('Soluciones de ingresos al tubo', 'PCT_REALIZADOS', 80, 30, '%'),
-        ('Pendientes en tubo menor a 10%', 'PCT_PENDIENTES', 10, 30, '%'),
+        ('Reunión semanal con el equipo', 'ACTIVIDADES', 12, 18, 'Reuniones'),
+        ('Solución de problemas a usuarios particulares', 'ACTIVIDADES', 8, 35, 'Soluciones'),
+        ('Emergencia', 'ACTIVIDADES', 1, 6, 'Atenciones'),
+        ('Soluciones de ingresos al tubo', 'PCT_REALIZADOS', 80, 41, '%'),
     ]),
-    # La planilla no muestra sus ítems: se crean los cargos y el Administrador
-    # define las metas (punto a confirmar con la municipalidad).
-    ('Proyectos y compras', 'Administración', 'PRC', []),
-    ('Gestor de seguridad', 'Seguridad', 'SEG', []),
+    # Descriptor de funciones (Gestor de Compras y Proyectos, funciones a-e). La
+    # planilla no trae sus metas: son de referencia y se confirman con la municipalidad.
+    ('Proyectos y compras', 'Administración', 'PRC', [
+        ('Planificación Operativa Anual (POA) de la dirección', 'ACTIVIDADES', 1, 15, 'Planes'),
+        ('Control del Plan Anual de Compras con el director', 'ACTIVIDADES', 3, 20, 'Controles'),
+        ('Revisión de bases, términos de referencia y especificaciones técnicas', 'ACTIVIDADES', 6, 25, 'Revisiones'),
+        ('Solicitudes u oficios de contratación tramitados', 'ACTIVIDADES', 12, 30, 'Solicitudes'),
+        ('Propuesta de comisión evaluadora e inspector técnico', 'ACTIVIDADES', 4, 10, 'Propuestas'),
+    ]),
+    # Matriz Excel (hoja GES SEG): ítems del Gestor de Seguridad Ciudadana.
+    ('Gestor de seguridad', 'Seguridad', 'SEG', [
+        ('Formación de comités de seguridad', 'ACTIVIDADES', 36, 20, 'Comités'),
+        ('Levantamiento de incivilidades', 'ACTIVIDADES', 40, 20, 'Levantamientos'),
+        ('Gestión de mediación', 'ACTIVIDADES', 50, 10, 'Mediaciones'),
+        ('Recuperación de espacios públicos', 'ACTIVIDADES', 50, 10, 'Espacios'),
+        ('Infracciones varias', 'ACTIVIDADES', 45, 15, 'Infracciones'),
+        ('Salidas a terreno', 'ACTIVIDADES', 45, 10, 'Salidas'),
+        ('Soluciones de ingresos al tubo', 'PCT_REALIZADOS', 80, 15, '%'),
+    ]),
 )
+
+# Descriptor de funciones de las delegaciones (2026): resumen de las funciones de
+# cada cargo (se guarda como descripción si el cargo no tiene una) y permisos.
+FUNCIONES_CARGO = {
+    'Territorial OO.CC.': (
+        'Organizaciones Comunitarias. Responsable del Registro de Organizaciones (OROC): formación, '
+        'legalización y asesoría de juntas de vecinos y organizaciones funcionales (leyes 19.418 y '
+        '20.500); vigencia o cierre de organizaciones inactivas; capacitación; levantamiento de '
+        'necesidades en terreno; convocatorias y talleres; articulación con las áreas municipales.'
+    ),
+    'Gestor social': (
+        'Gestor Social. Atención de casos (recepción y evaluación, diagnóstico, intervención y '
+        'seguimiento, derivación, visitas en terreno), acciones comunitarias, coordinación con '
+        'servicios municipales, gestión de recursos e informes y estadísticas.'
+    ),
+    'Apoyo administrativo': (
+        'Apoyo Administrativo. Agenda y logística del delegado, transporte, auxiliares y aseo; '
+        'atención de público y derivación; registro de atenciones en la matriz para llamar después '
+        'de forma preventiva; inventario trimestral; entrega de materiales; solicitudes de la '
+        'comunidad; informes mensuales del personal; agenda a Comunicaciones.'
+    ),
+    'Coordinador DISERCO': (
+        'Coordinador de Servicios Comunitarios. Enlace con juntas de vecinos y organizaciones para '
+        'operativos de limpieza y reparación de BNUP; atención técnica en terreno; operativos de '
+        'desmalezado y recuperación de espacios; educación ambiental; cuadrillas de empleabilidad y '
+        'de emergencia; denuncias ciudadanas por uso indebido del espacio público; informes de gestión.'
+    ),
+    'Planificación y control': (
+        'Gestión y Planificación. Deriva y apoya los informes de la jefatura; diagnóstico de '
+        'necesidades del sector; coordinación interna del personal; responsable del llenado de la '
+        'matriz SGR e informa al delegado las fortalezas y debilidades de cada colaborador; '
+        'reunión semanal; soluciones rápidas a problemas derivados desde Gabinete.'
+    ),
+    'Proyectos y compras': (
+        'Gestor de Compras y Proyectos. Planificación Operativa Anual de la dirección; control del '
+        'Plan Anual de Compras; revisión de bases y especificaciones técnicas; solicitudes u oficios '
+        'de contratación; propuesta de comisión evaluadora e inspector técnico de contrato.'
+    ),
+}
+CARGOS_VEN_EQUIPO = ('Planificación y control',)
+CARGOS_GESTIONAN_ORGANIZACIONES = ('Territorial OO.CC.',)
 
 # Tipo de atención -> subatenciones (diapositiva 8).
 CATALOGO_SOCIAL = {
@@ -92,17 +159,39 @@ TIPOS_ACTIVIDAD_TERRITORIAL = (
     'Atención de usuario', 'Visita a organización', 'Taller o actividad comunitaria',
     'Conformación de directiva', 'Emergencia', 'Reporte de deterioro en vía o espacio público',
     'Recoger opinión vecinal', 'Coordinación de soluciones con direcciones municipales',
-    'Derivación a dirección municipal',
+    'Derivación a dirección municipal', 'Envío de correos, invitaciones o convocatorias',
+)
+
+# Matriz Excel (hoja GES SEG): actividades del área de Seguridad.
+TIPOS_ACTIVIDAD_SEGURIDAD = (
+    'Formación de comité de seguridad', 'Levantamiento de incivilidades', 'Gestión de mediación',
+    'Recuperación de espacio público', 'Infracción', 'Salida a terreno',
+)
+
+# Descriptor (Coordinador de Servicios Comunitarios): actividades propias del área.
+TIPOS_ACTIVIDAD_SERVICIOS = (
+    'Operativo de limpieza o desmalezado', 'Reparación o mejoramiento de BNUP',
+    'Taller de educación ambiental', 'Supervisión de cuadrilla (empleabilidad o emergencia)',
+    'Denuncia ciudadana por uso indebido del espacio público', 'Seguimiento de denuncia ciudadana',
+    'Informe de gestión de cuadrillas', 'Atención técnica en terreno',
+)
+
+# Nuevo Requerimientos oct. 2026: gestiones previas que no dan punto (se registran
+# como «otra gestión»); el punto se da cuando se realiza la acción.
+TIPOS_SIN_PUNTAJE = (
+    'Coordinación de soluciones con direcciones municipales',
+    'Envío de correos, invitaciones o convocatorias',
 )
 
 AREAS_APOYO = ('DIDECO', 'Servicios a la Comunidad (DISERCO)', 'Seguridad Ciudadana', 'Tránsito y Transporte',
                'Dirección de Obras', 'Emergencias', 'Alumbrado Público', 'Aseo y Ornato',
                'Adulto mayor', 'Área mujeres')
 
-# (nombre, naturaleza, valor sugerido %, máximo por período)
+# (nombre, naturaleza, valor sugerido %, máximo por período, exige respaldo, lo informa el delegado)
+# Nuevo Requerimientos oct. 2026: las felicitaciones llevan respaldo formal y las informa el delegado.
 CONCEPTOS = (
-    ('Felicitación', 'POSITIVO', 10, 3),
-    ('Reclamo', 'NEGATIVO', 20, None),
+    ('Felicitación', 'POSITIVO', 10, 3, True, True),
+    ('Reclamo', 'NEGATIVO', 20, None, False, False),
 )
 
 
@@ -137,9 +226,21 @@ class Command(BaseCommand):
                     nombre=nombre, defaults={'area': areas[area], 'prefijo_codigo': prefijo},
                 )
                 resumen['cargos'] += creado
+                cambios = []
                 if not cargo.prefijo_codigo:
                     cargo.prefijo_codigo = prefijo
-                    cargo.save(update_fields=['prefijo_codigo'])
+                    cambios.append('prefijo_codigo')
+                if not (cargo.descripcion or '').strip() and nombre in FUNCIONES_CARGO:
+                    cargo.descripcion = FUNCIONES_CARGO[nombre]
+                    cambios.append('descripcion')
+                if nombre in CARGOS_VEN_EQUIPO and not cargo.ve_equipo:
+                    cargo.ve_equipo = True
+                    cambios.append('ve_equipo')
+                if nombre in CARGOS_GESTIONAN_ORGANIZACIONES and not cargo.gestiona_organizaciones:
+                    cargo.gestiona_organizaciones = True
+                    cambios.append('gestiona_organizaciones')
+                if cambios:
+                    cargo.save(update_fields=cambios)
                 if periodo and items and not ItemMedicion.objects.filter(cargo=cargo, periodo=periodo).exists():
                     for nombre_item, modo, meta, ponderador, unidad in items:
                         item = ItemMedicion(
@@ -158,13 +259,29 @@ class Command(BaseCommand):
                     resumen['subatenciones'] += SubatencionSocial.objects.get_or_create(tipo_atencion=tipo, nombre=sub)[1]
             territorial = areas['Gestión Territorial']
             for nombre in TIPOS_ACTIVIDAD_TERRITORIAL:
-                resumen['tipos_actividad'] += TipoActividad.objects.get_or_create(area=territorial, nombre=nombre)[1]
+                resumen['tipos_actividad'] += TipoActividad.objects.get_or_create(
+                    area=territorial, nombre=nombre,
+                    defaults={'suma_puntaje': nombre not in TIPOS_SIN_PUNTAJE},
+                )[1]
+            servicios = areas['Servicios a la Comunidad']
+            for nombre in TIPOS_ACTIVIDAD_SERVICIOS:
+                resumen['tipos_actividad'] += TipoActividad.objects.get_or_create(
+                    area=servicios, nombre=nombre,
+                )[1]
+            seguridad = areas['Seguridad']
+            for nombre in TIPOS_ACTIVIDAD_SEGURIDAD:
+                resumen['tipos_actividad'] += TipoActividad.objects.get_or_create(
+                    area=seguridad, nombre=nombre,
+                )[1]
             for nombre in AREAS_APOYO:
                 resumen['areas_apoyo'] += AreaApoyo.objects.get_or_create(nombre=nombre)[1]
-            for nombre, naturaleza, valor, maximo in CONCEPTOS:
+            for nombre, naturaleza, valor, maximo, respaldo, informa_delegado in CONCEPTOS:
                 concepto, creado = ConceptoAjuste.objects.get_or_create(
                     nombre=nombre,
-                    defaults={'naturaleza': naturaleza, 'valor_por_defecto': valor, 'maximo_por_periodo': maximo},
+                    defaults={
+                        'naturaleza': naturaleza, 'valor_por_defecto': valor, 'maximo_por_periodo': maximo,
+                        'requiere_respaldo': respaldo, 'informa_delegado': informa_delegado,
+                    },
                 )
                 resumen['conceptos'] += creado
                 cambios = []

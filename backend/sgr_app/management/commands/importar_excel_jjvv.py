@@ -147,7 +147,12 @@ class Command(BaseCommand):
                 'registro_dir': texto(f[7]),
             }
             datos['observacion_importacion'] = '; '.join(notas)
-            _, nuevo = OrganizacionComunitaria.objects.update_or_create(fila_origen=fila, defaults=datos)
+            # El tipo se infiere solo al crear: si alguien lo corrigió, no se pisa.
+            _, nuevo = OrganizacionComunitaria.objects.update_or_create(
+                fila_origen=fila,
+                defaults=datos,
+                create_defaults={**datos, 'tipo': OrganizacionComunitaria.inferir_tipo(datos['nombre'])},
+            )
             creados += nuevo
             actualizados += not nuevo
         self._informar('Organizaciones comunitarias', creados, actualizados)

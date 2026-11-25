@@ -1,20 +1,15 @@
 {% extends "base.html" %}
-{% block title %}{% if funcionario %}Ficha de {{ funcionario.get_full_name|default:funcionario.username }}{% else %}Dashboard Personal{% endif %} | Matriz SGR{% endblock %}
+{% block title %}{% if funcionario %}Ficha de {{ funcionario.get_full_name|default:funcionario.username }}{% else %}Ficha personal{% endif %} | Matriz SGR{% endblock %}
 
 {% block content %}
 {% if funcionario %}
 <div class="d-flex flex-column gap-4">
-  <div class="card p-3 shadow-sm border-0 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
-    <div>
-      <span class="badge px-2 py-1 fw-bold text-uppercase" style="background-color: var(--carmesi-suave); color: var(--carmesi-la-serena); border: 1px solid #FCA5A5;">
-        Ficha Personal del Funcionario
-      </span>
-      <span class="text-secondary small ms-2">Evaluación por período y desglose de avance por ítem</span>
-    </div>
-    <form method="GET" action="{% url 'web_personal' %}" class="d-flex flex-wrap align-items-center gap-2">
+  <!-- Un solo encabezado: identidad del funcionario, su resultado y el selector de período. -->
+  <div class="card sgr-page-header sgr-image-header shadow-sm overflow-hidden">
+    <form method="GET" action="{% url 'web_personal' %}" class="d-flex flex-wrap align-items-center gap-2 bg-white p-2 rounded border shadow-sm mb-3 align-self-start">
       {% if request.user.es_admin or request.user.es_coordinador %}
-      <label for="funcionarioPeriodo" class="small fw-bold text-secondary text-uppercase mb-0 text-nowrap">Funcionario:</label>
-      <select id="funcionarioPeriodo" name="id" class="form-select form-select-sm border fw-semibold" style="min-width: 200px;">
+      <label for="funcionarioPeriodo" class="small fw-semibold text-secondary mb-0 text-nowrap">Funcionario</label>
+      <select id="funcionarioPeriodo" name="id" class="form-select form-select-sm border fw-semibold w-auto" style="min-width: 200px;">
         {% for f in todos_funcionarios %}
           <option value="{{ f.id }}" {% if funcionario and funcionario.id == f.id %}selected{% endif %}>
             {{ f.get_full_name|default:f.username }} ({{ f.delegacion.codigo|default:"SGR" }})
@@ -22,8 +17,8 @@
         {% endfor %}
       </select>
       {% endif %}
-      <label for="periodoPersonal" class="small fw-bold text-secondary text-uppercase mb-0 text-nowrap">Período:</label>
-      <select id="periodoPersonal" name="periodo" class="form-select form-select-sm border fw-semibold" style="min-width: 230px;">
+      <label for="periodoPersonal" class="small fw-semibold text-secondary mb-0 text-nowrap">Período</label>
+      <select id="periodoPersonal" name="periodo" class="form-select form-select-sm border fw-semibold w-auto" style="min-width: 230px;">
         {% if not periodo_configurado %}
         <option value="actual" {% if periodo_seleccionado == 'actual' %}selected{% endif %}>
           {{ nombre_periodo_activo }} (sin configurar)
@@ -37,31 +32,24 @@
       </select>
       <button type="submit" class="btn btn-sm btn-outline-danger">Consultar</button>
     </form>
-  </div>
-
-  <!-- Banner de Identidad del Funcionario y Semáforo Personal (Rojo Carmesí La Serena) -->
-  <div class="card sgr-page-header sgr-image-header p-4 p-md-4 border-0 shadow-sm rounded-4 overflow-hidden">
     <div class="row align-items-center g-4">
       <div class="col-12 col-md-7">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="badge px-3 py-1 fw-bold shadow-sm" style="background-color: #5C0000; color: #FEE2E2; border: 1px solid rgba(255,255,255,0.25);">
-            {{ metricas.delegacion }} ({{ metricas.delegacion_codigo }})
-          </span>
-          <span class="small font-monospace" style="color: #FDE68A;"><i class="bi bi-calendar3 me-1"></i> Período: {{ nombre_periodo_panel }}</span>
-        </div>
-        <h1 class="h2 fw-black text-white mb-2" style="letter-spacing: -0.5px;">{{ metricas.nombre_completo }}</h1>
-        <div class="d-flex flex-wrap gap-3 small text-white opacity-90 mt-2">
-          <span><i class="bi bi-person-badge me-1" style="color: #FDE68A;"></i> Cargo: <strong class="text-white">{{ metricas.cargo }}</strong></span>
-          <span><i class="bi bi-calendar-check me-1" style="color: #FDE68A;"></i> Días Transcurridos: <strong class="text-white">{{ metricas.dias_transcurridos }} / {{ metricas.dias_totales }}</strong> · Días al cierre: <strong class="text-white">{{ metricas.dias_restantes }}</strong></span>
-          <span><i class="bi bi-activity me-1" style="color: #FDE68A;"></i> Total Actividades: <strong class="text-white">{{ metricas.total_actividades }}</strong></span>
+        <span class="sgr-antetitulo">Ficha personal · {{ metricas.delegacion }} ({{ metricas.delegacion_codigo }})</span>
+        <h1>{{ metricas.nombre_completo }}</h1>
+        <div class="d-flex flex-wrap gap-3 small text-white mt-2">
+          <span>Período: {{ nombre_periodo_panel }}</span>
+          <span>Cargo: <strong class="text-white">{{ metricas.cargo }}</strong></span>
+          <span>Días transcurridos: <strong class="text-white">{{ metricas.dias_transcurridos }} / {{ metricas.dias_totales }}</strong> · al cierre: <strong class="text-white">{{ metricas.dias_restantes }}</strong></span>
+          <span>Actividades: <strong class="text-white">{{ metricas.total_actividades }}</strong>{% if metricas.otras_gestiones %} · otras gestiones (no suman): <strong class="text-white">{{ metricas.otras_gestiones }}</strong>{% endif %}</span>
+          {% if metricas.dias_ausencia %}<span>Ausencias: <strong class="text-white">{{ metricas.dias_ausencia }} día(s)</strong> · metas ajustadas a {{ metricas.dias_disponibles }} días</span>{% endif %}
         </div>
       </div>
 
       {% if periodo_configurado and metas_configuradas %}
       <div class="col-12 col-md-5">
-        <div class="card p-4 rounded-4 text-center shadow border-0 bg-white">
-          <div class="small text-uppercase fw-bold text-secondary" style="font-size: 0.75rem; letter-spacing: 0.05rem;">Resultado Ponderado Personal</div>
-          <div class="display-5 fw-black my-1" style="color: var(--carmesi-la-serena);">{{ metricas.total_ajustado_pct }}%</div>
+        <div class="card p-4 text-center shadow border-0 bg-white">
+          <div class="small fw-semibold text-secondary">Resultado Ponderado Personal</div>
+          <div class="display-5 fw-bold my-1" style="color: var(--carmesi-la-serena);">{{ metricas.total_ajustado_pct }}%</div>
           {% if metricas.ajustes %}
           <div class="small text-secondary mb-2">
             Base por ítems: {{ metricas.total_ponderado_pct }}%
@@ -74,11 +62,11 @@
           </div>
           <div>
             {% if metricas.semaforo_global == 'VERDE' %}
-              <span class="badge badge-verde fs-6 px-3 py-2 w-100 shadow-sm"><i class="bi bi-check-circle-fill me-1"></i> Semáforo Óptimo (Verde)</span>
+              <span class="badge badge-verde fs-6 px-3 py-2 w-100"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Semáforo verde</span>
             {% elif metricas.semaforo_global == 'AMBAR' %}
-              <span class="badge badge-ambar fs-6 px-3 py-2 w-100 shadow-sm"><i class="bi bi-exclamation-triangle-fill me-1"></i> Semáforo en Alerta (Ámbar)</span>
+              <span class="badge badge-ambar fs-6 px-3 py-2 w-100"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Semáforo ámbar</span>
             {% else %}
-              <span class="badge badge-rojo fs-6 px-3 py-2 w-100 shadow-sm"><i class="bi bi-x-circle-fill me-1"></i> Semáforo Crítico (Rojo)</span>
+              <span class="badge badge-rojo fs-6 px-3 py-2 w-100"><i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i> Semáforo rojo</span>
             {% endif %}
           </div>
         </div>
@@ -145,17 +133,17 @@
     {% endif %}
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 small">
-        <thead class="bg-light text-secondary text-uppercase border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
+        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
           <tr>
-            <th class="ps-4 pe-3 py-3 text-nowrap" style="min-width: 250px;">Ítem de Medición</th>
-            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 140px;">Meta Trimestre</th>
+            <th class="ps-4 pe-3 py-3 text-nowrap" style="min-width: 250px;">Ítem de medición</th>
+            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 140px;">Meta del trimestre</th>
             <th class="text-center px-4 py-3 text-nowrap" style="min-width: 120px;">Ponderador</th>
-            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 150px;">Avance Aprobado</th>
-            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 130px;">En Revisión</th>
+            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 150px;">Avance aprobado</th>
+            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 130px;">En revisión</th>
             <th class="text-center px-4 py-3 text-nowrap" style="min-width: 130px;">Requieren corrección</th>
             <th class="text-center px-4 py-3 text-nowrap" style="min-width: 130px;">Rechazadas</th>
             <th class="text-center px-4 py-3 text-nowrap" style="min-width: 140px;">% Cumplimiento</th>
-            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 150px;">Aporte Ponderado</th>
+            <th class="text-center px-4 py-3 text-nowrap" style="min-width: 150px;">Aporte ponderado</th>
             <th class="text-end ps-3 pe-4 py-3 text-nowrap" style="min-width: 130px;">Semáforo</th>
           </tr>
         </thead>
@@ -181,7 +169,7 @@
                   </a>
                 {% endif %}
               </td>
-              <td class="text-center px-4 py-3 fw-semibold text-secondary">{% if it.es_porcentual %}{% if it.modo_calculo == 'PCT_PENDIENTES' %}máx. {% endif %}{{ it.meta }}%{% else %}{{ it.meta }} {{ it.unidad }}{% endif %}</td>
+              <td class="text-center px-4 py-3 fw-semibold text-secondary">{% if it.es_porcentual %}{% if it.modo_calculo == 'PCT_PENDIENTES' %}máx. {% endif %}{{ it.meta }}%{% else %}{{ it.meta_ajustada }} {{ it.unidad }}{% if it.meta_ajustada_por_ausencias %}<small class="d-block fw-normal">Ajustada por ausencias (original {{ it.meta }})</small>{% endif %}{% endif %}</td>
               <td class="text-center px-4 py-3 fw-bold text-dark">{{ it.ponderador }}%</td>
               <td class="text-center px-4 py-3 fw-bold text-success fs-6">{{ it.avance_aprobado }}{% if it.es_porcentual %}%{% endif %}</td>
               <td class="text-center px-4 py-3 text-secondary">
@@ -201,11 +189,12 @@
               </td>
               <td class="text-center px-4 py-3 fw-bold text-dark">
                 {{ it.cumplimiento_pct }}%
-                {% if it.es_porcentual %}<small class="d-block fw-normal text-secondary" title="Fórmula declarada del ítem (RN-002)">{{ it.formula }}</small>{% elif it.meta %}<small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-004)">{{ it.avance_aprobado }} / {{ it.meta }} × 100</small>{% endif %}
+                {% if it.es_porcentual %}<small class="d-block fw-normal text-secondary" title="Fórmula declarada del ítem (RN-002)">{{ it.formula }}</small>{% elif it.meta %}<small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-004)">{{ it.avance_aprobado }} / {{ it.meta_ajustada }} × 100</small>{% endif %}
               </td>
               <td class="text-center px-4 py-3 fw-bold text-danger fs-6 bg-light">
                 {{ it.aporte_ponderado }}%
-                <small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-005)">{{ it.ponderador }} × mín({{ it.cumplimiento_pct }}; {{ periodo.tope_cumplimiento }}) / 100</small>
+                <small class="d-block fw-normal text-secondary" title="Fórmula aplicada (RN-005)">{{ it.ponderador }} × mín({{ it.cumplimiento_pct }}; {{ it.tope_pct }}) / 100</small>
+                {% if it.tope_alcanzado %}<small class="d-block fw-semibold text-success">Llegó al tope de {{ it.tope_pct }} %: más gestiones en este ítem ya no suben el puntaje.</small>{% endif %}
               </td>
               <td class="text-end ps-3 pe-4 py-3">
                 {% if it.semaforo == 'VERDE' %}
@@ -229,7 +218,7 @@
         {% if periodo_configurado and metas_configuradas %}
         <tfoot class="bg-light fw-bold border-top">
           <tr>
-            <td colspan="8" class="text-end text-uppercase text-secondary small py-3 pe-4">Puntaje Total Ponderado Personal:</td>
+            <td colspan="8" class="text-end text-secondary small py-3 pe-4">Puntaje total ponderado personal:</td>
             <td class="text-center text-danger fs-5 py-3 px-4">{{ metricas.total_ponderado_pct }}%</td>
             <td class="text-end pe-4 py-3">
               {% if metricas.semaforo_global == 'VERDE' %}
@@ -247,13 +236,15 @@
     </div>
   </div>
 
+  {% include "partials/puntaje_equipo.html" with equipo=equipo mostrar_nombres=False funcionario_id=funcionario.pk %}
+
   <!-- Segunda Tabla: Historial de Actividades y Evidencias Registradas (Todo en Uno) -->
   <div id="historial-actividades" class="card shadow-sm border-0 overflow-hidden">
     <div class="card-header bg-light p-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
       <div>
         <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
           <i class="bi bi-card-checklist text-danger"></i>
-          Actividades y Evidencias del Período
+          Actividades y evidencias del período
         </h2>
         <small class="text-secondary">Período: {{ periodo.fecha_inicio|date:"d/m/Y" }} - {{ periodo.fecha_termino|date:"d/m/Y" }}. Las actividades fuente muestran sus evidencias y estado de revisión.</small>
       </div>
@@ -267,15 +258,15 @@
 
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 small">
-        <thead class="bg-light text-secondary text-uppercase border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
+        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
           <tr>
-            <th class="ps-4 pe-2 py-3" style="min-width: 105px;">Fecha Actividad</th>
-            <th class="px-2 py-3" style="min-width: 140px;">Contacto / Vecino</th>
-            <th class="px-2 py-3" style="min-width: 180px;">Ítem a Medir</th>
-            <th class="px-2 py-3" style="min-width: 220px;">Problema y Acción Realizada</th>
-            <th class="px-2 py-3 text-center" style="min-width: 120px;">Verificador (Foto)</th>
-            <th class="text-center px-2 py-3" style="min-width: 120px;">Punto Validado (Check)</th>
-            <th class="text-center px-2 py-3" style="min-width: 130px;">Tubo de Trabajo</th>
+            <th class="ps-4 pe-2 py-3" style="min-width: 105px;">Fecha</th>
+            <th class="px-2 py-3" style="min-width: 140px;">Contacto / vecino</th>
+            <th class="px-2 py-3" style="min-width: 180px;">Ítem a medir</th>
+            <th class="px-2 py-3" style="min-width: 220px;">Problema y acción realizada</th>
+            <th class="px-2 py-3 text-center" style="min-width: 120px;">Verificador (foto)</th>
+            <th class="text-center px-2 py-3" style="min-width: 120px;">Punto validado</th>
+            <th class="text-center px-2 py-3" style="min-width: 130px;">Tubo de trabajo</th>
             <th class="text-end ps-2 pe-4 py-3" style="min-width: 90px;">Acción</th>
           </tr>
         </thead>
@@ -284,18 +275,23 @@
             <tr id="actividad-{{ act.id }}">
               <td class="ps-4 pe-2 py-3 text-nowrap">
                 <div class="fw-bold text-dark">{{ act.fecha_actividad|date:"d/m/Y" }}</div>
-                <small class="text-secondary font-monospace">{{ act.fecha_registro|date:"H:i:s" }} hrs</small>
-                <small class="text-secondary d-block font-monospace">{{ act.codigo_registro }}</small>
+                <small class="text-secondary">{{ act.fecha_registro|date:"H:i:s" }} hrs</small>
+                <small class="text-secondary d-block">{{ act.codigo_registro }}</small>
                 {% if act.anulada %}
                   <span class="badge bg-secondary mt-1" title="{{ act.motivo_anulacion }}">Anulada</span>
                 {% endif %}
+                {% if act.actividad_origen %}<small class="d-block text-secondary">Seguimiento de {{ act.actividad_origen.codigo_registro }}</small>{% endif %}
+                {% for motivo in act.motivos_sin_puntaje %}
+                  {% if forloop.first %}<span class="badge bg-light text-dark border mt-1">No suma</span>{% endif %}
+                  <small class="d-block text-secondary text-wrap">{{ motivo }}</small>
+                {% endfor %}
               </td>
               <td class="px-2 py-3">
                 <div class="fw-bold text-dark text-truncate" style="max-width: 150px;" title="{{ act.contacto_nombre|default:act.solicitante }}">
                   {{ act.contacto_nombre|default:act.solicitante|default:"Vecino La Serena" }}
                 </div>
                 {% if act.contacto_telefono %}
-                  <small class="text-secondary d-block font-monospace"><i class="bi bi-telephone-fill me-1" style="font-size: 0.7rem;"></i>{{ act.contacto_telefono }}</small>
+                  <small class="text-secondary d-block"><i class="bi bi-telephone-fill me-1" style="font-size: 0.75rem;"></i>{{ act.contacto_telefono }}</small>
                 {% endif %}
               </td>
               <td class="px-2 py-3">
@@ -303,7 +299,7 @@
                   {{ act.item_medicion.nombre_item|default:"Actividad General" }}
                 </span>
                 {% if act.item_medicion %}
-                  <small class="text-secondary d-block" style="font-size: 0.72rem;">Ponderador: {{ act.item_medicion.ponderador }}%</small>
+                  <small class="text-secondary d-block" style="font-size: 0.75rem;">Ponderador: {{ act.item_medicion.ponderador }}%</small>
                 {% endif %}
               </td>
               <td class="px-2 py-3">
@@ -315,7 +311,7 @@
                     <i class="bi bi-arrow-right-short text-danger"></i> {{ act.accion_ejecutada }}
                   </small>
                 {% endif %}
-                <small class="text-muted d-block text-truncate" style="font-size: 0.72rem; max-width: 260px;" title="{{ act.direccion }}">
+                <small class="text-muted d-block text-truncate" style="font-size: 0.75rem; max-width: 260px;" title="{{ act.direccion }}">
                   <i class="bi bi-geo-alt text-danger me-1"></i> {{ act.direccion|default:"La Serena" }}
                 </small>
                 <details class="mt-2">
@@ -336,7 +332,7 @@
                     <input type="hidden" name="periodo" value="{{ periodo_seleccionado }}">
                     <label class="visually-hidden" for="comentarioActividad{{ act.pk }}">Agregar comentario</label>
                     <textarea id="comentarioActividad{{ act.pk }}" name="comentario" class="form-control form-control-sm" rows="2" maxlength="2000" placeholder="Agregar comentario" required></textarea>
-                    <button type="submit" class="btn btn-sm btn-outline-primary mt-1">Comentar</button>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary mt-1">Comentar</button>
                   </form>
                   {% endif %}
                 </details>
@@ -359,7 +355,7 @@
                       <img src="{{ evidencia.get_foto_url }}" class="rounded border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;" alt="Evidencia {{ evidencia.codigo_verificador }} de {{ act.item_medicion.nombre_item|default:'la actividad' }} ({{ evidencia.get_estado_display|lower }})" onerror="this.onerror=null; this.src='/static/img/evidencia_terreno_placeholder.svg';">
                     </button>
                     {% endif %}
-                    <span class="font-monospace text-secondary fw-bold" style="font-size: 0.68rem;">{{ evidencia.codigo_verificador }}</span>
+                    <span class="text-secondary fw-bold" style="font-size: 0.75rem;">{{ evidencia.codigo_verificador }}</span>
                   </div>
                 {% empty %}
                   <span class="text-secondary small">Sin foto</span>
@@ -423,7 +419,7 @@
                     <i class="bi bi-lock-fill me-1"></i> Cerrada
                   </span>
                 {% else %}
-                  <button type="button" class="btn btn-outline-primary btn-sm p-1"
+                  <button type="button" class="btn btn-outline-secondary btn-sm p-1"
                           data-actividad-id="{{ act.id }}" data-bs-toggle="modal"
                           data-bs-target="#modalAgregarEvidencia" title="Agregar solo evidencia a esta actividad">
                     <i class="bi bi-camera-fill"></i> Evidencia
@@ -516,7 +512,7 @@
       <div class="card p-4 h-100 shadow-sm border-0">
         <h2 class="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-3">
           <i class="bi bi-card-checklist text-danger"></i>
-          Compromisos Asignados en Tubo de Trabajo
+          Compromisos asignados en tubo de trabajo
         </h2>
         <div class="row g-2 text-center mb-3">
           <div class="col-4">
@@ -549,7 +545,7 @@
       <div class="card p-4 h-100 shadow-sm border-0">
         <h2 class="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-3">
           <i class="bi bi-clock-history text-success"></i>
-          Actividad y Frecuencia de Uso
+          Actividad y frecuencia de uso
         </h2>
         <div class="space-y-2 small text-secondary">
           <div class="d-flex justify-content-between py-2 border-bottom">
@@ -613,7 +609,7 @@
       <div class="modal-header text-white flex-shrink-0" style="background: linear-gradient(135deg, #800000 0%, #B30000 100%);">
         <div>
           <h2 class="h5 modal-title fw-bold" id="modalRegistroActividadLabel">
-            <i class="bi bi-journal-plus me-2"></i>Ventana Personal de Registro de Actividad
+            <i class="bi bi-journal-plus me-2"></i>Ventana personal de registro de actividad
           </h2>
           <small class="text-white-50">Registro Todo en Uno: Actividad Diaria + Evidencia Fotográfica + Compromiso en Tubo de Trabajo</small>
         </div>
@@ -629,7 +625,7 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">1</span>
             <div>
-              <h3 class="h6 fw-bold text-dark mb-0">Datos de la Actividad Municipal</h3>
+              <h3 class="h6 fw-bold text-dark mb-0">Datos de la actividad municipal</h3>
               <small class="text-secondary">Fecha de atención, ítem a medir y detalle de la solicitud vecinal</small>
             </div>
           </div>
@@ -638,19 +634,19 @@
             <div class="col-12 col-md-5">
               <label for="inpFechaActividad" class="form-label small fw-bold text-dark mb-1">Fecha de la Actividad <span class="text-danger">*</span></label>
               <input type="date" name="fecha_actividad" id="inpFechaActividad" class="form-control form-control-sm fw-semibold" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" min="2025-01-01" max="{{ hoy|date:'Y-m-d' }}" onchange="validarFechaNoFutura(this)" required>
-              <div id="fechaErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 0.72rem;">
+              <div id="fechaErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 0.75rem;">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i>La fecha no puede ser futura ni superar el día de hoy.
               </div>
             </div>
             <div class="col-12 col-md-7">
-              <label for="registro-modal-item-medicion-id" class="form-label small fw-bold text-dark mb-1">Ítem a Medir / Función del Cargo <span class="text-danger">*</span></label>
+              <label for="registro-modal-item-medicion-id" class="form-label small fw-bold text-dark mb-1">Ítem a medir / función del cargo <span class="text-danger">*</span></label>
               <select id="registro-modal-item-medicion-id" name="item_medicion_id" class="form-select form-select-sm fw-semibold" {% if items_funcionario %}required{% endif %}>
                 {% for it in items_funcionario %}
                   <option value="{{ it.id }}" {% if activity_form_data.item_medicion_id == it.id|stringformat:'s' %}selected{% endif %}>
                     {{ it.nombre_item }} (Ponderador: {{ it.ponderador }}% | Meta: {{ it.meta_cuantitativa }})
                   </option>
                 {% empty %}
-                  <option value="">Atención General de Terreno</option>
+                  <option value="">Atención general de terreno</option>
                 {% endfor %}
               </select>
             </div>
@@ -703,7 +699,7 @@
             </div>
 
             <div class="col-12">
-              <label for="registro-modal-solicitud-problema" class="form-label small fw-bold text-dark mb-1">Problema / Solicitud Detectada <span class="text-danger">*</span></label>
+              <label for="registro-modal-solicitud-problema" class="form-label small fw-bold text-dark mb-1">Problema / solicitud detectada <span class="text-danger">*</span></label>
               <input id="registro-modal-solicitud-problema" type="text" name="solicitud_problema" value="{{ activity_form_data.solicitud_problema|default:'' }}" class="form-control form-control-sm" placeholder="Ej: Falla en luminarias y poda preventiva de árboles en multicancha" required>
             </div>
 
@@ -719,16 +715,16 @@
           <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
             <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">2</span>
             <div>
-              <h3 class="h6 fw-bold text-dark mb-0">Evidencia Fotográfica de Respaldo</h3>
-              <small class="text-secondary">Generación automática de Código Verificador para validación Check</small>
+              <h3 class="h6 fw-bold text-dark mb-0">Evidencia fotográfica de respaldo</h3>
+              <small class="text-secondary">Generación automática de código verificador para validación Check</small>
             </div>
           </div>
 
           <div class="row g-3 align-items-center">
             <div class="col-12 col-md-7">
-              <label for="inpFotoModal" class="form-label small fw-bold text-dark mb-1">Subir Fotografía de Terreno / Respaldo</label>
+              <label for="inpFotoModal" class="form-label small fw-bold text-dark mb-1">Subir fotografía de terreno / respaldo</label>
               <input type="file" name="fotos" id="inpFotoModal" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control form-control-sm">
-              <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">Puedes seleccionar varias fotografías. Antes de guardar podrás quitar cualquiera.</small>
+              <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Puedes seleccionar varias fotografías. Antes de guardar podrás quitar cualquiera.</small>
             </div>
             <div class="col-12 col-md-5 text-center">
               <div id="previewContainerModal" class="border rounded p-2 bg-light d-flex flex-wrap gap-2 justify-content-center" style="min-height: 110px;"></div>
@@ -749,7 +745,7 @@
             <div class="d-flex align-items-center gap-2">
               <span class="badge px-2 py-1 fw-bold text-white rounded-circle" style="background-color: var(--carmesi-la-serena); width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;">3</span>
               <div>
-                <h3 class="h6 fw-bold text-dark mb-0">Tubo de Trabajo Colectivo (Agenda a Futuro)</h3>
+                <h3 class="h6 fw-bold text-dark mb-0">Tubo de trabajo colectivo (agenda a futuro)</h3>
                 <small class="text-secondary">¿La atención derivó en un compromiso que requiere seguimiento?</small>
               </div>
             </div>
@@ -760,12 +756,12 @@
 
           <div id="seccionCompromisoCollapse" class="d-none mt-2 pt-2">
             <div class="alert alert-warning py-2 small mb-3 border-warning">
-              <i class="bi bi-exclamation-circle-fill me-1"></i> Este compromiso se vinculará directamente a esta actividad y se sincronizará en la <strong>Agenda Colectiva de la Delegación</strong> ({% url 'web_tubo' %}) donde todo el equipo podrá monitorearlo.
+              <i class="bi bi-exclamation-circle-fill me-1"></i> Este compromiso se vinculará directamente a esta actividad y se sincronizará en la <strong>Agenda colectiva de la delegación</strong> ({% url 'web_tubo' %}) donde todo el equipo podrá monitorearlo.
             </div>
 
             <div class="row g-3">
               <div class="col-12 col-md-6">
-                <label for="compFechaInp" class="form-label small fw-bold text-dark mb-1">Fecha Comprometida de Solución <span class="text-danger">*</span></label>
+                <label for="compFechaInp" class="form-label small fw-bold text-dark mb-1">Fecha comprometida de solución <span class="text-danger">*</span></label>
                 <input type="date" name="compromiso_fecha" id="compFechaInp" value="{{ activity_form_data.compromiso_fecha|default:'' }}" class="form-control form-control-sm" min="{{ periodo.fecha_inicio|date:'Y-m-d' }}" max="{{ periodo.fecha_termino|date:'Y-m-d' }}">
               </div>
               <div class="col-12 col-md-6">
@@ -775,7 +771,7 @@
                 </select>
               </div>
               <div class="col-12 col-md-6">
-                <label for="registro-modal-compromiso-area-apoyo" class="form-label small fw-bold text-dark mb-1">Área o Unidad Municipal de Apoyo <span class="text-danger">*</span></label>
+                <label for="registro-modal-compromiso-area-apoyo" class="form-label small fw-bold text-dark mb-1">Área o unidad municipal de apoyo <span class="text-danger">*</span></label>
                 <select id="registro-modal-compromiso-area-apoyo" name="compromiso_area_apoyo" class="form-select form-select-sm">
                   {% for a in areas_apoyo %}
                     <option value="{{ a }}" {% if activity_form_data.compromiso_area_apoyo == a %}selected{% endif %}>{{ a }}</option>
@@ -787,7 +783,7 @@
                 <input type="text" id="registro-modal-origen" class="form-control form-control-sm" value="EXT (Vecinal en Terreno)" readonly>
               </div>
               <div class="col-12">
-                <label for="registro-modal-compromiso-descripcion" class="form-label small fw-bold text-dark mb-1">Detalle del Compromiso con el Vecino <span class="text-danger">*</span></label>
+                <label for="registro-modal-compromiso-descripcion" class="form-label small fw-bold text-dark mb-1">Detalle del compromiso con el vecino <span class="text-danger">*</span></label>
                 <textarea id="registro-modal-compromiso-descripcion" name="compromiso_descripcion" class="form-control form-control-sm" rows="2" placeholder="Detalle qué se comprometió a gestionar o reparar y los plazos acordados...">{{ activity_form_data.compromiso_descripcion|default:'' }}</textarea>
               </div>
             </div>
@@ -800,7 +796,7 @@
           <i class="bi bi-x-circle me-1"></i> Cancelar
         </button>
         <button type="submit" class="btn btn-danger btn-sm fw-bold px-4 shadow-sm" style="background-color: var(--carmesi-la-serena); border-color: var(--carmesi-la-serena);">
-          <i class="bi bi-check2-circle me-1"></i> Guardar Registro Completo (Todo en Uno)
+          <i class="bi bi-check2-circle me-1"></i> Guardar registro completo (todo en uno)
         </button>
       </div>
     </form>
@@ -815,9 +811,9 @@
       <div class="modal-header p-3 text-white border-0" style="background: linear-gradient(135deg, #800000 0%, #B30000 100%);">
         <div>
           <h2 class="h6 modal-title fw-bold mb-0 text-white" id="modalVerFotoLabel">
-            <i class="bi bi-camera-fill me-2 text-warning"></i>Respaldo Fotográfico de Terreno
+            <i class="bi bi-camera-fill me-2 text-warning"></i>Respaldo fotográfico de terreno
           </h2>
-          <small class="text-white-50">Código Verificador: <span id="modalFotoCodigo" class="font-monospace text-warning fw-bold"></span></small>
+          <small class="text-white-50">Código Verificador: <span id="modalFotoCodigo" class="text-warning fw-bold"></span></small>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>

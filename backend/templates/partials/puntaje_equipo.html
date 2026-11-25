@@ -1,0 +1,67 @@
+{% comment %}
+Nuevo Requerimientos oct. 2026 (REQ-OCT-09): el puntaje se ve como de equipo.
+Variables: equipo (de puntaje_equipo), mostrar_nombres (supervisión) y
+funcionario_id (para destacar el aporte propio en la ficha personal).
+{% endcomment %}
+{% if equipo and equipo.total_integrantes %}
+<section class="card shadow-sm border-0" aria-labelledby="titulo-puntaje-equipo">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 id="titulo-puntaje-equipo" class="h5 fw-bold mb-0">Puntaje del equipo</h2>
+      <small class="text-secondary">Juntos suman más que por separado: el resultado de la delegación es el promedio de todo el equipo.</small>
+    </div>
+    {% if equipo.equilibrado %}
+      <span class="badge badge-verde px-3 py-2">Equipo equilibrado</span>
+    {% else %}
+      <span class="badge badge-ambar px-3 py-2">Equipo desequilibrado</span>
+    {% endif %}
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-6 col-lg-3">
+        <div class="small text-secondary fw-bold">Puntaje del equipo</div>
+        <div class="fs-2 fw-bold">{{ equipo.puntaje }}%</div>
+        <div class="small text-secondary">{{ equipo.total_integrantes }} integrante{{ equipo.total_integrantes|pluralize }}</div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="small text-secondary fw-bold">Diferencia entre resultados</div>
+        <div class="fs-2 fw-bold">{{ equipo.brecha_pp }} pp</div>
+        <div class="small text-secondary">Equilibrado hasta {{ equipo.brecha_equilibrio_pp|floatformat:0 }} pp ({{ equipo.minimo }}% a {{ equipo.maximo }}%)</div>
+      </div>
+      <div class="col-12 col-lg-6">
+        <div class="small text-secondary fw-bold mb-1">Ítems más bajos del equipo</div>
+        <ul class="list-unstyled mb-0 small">
+          {% for item in equipo.items_debiles %}
+            <li class="d-flex justify-content-between border-bottom py-1"><span>{{ item.nombre }}</span><strong>{{ item.cumplimiento_pct }}%</strong></li>
+          {% empty %}
+            <li class="text-secondary">Sin ítems configurados.</li>
+          {% endfor %}
+        </ul>
+        <div class="form-text">Cumplido el tope de un ítem, más gestiones no suben el puntaje: conviene apoyar los ítems más bajos.</div>
+      </div>
+    </div>
+    {% if mostrar_nombres %}
+    <div class="table-responsive mt-3" tabindex="0" role="region" aria-label="Aporte de cada integrante al equipo">
+      <table class="table table-sm align-middle mb-0 small">
+        <caption class="visually-hidden">Aporte de cada integrante al puntaje del equipo</caption>
+        <thead><tr><th scope="col">Integrante</th><th scope="col">Cargo</th><th scope="col" class="text-end">Resultado</th><th scope="col" class="text-end">Aporte al equipo</th></tr></thead>
+        <tbody>
+          {% for integrante in equipo.integrantes %}
+          <tr>
+            <td>{{ integrante.nombre }}{% if integrante in equipo.bajo_promedio %} <span class="badge bg-light text-dark border">Bajo el promedio</span>{% endif %}</td>
+            <td>{{ integrante.cargo }}</td>
+            <td class="text-end">{{ integrante.puntaje }}%</td>
+            <td class="text-end">{{ integrante.aporte_pct }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% elif funcionario_id %}
+      {% for integrante in equipo.integrantes %}{% if integrante.funcionario_id == funcionario_id %}
+      <p class="small mb-0 mt-3">Tu resultado ({{ integrante.puntaje }}%) aporta el {{ integrante.aporte_pct }}% del puntaje total del equipo.</p>
+      {% endif %}{% endfor %}
+    {% endif %}
+  </div>
+</section>
+{% endif %}

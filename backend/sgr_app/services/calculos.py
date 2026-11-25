@@ -13,7 +13,8 @@ from sgr_app.models import (
     calcular_cumplimiento_por_modo,
     formula_cumplimiento_por_modo,
 )
-from sgr_app.services.configuracion import items_calculo, parametros_calculo
+from sgr_app.services.configuracion import items_calculo, parametros_calculo, tipos_sin_puntaje_ids
+from sgr_app.services.reglas_matriz import condicion_no_puntuable, dias_ausencia
 
 
 def modo_calculo_item(item):
@@ -126,7 +127,9 @@ def _avances_compromisos_por_item(funcionario, periodo, items):
     item_ids = [item.id for item in items if modo_calculo_item(item) == 'COMPROMISOS']
     if not item_ids:
         return {}
-    compromisos = CompromisoAgenda.objects.filter(
+    compromisos = CompromisoAgenda.objects.exclude(
+        _no_puntuable(periodo, 'actividad'),
+    ).filter(
         responsable=funcionario,
         actividad__item_medicion_id__in=item_ids,
         actividad__anulada=False,
@@ -151,13 +154,60 @@ def _avances_compromisos_por_item(funcionario, periodo, items):
     return {f['actividad__item_medicion_id']: f['total'] for f in filas}
 
 
+def _no_puntuable(periodo, prefijo=''):
+    """
+    Nuevo Requerimientos oct. 2026: no suman las actividades sin nombre y teléfono
+    del usuario, las pedidas por el delegado ni las gestiones previas. En un
+    período cerrado, qué tipos suman sale de la configuración congelada.
+    """
+    p = f'{prefijo}__' if prefijo else ''
+    condicion = condicion_no_puntuable(prefijo)
+    congelados = tipos_sin_puntaje_ids(periodo)
+    if congelados is not None:
+        condicion = (
+            condicion_no_puntuable(prefijo, incluir_tipo=False)
+            | Q(**{f'{p}tipo_actividad_id__in': congelados})
+        )
+    return condicion
+
+
+def tiempo_funcionario(funcionario, periodo, fecha_corte=None, info_tiempo=None):
+    """
+    Días del período descontando las ausencias del funcionario (Nuevo
+    Requerimientos oct. 2026: días libres, vacaciones, administrativos y licencias).
+    """
+    info = dict(info_tiempo or calcular_dias_periodo(periodo, fecha_corte))
+    corte = info['fecha_corte']
+    ausencia_total = dias_ausencia(funcionario, periodo.fecha_inicio, periodo.fecha_termino)
+    ausencia_transcurrida = (
+        dias_ausencia(funcionario, periodo.fecha_inicio, min(corte, periodo.fecha_termino))
+        if info['dias_transcurridos'] else 0
+    )
+    disponibles = max(info['dias_totales'] - ausencia_total, 0)
+    transcurridos = max(info['dias_transcurridos'] - ausencia_transcurrida, 0)
+    if ausencia_total:
+        info['meta_esperada_pct'] = (
+            round(transcurridos / disponibles * 100.0, 2) if disponibles else 0.0
+        )
+    info.update({
+        'dias_ausencia': ausencia_total,
+        'dias_ausencia_transcurridos': ausencia_transcurrida,
+        'dias_disponibles': disponibles,
+        'dias_disponibles_transcurridos': transcurridos,
+        # Las metas en cantidad se ajustan a los días disponibles.
+        'factor_meta': (disponibles / info['dias_totales']) if info['dias_totales'] else 1.0,
+    })
+    return info
+
+
 def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion, fecha_corte: date = None):
     """
     Calcula el cumplimiento detallado por ítem de medición, cumplimiento ponderado total
     y estado del semáforo para un funcionario en un período dado.
     """
-    info_tiempo = calcular_dias_periodo(periodo, fecha_corte)
+    info_tiempo = tiempo_funcionario(funcionario, periodo, fecha_corte)
     meta_esperada_pct = info_tiempo['meta_esperada_pct']
+    factor_meta = info_tiempo['factor_meta']
     # RF-038: un período cerrado se calcula con su configuración congelada.
     parametros = parametros_calculo(periodo)
     items = items_calculo(periodo, funcionario.cargo_id)
@@ -172,9 +222,13 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         anulada=False,
     )
 
+    # Nuevo Requerimientos oct. 2026: solo suman las actividades puntuables.
+    actividades_puntuables = actividades_base.exclude(_no_puntuable(periodo))
+    otras_gestiones = actividades_base.count() - actividades_puntuables.count()
+
     # RNF-002: conteos agregados en 2 consultas en lugar de 4 por ítem.
     items = list(items)
-    conteos_evidencia = _conteos_actividades_por_item_y_estado(actividades_base, items)
+    conteos_evidencia = _conteos_actividades_por_item_y_estado(actividades_puntuables, items)
     avances_compromisos = _avances_compromisos_por_item(funcionario, periodo, items)
     base_porcentual = (
         _base_compromisos_porcentual(funcionario, periodo)
@@ -207,13 +261,18 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         evidencias_rechazadas = conteos_evidencia.get((item.id, Evidencia.Estado.RECHAZADA), 0)
         evidencias_correccion = conteos_evidencia.get((item.id, Evidencia.Estado.CORRECCION), 0)
 
+        # Las metas en cantidad se ajustan por ausencias; las porcentuales no.
+        meta_item = item.meta_cuantitativa
+        if modo not in MODOS_PORCENTUALES and meta_item and factor_meta < 1:
+            meta_item = round(meta_item * factor_meta, 2)
+
         # % Cumplimiento del ítem según su fórmula declarada (RN-002, RN-004)
         cumplimiento_item_pct = calcular_cumplimiento_por_modo(
-            modo, avance_aprobado, item.meta_cuantitativa, hay_base,
+            modo, avance_aprobado, meta_item, hay_base,
         )
 
-        # Ponderación con tope máximo (RN-005: tope configurable, ej 150%)
-        tope = parametros.tope_cumplimiento or 150.0
+        # Ponderación con tope máximo (RN-005; Nuevo Requerimientos oct. 2026: 120 %)
+        tope = parametros.tope_cumplimiento or 120.0
         cumplimiento_con_tope = min(cumplimiento_item_pct, tope)
         aporte_ponderado = round(
             (item.ponderador * cumplimiento_con_tope) / 100.0,
@@ -233,6 +292,10 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
             'nombre': item.nombre_item,
             'descripcion': item.descripcion,
             'meta': item.meta_cuantitativa,
+            'meta_ajustada': meta_item,
+            'meta_ajustada_por_ausencias': meta_item != item.meta_cuantitativa,
+            'tope_pct': tope,
+            'tope_alcanzado': cumplimiento_item_pct >= tope,
             'unidad': item.unidad_medida,
             'ponderador': item.ponderador,
             'medir_compromisos': modo == 'COMPROMISOS',
@@ -330,6 +393,9 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         'delegacion_codigo': funcionario.delegacion.codigo if funcionario.delegacion else "SGR",
         'periodo_nombre': periodo.nombre,
         'meta_esperada_pct': meta_esperada_pct,
+        'dias_ausencia': info_tiempo['dias_ausencia'],
+        'dias_disponibles': info_tiempo['dias_disponibles'],
+        'otras_gestiones': otras_gestiones,
         'dias_transcurridos': info_tiempo['dias_transcurridos'],
         'dias_totales': info_tiempo['dias_totales'],
         'dias_restantes': info_tiempo['dias_restantes'],
@@ -352,6 +418,78 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
             'porcentaje_realizado': round((compromisos_realizados / max(compromisos_total, 1)) * 100, 1)
         }
     }
+
+
+# Nuevo Requerimientos oct. 2026 (REQ-OCT-09): «los puntajes deben verlos como de
+# equipo, juntos suman más que de manera individual, de forma equilibrada».
+# Supuesto (Anexo B del checklist): el equipo está equilibrado si la diferencia
+# entre el mayor y el menor resultado no supera 30 puntos porcentuales.
+BRECHA_EQUILIBRIO_PP = 30.0
+ITEMS_DEBILES_EQUIPO = 3
+
+
+def puntaje_equipo(metricas_funcionarios):
+    """Puntaje del equipo de una delegación a partir de las métricas de sus funcionarios."""
+    integrantes = [
+        {
+            'funcionario_id': m['funcionario_id'],
+            'nombre': m['nombre_completo'],
+            'cargo': m['cargo'],
+            'puntaje': m['total_ponderado_pct'],
+        }
+        for m in metricas_funcionarios
+    ]
+    if not integrantes:
+        return {
+            'puntaje': 0.0, 'integrantes': [], 'total_integrantes': 0, 'minimo': 0.0, 'maximo': 0.0,
+            'brecha_pp': 0.0, 'equilibrado': True, 'bajo_promedio': [], 'items_debiles': [],
+            'brecha_equilibrio_pp': BRECHA_EQUILIBRIO_PP,
+        }
+    puntajes = [i['puntaje'] for i in integrantes]
+    promedio = round(sum(puntajes) / len(puntajes), 2)
+    brecha = round(max(puntajes) - min(puntajes), 2)
+    total = sum(puntajes)
+    for integrante in integrantes:
+        integrante['aporte_pct'] = round(integrante['puntaje'] / total * 100, 1) if total else 0.0
+    integrantes.sort(key=lambda i: i['puntaje'])
+
+    # Ítems con menor cumplimiento del equipo (con el tope aplicado), para
+    # «fijarse en los ítems que tienen bajo puntaje».
+    por_item = {}
+    for m in metricas_funcionarios:
+        for item in m['items']:
+            cumplimiento = min(item['cumplimiento_pct'], item.get('tope_pct') or item['cumplimiento_pct'])
+            por_item.setdefault(item['nombre'], []).append(cumplimiento)
+    items = sorted(
+        (
+            {'nombre': nombre, 'cumplimiento_pct': round(sum(valores) / len(valores), 1),
+             'funcionarios': len(valores)}
+            for nombre, valores in por_item.items()
+        ),
+        key=lambda i: (i['cumplimiento_pct'], i['nombre']),
+    )
+    return {
+        'puntaje': promedio,
+        'integrantes': integrantes,
+        'total_integrantes': len(integrantes),
+        'minimo': min(puntajes),
+        'maximo': max(puntajes),
+        'brecha_pp': brecha,
+        'brecha_equilibrio_pp': BRECHA_EQUILIBRIO_PP,
+        'equilibrado': brecha <= BRECHA_EQUILIBRIO_PP,
+        'bajo_promedio': [i for i in integrantes if i['puntaje'] < promedio],
+        'items_debiles': items[:ITEMS_DEBILES_EQUIPO],
+    }
+
+
+def calcular_puntaje_equipo(delegacion, periodo, fecha_corte=None):
+    """Puntaje del equipo de la delegación (para la ficha personal)."""
+    if not delegacion or not getattr(periodo, 'pk', None):
+        return None
+    funcionarios = Usuario.objects.filter(
+        delegacion=delegacion, rol=Usuario.Rol.FUNCIONARIO, is_active=True,
+    ).select_related('cargo', 'delegacion')
+    return puntaje_equipo([calcular_metricas_funcionario(f, periodo, fecha_corte) for f in funcionarios])
 
 
 def calcular_resumen_delegacion(delegacion: Delegacion, periodo: PeriodoMedicion, fecha_corte: date = None):
@@ -481,6 +619,7 @@ def calcular_resumen_delegacion(delegacion: Delegacion, periodo: PeriodoMedicion
             'realizados_fuera_plazo': comp_realizados_fuera_plazo,
         },
         'evidencias_pendientes_check': evidencias_pendientes,
+        'equipo': puntaje_equipo(metricas_funcionarios),
         'funcionarios': metricas_funcionarios
     }
 

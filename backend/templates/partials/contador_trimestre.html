@@ -1,0 +1,25 @@
+{% comment %}
+Contador de días del trimestre actual, para el encabezado rojo de los paneles.
+Recibe `dias_periodo` (resultado de calcular_dias_periodo). Los días restantes
+no cuentan el día de hoy: el 31/12 muestra "Hoy cierra el trimestre".
+{% endcomment %}
+{% if dias_periodo %}
+<div class="sgr-contador-trimestre" role="status" aria-label="Días restantes del trimestre">
+  <div class="d-flex align-items-baseline gap-2">
+    <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+    {% if dias_periodo.dias_restantes > 0 %}
+      <span class="sgr-contador-numero">{{ dias_periodo.dias_restantes }}</span>
+      <span class="sgr-contador-texto">día{{ dias_periodo.dias_restantes|pluralize }} para el cierre del trimestre</span>
+    {% else %}
+      <span class="sgr-contador-texto fw-semibold">Hoy cierra el trimestre</span>
+    {% endif %}
+  </div>
+  <div class="progress sgr-contador-barra" role="progressbar" aria-label="Avance del trimestre"
+       aria-valuenow="{{ dias_periodo.dias_transcurridos }}" aria-valuemin="0" aria-valuemax="{{ dias_periodo.dias_totales }}">
+    <div class="progress-bar" style="width: {{ dias_periodo.meta_esperada_pct|floatformat:0 }}%"></div>
+  </div>
+  <small class="sgr-contador-detalle">
+    Día {{ dias_periodo.dias_transcurridos }} de {{ dias_periodo.dias_totales }} · del {{ dias_periodo.fecha_inicio|date:"d/m/Y" }} al {{ dias_periodo.fecha_termino|date:"d/m/Y" }}
+  </small>
+</div>
+{% endif %}

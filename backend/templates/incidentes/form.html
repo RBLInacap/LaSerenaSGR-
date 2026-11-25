@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ titulo }} | Matriz SGR{% endblock %}
 {% block content %}
-<div class="d-flex flex-column gap-4">
-  <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase fw-bold align-self-start mb-1">Ley 21.663 · Ciberseguridad</span>
-    <h1 class="h3 fw-black mb-0 text-white">{{ titulo }}</h1>
-    <small class="text-white-50">Si se marca algún efecto significativo, el incidente debe reportarse al CSIRT Nacional: alerta temprana en 3 horas desde la detección.</small>
-  </div>
+<div class="d-flex flex-column gap-4 sgr-contenedor-form">
+  <header class="sgr-encabezado mb-0">
+    <span class="sgr-antetitulo">Administración · Incidentes</span>
+    <h1>{{ titulo }}</h1>
+    <p>Si se marca algún efecto significativo, el incidente debe reportarse al CSIRT Nacional: alerta temprana en 3 horas desde la detección.</p>
+  </header>
   <form method="post" class="card card-body border-0 shadow-sm" novalidate>
     {% csrf_token %}
     {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}

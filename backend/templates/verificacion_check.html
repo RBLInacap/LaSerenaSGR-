@@ -1,35 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Validación "Check" | Matriz SGR{% endblock %}
+{% block title %}Validar evidencias | Matriz SGR{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-column gap-4">
-  <!-- Cabecera de la Bandeja de Validación -->
-  <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+  <div class="card sgr-page-header sgr-image-header shadow-sm">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
       <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="badge px-2 py-1 fw-bold text-uppercase bg-white text-danger">
-            Control de Calidad & Anti-Fraude
-          </span>
-          <span class="text-white-50 small">Botón exclusivo "Check" para Delegados y Verificadores</span>
-        </div>
-        <h1 class="h3 fw-black mb-1 text-white">Bandeja de Validación de Fotografías y Evidencias</h1>
-        <small class="text-white-50">Cada evidencia tiene un código alfanumérico único e inmutable (ej. ORC711). Solo las fotos <strong class="text-white">APROBADAS</strong> suman al semáforo.</small>
+        <span class="sgr-antetitulo">Revisión</span>
+        <h1>Validar evidencias</h1>
+        <p class="text-white-50 mb-0">Solo las evidencias aprobadas suman al semáforo. Cada una tiene un código único e inmutable (por ejemplo, ORC711).</p>
       </div>
 
-      <!-- Filtros -->
       <form method="GET" class="d-flex flex-wrap align-items-center gap-2">
-        <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
-          <option value="" {% if not delegacion_filtro %}selected{% endif %}>Todas las Delegaciones</option>
+        <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" onchange="this.form.submit()">
+          <option value="" {% if not delegacion_filtro %}selected{% endif %}>Todas las delegaciones</option>
           {% for d in delegaciones %}
             <option value="{{ d.id }}" {% if delegacion_filtro == d.id %}selected{% endif %}>{{ d.nombre }}</option>
           {% endfor %}
         </select>
 
-        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold" onchange="this.form.submit()">
-          <option value="TODOS" {% if estado_filtro == 'TODOS' %}selected{% endif %}>Todos los Estados</option>
-          <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' or not estado_filtro %}selected{% endif %}>Pendientes de Validación</option>
-          <option value="APROBADA" {% if estado_filtro == 'APROBADA' %}selected{% endif %}>Aprobadas (Check)</option>
+        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" onchange="this.form.submit()">
+          <option value="TODOS" {% if estado_filtro == 'TODOS' %}selected{% endif %}>Todos los estados</option>
+          <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' or not estado_filtro %}selected{% endif %}>Pendientes de validación</option>
+          <option value="APROBADA" {% if estado_filtro == 'APROBADA' %}selected{% endif %}>Aprobadas</option>
           <option value="RECHAZADA" {% if estado_filtro == 'RECHAZADA' %}selected{% endif %}>Rechazadas</option>
           <option value="CORRECCION" {% if estado_filtro == 'CORRECCION' %}selected{% endif %}>Requieren corrección</option>
         </select>
@@ -37,10 +30,10 @@
     </div>
 
     {% if request.user.es_funcionario %}
-      <div class="alert alert-warning py-2 d-flex align-items-center gap-2 mt-3 mb-0 small border-warning">
-        <i class="bi bi-shield-lock-fill fs-5 text-danger"></i>
+      <div class="alert alert-light py-2 d-flex align-items-center gap-2 mt-3 mb-0 small">
+        <i class="bi bi-lock" aria-hidden="true"></i>
         <div>
-          <strong>Vista de Solo Lectura para Funcionario:</strong> Por la Regla de Negocio <strong>RN-009</strong> y el Criterio <strong>CA-07</strong> (Segregación de Funciones), solo los <strong>Delegados Municipales</strong> y la <strong>Coordinación</strong> pueden pulsar el botón "Check" para aprobar o rechazar evidencias. Un ejecutor operativo no puede auto-aprobarse sus propias tareas.
+          <strong>Vista de solo lectura.</strong> Solo el delegado o la coordinación pueden aprobar o rechazar evidencias: nadie aprueba sus propios registros (RN-009).
         </div>
       </div>
     {% endif %}
@@ -61,11 +54,11 @@
             {% else %}
             <img src="{{ ev.get_foto_url }}" class="w-100 h-100 object-fit-cover" alt="Fotografía principal de la evidencia {{ ev.codigo_verificador }}{% if ev.actividad.item_medicion %} — {{ ev.actividad.item_medicion.nombre_item }}{% endif %}">
             {% endif %}
-            <span class="position-absolute top-0 start-0 m-2 badge bg-dark bg-opacity-75 text-warning border border-warning font-monospace fs-6 shadow-sm">
-              ID: {{ ev.codigo_verificador }}
+            <span class="position-absolute top-0 start-0 m-2 badge bg-white text-dark border shadow-sm">
+              Código {{ ev.codigo_verificador }}
             </span>
-            <span class="position-absolute top-0 end-0 m-2 badge {% if ev.estado == 'APROBADA' %}bg-success{% elif ev.estado == 'PENDIENTE' %}bg-warning text-dark{% else %}bg-danger{% endif %} shadow-sm">
-              {{ ev.get_estado_display }}
+            <span class="position-absolute top-0 end-0 m-2 badge {% if ev.estado == 'APROBADA' %}badge-verde{% elif ev.estado == 'PENDIENTE' %}badge-ambar{% elif ev.estado == 'CORRECCION' %}badge-teja{% else %}badge-rojo{% endif %} shadow-sm">
+              {% if ev.estado == 'PENDIENTE' %}Pendiente{% elif ev.estado == 'CORRECCION' %}Requiere corrección{% else %}{{ ev.get_estado_display }}{% endif %}
             </span>
           </div>
 
@@ -105,8 +98,8 @@
                   <div class="text-warning-emphasis">Archivo deshabilitado según política de retención el {{ ev.archivos_deshabilitados_en|date:"d/m/Y" }}. Se conserva en el archivo institucional.</div>
                 {% endif %}
                 {% if ev.observacion %}
-                  <div class="p-2 bg-warning-subtle rounded border border-warning mt-2 text-dark">
-                    <small class="fw-bold d-block text-danger">{% if ev.estado == 'CORRECCION' %}Corrección solicitada:{% else %}Motivo de rechazo:{% endif %}</small>
+                  <div class="p-2 rounded border mt-2 text-dark {% if ev.estado == 'RECHAZADA' %}bg-danger-subtle{% elif ev.estado == 'CORRECCION' %}badge-teja{% else %}bg-light{% endif %}">
+                    <small class="fw-bold d-block">{% if ev.estado == 'CORRECCION' %}Corrección solicitada:{% elif ev.estado == 'RECHAZADA' %}Motivo de rechazo:{% else %}Observación de la validación:{% endif %}</small>
                     "{{ ev.observacion }}"
                   </div>
                 {% endif %}
@@ -115,24 +108,27 @@
 
             <!-- Botones de Acción según Rol -->
             {% if request.user.es_funcionario %}
+              {% if ev.estado == 'PENDIENTE' or ev.estado == 'CORRECCION' %}
               <div class="p-2 bg-light rounded text-center small text-secondary w-100 border mt-2">
-                <i class="bi bi-lock-fill text-danger me-1"></i> Requiere validación de tu Delegado
+                <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i> Espera la validación de tu delegado
               </div>
+              {% endif %}
+            {% elif ev.estado == 'APROBADA' or ev.estado == 'RECHAZADA' %}
+              <p class="small text-secondary border-top pt-2 mb-0">Evidencia ya resuelta: no admite más cambios.</p>
             {% else %}
-              <div class="d-flex gap-2 pt-2 border-top">
+              <div class="d-flex flex-wrap gap-2 pt-2 border-top">
                 <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}" class="flex-grow-1">
                   {% csrf_token %}
                   <input type="hidden" name="decision" value="APROBADA">
-                  <button type="submit" class="btn btn-success btn-sm w-100 fw-bold shadow-xs" {% if ev.estado == 'APROBADA' or ev.estado == 'RECHAZADA' %}disabled{% endif %}>
-                    <i class="bi bi-check2-circle me-1"></i> Check (Aprobar)
+                  <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Aprobar
                   </button>
                 </form>
-
-                <button type="button" class="btn btn-outline-danger btn-sm fw-bold shadow-xs" data-bs-toggle="modal" data-bs-target="#modalRechazo{{ ev.id }}" {% if ev.estado == 'RECHAZADA' or ev.estado == 'APROBADA' %}disabled{% endif %}>
-                  <i class="bi bi-x-circle"></i> Rechazar
+                <button type="button" class="btn sgr-btn-baja btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalRechazo{{ ev.id }}">
+                  Rechazar
                 </button>
-                <button type="button" class="btn btn-outline-warning btn-sm fw-bold shadow-xs" data-bs-toggle="modal" data-bs-target="#modalCorreccion{{ ev.id }}" {% if ev.estado == 'APROBADA' or ev.estado == 'RECHAZADA' %}disabled{% endif %}>
-                  <i class="bi bi-pencil-square"></i> Solicitar corrección
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCorreccion{{ ev.id }}">
+                  Pedir corrección
                 </button>
               </div>
             {% endif %}
@@ -144,7 +140,7 @@
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h2 class="h5 modal-title fw-bold text-warning-emphasis" id="lblCorreccion{{ ev.id }}">Solicitar corrección {{ ev.codigo_verificador }}</h2>
+              <h2 class="h5 modal-title fw-bold text-dark" id="lblCorreccion{{ ev.id }}">Solicitar corrección {{ ev.codigo_verificador }}</h2>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
@@ -155,8 +151,8 @@
                 <textarea id="motivoCorreccion{{ ev.id }}" name="observacion" class="form-control" rows="3" required maxlength="2000"></textarea>
               </div>
               <div class="modal-footer border-top bg-light">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-warning btn-sm fw-bold">Solicitar corrección</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger btn-sm fw-semibold">Solicitar corrección</button>
               </div>
             </form>
           </div>
@@ -168,19 +164,19 @@
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h2 class="h5 modal-title fw-bold text-danger" id="lblRechazo{{ ev.id }}">Rechazar Evidencia {{ ev.codigo_verificador }}</h2>
+              <h2 class="h5 modal-title fw-bold text-danger" id="lblRechazo{{ ev.id }}">Rechazar evidencia {{ ev.codigo_verificador }}</h2>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
               {% csrf_token %}
               <input type="hidden" name="decision" value="RECHAZADA">
               <div class="modal-body small">
-                <label class="form-label text-secondary" for="motivoRechazo{{ ev.id }}">Indique el motivo técnico del rechazo:</label>
+                <label class="form-label text-secondary" for="motivoRechazo{{ ev.id }}">Motivo del rechazo</label>
                 <textarea id="motivoRechazo{{ ev.id }}" name="observacion" class="form-control border" rows="3" required placeholder="Motivo del rechazo..."></textarea>
               </div>
               <div class="modal-footer border-top bg-light">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-danger btn-sm fw-bold">Confirmar Rechazo</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger btn-sm fw-bold">Confirmar rechazo</button>
               </div>
             </form>
           </div>

@@ -2,14 +2,12 @@
 {% block title %}Verificación en dos pasos | Matriz SGR{% endblock %}
 
 {% block content %}
-<div class="container py-4" style="max-width: 760px;">
-  <div class="mb-4">
-    <span class="badge text-bg-danger mb-2">Seguridad de la cuenta</span>
-    <h1 class="h2 fw-bold mb-1">Verificación en dos pasos</h1>
-    <p class="text-secondary mb-0">
-      Además de tu contraseña, se pedirá un código de 6 dígitos generado por una aplicación en tu teléfono.
-    </p>
-  </div>
+<div class="sgr-contenedor-form">
+  <header class="sgr-encabezado">
+    <span class="sgr-antetitulo">Cuenta · Seguridad</span>
+    <h1>Verificación en dos pasos</h1>
+    <p>Además de tu contraseña, se pedirá un código de 6 dígitos generado por una aplicación en tu teléfono.</p>
+  </header>
 
   {% if messages %}
     {% for message in messages %}
@@ -54,7 +52,7 @@
         </div>
         <div class="col-12 col-sm-7">
           <p class="small text-secondary mb-1">¿No puedes escanear? Ingresa esta clave manualmente:</p>
-          <p class="font-monospace fw-semibold user-select-all mb-4" style="word-break: break-all;">{{ secreto }}</p>
+          <p class="fw-semibold user-select-all mb-4" style="word-break: break-all;">{{ secreto }}</p>
           <form method="post" novalidate>
             {% csrf_token %}
             <input type="hidden" name="accion" value="activar">

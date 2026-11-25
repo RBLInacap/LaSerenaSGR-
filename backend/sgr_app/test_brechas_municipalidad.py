@@ -264,9 +264,11 @@ class BrechasMunicipalidadTests(TestCase):
             'item_medicion_id': self.item_social.pk, 'requiere_visita': 'on', 'ingreso_tubo': 'on',
             'compromiso_fecha': self.fin.isoformat(), 'compromiso_territorio': 'Sector Norte 2',
             'compromiso_area_apoyo': 'DIDECO', 'fotos': [_imagen()],
+            'contacto_telefono': '912345678',
         })
         self.assertRedirects(respuesta, '/casos-sociales/')
         atencion = AtencionSocial.objects.get(caso=caso)
+        self.assertEqual(atencion.actividad.contacto_telefono, '+56912345678')
         self.assertTrue(atencion.requiere_visita)
         self.assertEqual(atencion.actividad.item_medicion, self.item_social)
         self.assertEqual(atencion.actividad.evidencias.count(), 1)
@@ -433,7 +435,7 @@ class BrechasMunicipalidadTests(TestCase):
     # --- PLA-01/02: diseño responsivo y RNF de geocodificación ----------------------------------
     def test_barra_lateral_solo_ocupa_espacio_en_escritorio(self):
         base = (Path(settings.BASE_DIR) / 'templates' / 'base.html').read_text(encoding='utf-8')
-        bloque = base[base.index('.app-sidebar {'):base.index('.app-sidebar-nav .nav-link {')]
+        bloque = base[base.index('.app-sidebar {'):base.index('.sgr-nav, .sgr-nav ul {')]
         self.assertIn('@media (min-width: 992px)', bloque)
         self.assertLess(bloque.index('@media (min-width: 992px)'), bloque.index('flex: 0 0 272px'))
 

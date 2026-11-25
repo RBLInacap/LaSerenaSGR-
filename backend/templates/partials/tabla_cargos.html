@@ -1,0 +1,45 @@
+{% comment %}
+Desempeño por cargo (paneles del Administrador, Coordinador y Delegado).
+Contexto: resumenes_por_cargo; mostrar_ultimo_ingreso=True agrega el último ingreso en la lista de funcionarios.
+{% endcomment %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0 small sgr-tabla-panel">
+    <caption class="visually-hidden">Resultado promedio y brecha por cargo</caption>
+    <thead>
+      <tr>
+        <th scope="col">Cargo</th>
+        <th scope="col" class="text-center">Funcionarios</th>
+        <th scope="col" class="text-center">Resultado promedio {% include "partials/ayuda.html" with texto="Promedio del avance ponderado por ítems de los funcionarios activos. El semáforo excluye los ajustes individuales." %}</th>
+        <th scope="col" class="text-center">Meta esperada al día</th>
+        <th scope="col" class="text-center">Brecha vs. esperado</th>
+        <th scope="col">Detalle</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for grupo in resumenes_por_cargo %}
+      <tr>
+        <th scope="row">{{ grupo.cargo }}</th>
+        <td class="text-center">{{ grupo.total_funcionarios }}</td>
+        <td class="text-center fw-semibold">{{ grupo.promedio_ponderado_pct }}%</td>
+        <td class="text-center text-secondary">{{ grupo.meta_esperada_pct }}%</td>
+        <td class="text-center fw-semibold {% if grupo.brecha_pct >= 0 %}text-success{% else %}text-danger{% endif %}">{{ grupo.brecha_pct }} pp</td>
+        <td>
+          <details>
+            <summary class="sgr-detalle-resumen">Ver funcionarios</summary>
+            <ul class="mb-0 mt-2">
+              {% for f in grupo.funcionarios %}
+              <li>
+                <a href="{% url 'web_personal' %}?id={{ f.funcionario_id }}{% if periodo.pk %}&periodo={{ periodo.pk }}{% endif %}">{{ f.nombre_completo }} — {{ f.total_ponderado_pct }}%</a>
+                {% if mostrar_ultimo_ingreso %}<small class="text-secondary">· último ingreso: {% if f.ultima_actividad_fecha %}{{ f.ultima_actividad_fecha|date:"d/m/Y H:i" }}{% else %}sin registros{% endif %}</small>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </details>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="text-center text-secondary py-4">No hay funcionarios con cargo asignado para esta selección.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

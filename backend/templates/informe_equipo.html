@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Fortalezas y debilidades del equipo | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="sgr-antetitulo">Resultados</span>
+    <h1>Fortalezas y debilidades del equipo</h1>
+    <p class="text-white-50 mb-0">Trabajo de cada colaborador en la matriz SGR, para informar al delegado y anticiparse a los resultados de la delegación.</p>
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-column flex-md-row justify-content-between gap-3">
+      <form method="get" class="d-flex flex-wrap gap-2">
+        {% if delegaciones %}
+          <label class="visually-hidden" for="filtro-delegacion">Delegación</label>
+          <select id="filtro-delegacion" name="delegacion" class="form-select w-auto">
+            {% for d in delegaciones %}<option value="{{ d.pk }}" {% if delegacion.pk == d.pk %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}
+          </select>
+        {% endif %}
+        <label class="visually-hidden" for="filtro-periodo">Período</label>
+        <select id="filtro-periodo" name="periodo" class="form-select w-auto">
+          {% for p in periodos %}<option value="{{ p.pk }}" {% if periodo.pk == p.pk %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline-danger">Ver</button>
+      </form>
+      <div class="d-flex gap-2 align-items-start">
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv">CSV</a>
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx">Excel</a>
+      </div>
+    </div>
+    <div class="px-3 pb-2 small text-secondary">{{ delegacion.nombre|default:"Sin delegación" }} · {{ periodo.nombre|default:"Sin período configurado" }}. Ordenado de menor a mayor resultado.</div>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Fortalezas y debilidades por colaborador">
+      <table class="table table-hover align-middle mb-0 small">
+        <caption class="visually-hidden">Fortalezas y debilidades por colaborador</caption>
+        <thead>
+          <tr>
+            <th scope="col">Colaborador</th>
+            <th scope="col" class="text-end">Resultado</th>
+            <th scope="col">Fortaleza (ítem más alto)</th>
+            <th scope="col">Debilidad (ítem más bajo)</th>
+            <th scope="col">Llenado de la matriz</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in filas %}
+          <tr>
+            <th scope="row">
+              {% if puede_ver_fichas %}<a href="{% url 'web_personal' %}?id={{ f.id }}&periodo={{ periodo.pk }}">{{ f.nombre }}</a>{% else %}{{ f.nombre }}{% endif %}
+              <small class="d-block fw-normal text-secondary">{{ f.cargo }}</small>
+            </th>
+            <td class="text-end">
+              <strong>{{ f.resultado }}%</strong>
+              <small class="d-block text-secondary">objetivo al día {{ f.objetivo }}%</small>
+              <span class="badge {% if f.semaforo == 'VERDE' %}badge-verde{% elif f.semaforo == 'AMBAR' %}badge-ambar{% else %}badge-rojo{% endif %}">{% if f.semaforo == 'VERDE' %}Verde{% elif f.semaforo == 'AMBAR' %}Ámbar{% else %}Rojo{% endif %}</span>
+            </td>
+            <td>{% if f.fuerte %}{{ f.fuerte.nombre }} <strong>({{ f.fuerte.cumplimiento_pct }}%)</strong>{% else %}—{% endif %}</td>
+            <td>{% if f.debil %}{{ f.debil.nombre }} <strong>({{ f.debil.cumplimiento_pct }}%)</strong>{% else %}—{% endif %}</td>
+            <td>
+              <ul class="list-unstyled mb-0">
+                <li>Días sin ingresar: {% if f.dias_sin_ingreso is not None %}{{ f.dias_sin_ingreso }}{% else %}sin registros{% endif %}</li>
+                {% if f.evidencias_pendientes %}<li>{{ f.evidencias_pendientes }} evidencia(s) por validar</li>{% endif %}
+                {% if f.evidencias_correccion %}<li>{{ f.evidencias_correccion }} por corregir</li>{% endif %}
+                {% if f.otras_gestiones %}<li>{{ f.otras_gestiones }} otra(s) gestión(es) que no suman</li>{% endif %}
+                {% if f.dias_ausencia %}<li>{{ f.dias_ausencia }} día(s) de ausencia</li>{% endif %}
+                {% for motivo in f.motivos_registro %}<li class="text-danger-emphasis">Revisar registro: {{ motivo }}</li>{% endfor %}
+              </ul>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No hay colaboradores o no hay un período configurado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

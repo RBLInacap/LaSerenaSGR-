@@ -4,8 +4,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase align-self-start">Administración SGR</span>
-    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ title }}</h1>
+    <span class="sgr-antetitulo">Administración · Mantenedores</span>
+    <h1>{{ title }}</h1>
     <p class="text-white-50 mb-0">Los conceptos ya utilizados se conservan para mantener el historial.</p>
   </section>
 
@@ -28,7 +28,7 @@
           {% for item in object_list %}
           <tr>
             <th scope="row">{{ item.nombre }}</th>
-            <td>{{ item.get_naturaleza_display }}</td>
+            <td>{{ item.get_naturaleza_display }}{% if item.requiere_respaldo %}<small class="d-block text-secondary">Exige respaldo formal</small>{% endif %}{% if item.informa_delegado %}<small class="d-block text-secondary">Lo informa el delegado</small>{% endif %}</td>
             <td>{% if item.activo %}Activo{% else %}Inactivo{% endif %}</td>
             {% if can_manage %}
             <td class="text-end text-nowrap">
@@ -38,7 +38,7 @@
               </form>
               {% else %}
               <a href="{% url update_url_name item.pk %}" class="btn btn-sm btn-outline-secondary">Modificar</a>
-              <a href="{% url delete_url_name item.pk %}" class="btn btn-sm btn-outline-danger">Desactivar</a>
+              <a href="{% url delete_url_name item.pk %}" class="btn btn-sm sgr-btn-baja">Desactivar</a>
               {% endif %}
             </td>
             {% endif %}

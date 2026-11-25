@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.utils import timezone
 from sgr_app.services.evidencias import metadatos_archivo_evidencia, validar_archivo_evidencia
+from sgr_app.services.reglas_matriz import errores_reglas_ingreso
 from sgr_app.models import (
     Usuario, Delegacion, Cargo, PeriodoMedicion, CatalogoServicio,
     ItemMedicion, CompromisoAgenda, Actividad, Evidencia, CasoSocial, AtencionSocial, RegistroAuditoria,
@@ -475,7 +476,7 @@ class ActividadSerializer(OcultarCamposSensiblesMixin, serializers.ModelSerializ
             'tipo_actividad', 'tipo_actividad_nombre', 'tipo_actividad_area',
             'actividad_solicitud', 'accion_ejecutada', 'direccion',
             'contacto_nombre', 'contacto_telefono', 'latitud', 'longitud',
-            'compromiso_agenda', 'evidencia', 'creado_en', 'actualizado_en'
+            'compromiso_agenda', 'actividad_origen', 'evidencia', 'creado_en', 'actualizado_en'
         ]
         read_only_fields = [
             'id',
@@ -489,6 +490,7 @@ class ActividadSerializer(OcultarCamposSensiblesMixin, serializers.ModelSerializ
             'catalogo_servicio_area',
             'tipo_actividad_nombre',
             'tipo_actividad_area',
+            'actividad_origen',
             'creado_en',
             'actualizado_en',
         ]
@@ -595,6 +597,18 @@ class ActividadSerializer(OcultarCamposSensiblesMixin, serializers.ModelSerializ
                 errors['catalogo_servicio'] = (
                     'El servicio debe pertenecer al área del tipo de actividad.'
                 )
+        # Nuevo Requerimientos oct. 2026: cierre semanal y máximo diario.
+        fecha_o_funcionario_cambiado = (
+            self.instance is None
+            or 'fecha_actividad' in attrs
+            or 'funcionario' in attrs
+        )
+        if fecha_actividad and fecha_o_funcionario_cambiado and 'fecha_actividad' not in errors:
+            errors.update(errores_reglas_ingreso(
+                funcionario,
+                fecha_actividad,
+                excluir_pk=self.instance.pk if self.instance else None,
+            ))
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
@@ -843,7 +857,8 @@ class OrganizacionComunitariaSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrganizacionComunitaria
         fields = [
-            'id', 'nombre', 'domicilio_legal', 'territorio', 'delegacion', 'delegacion_nombre',
+            'id', 'nombre', 'tipo', 'estado', 'vigencia_directiva_hasta',
+            'domicilio_legal', 'territorio', 'delegacion', 'delegacion_nombre',
             'socios_activos', 'fecha_constitucion', 'numero_registro_pj', 'fecha_inscripcion_registro',
             'registro_dir', 'fila_origen', 'observacion_importacion',
         ]

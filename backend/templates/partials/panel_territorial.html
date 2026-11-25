@@ -4,32 +4,32 @@ Panel Territorial del delegado. Contexto: territorial = services.panel_territori
 {% if territorial %}
 {% with r=territorial.resumen %}
 <section aria-labelledby="titulo-panel-territorial" class="d-flex flex-column gap-3">
-  <h2 id="titulo-panel-territorial" class="h5 fw-bold mb-0">Gestión del territorio</h2>
+  <h2 id="titulo-panel-territorial" class="h5 fw-bold mb-0 sgr-titulo-seccion">Gestión del territorio</h2>
   <div class="row g-3">
     <div class="col-6 col-xl-3">
       <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Solicitudes del período</div>
+        <div class="small text-secondary fw-bold">Solicitudes del período</div>
         <div class="fs-2 fw-bold mt-2">{{ r.solicitudes }}</div>
         <a class="small" href="{% url 'web_reportes' %}?periodo={{ periodo.pk|default_if_none:'' }}">Ver registros</a>
       </div>
     </div>
     <div class="col-6 col-xl-3">
       <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Compromisos abiertos</div>
+        <div class="small text-secondary fw-bold">Compromisos abiertos</div>
         <div class="fs-2 fw-bold mt-2"><a class="text-reset" href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}">{{ r.abiertos }}</a></div>
         <a class="small {% if r.vencidos %}text-danger fw-semibold{% else %}text-secondary{% endif %}" href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}&amp;estado=VENCIDO">{{ r.vencidos }} vencido{{ r.vencidos|pluralize }}</a>
       </div>
     </div>
     <div class="col-6 col-xl-3">
       <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Resueltos en plazo</div>
+        <div class="small text-secondary fw-bold">Resueltos en plazo</div>
         <div class="fs-2 fw-bold mt-2">{% if r.pct_en_plazo is not None %}{{ r.pct_en_plazo }} %{% else %}—{% endif %}</div>
         <a class="small text-secondary" href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}&amp;estado=REALIZADO">{{ r.en_plazo }} de {{ r.realizados }} realizados</a>
       </div>
     </div>
     <div class="col-6 col-xl-3">
       <div class="card p-3 h-100 shadow-sm">
-        <div class="small text-uppercase text-secondary fw-bold">Días promedio de respuesta</div>
+        <div class="small text-secondary fw-bold">Días promedio de respuesta</div>
         <div class="fs-2 fw-bold mt-2">{% if r.dias_respuesta is not None %}{{ r.dias_respuesta }}{% else %}—{% endif %}</div>
         <a class="small text-secondary" href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}&amp;estado=REALIZADO">Del registro a la realización</a>
       </div>
@@ -61,7 +61,7 @@ Panel Territorial del delegado. Contexto: territorial = services.panel_territori
                 <th scope="row" class="fw-normal"><a href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}&amp;area={{ fila.area_apoyo|urlencode }}">{{ fila.area_apoyo }}</a></th>
                 <td class="text-end">{{ fila.total }}</td>
                 <td class="text-end">{{ fila.abiertos }}</td>
-                <td class="text-end">{% if fila.vencidos %}<span class="badge text-bg-danger">{{ fila.vencidos }}</span>{% else %}0{% endif %}</td>
+                <td class="text-end">{% if fila.vencidos %}<span class="badge badge-rojo">{{ fila.vencidos }}</span>{% else %}0{% endif %}</td>
                 <td class="text-end">{% if fila.pct_en_plazo is not None %}{{ fila.pct_en_plazo }} %{% else %}—{% endif %}</td>
               </tr>
               {% empty %}
@@ -141,7 +141,7 @@ Panel Territorial del delegado. Contexto: territorial = services.panel_territori
           <li class="list-group-item d-flex justify-content-between align-items-center">
             <a href="{% url 'web_tubo' %}?periodo={{ periodo.pk|default_if_none:'' }}&amp;territorio={{ fila.territorio|urlencode }}">{{ fila.territorio }}</a>
             <span>
-              {% if fila.vencidos %}<span class="badge text-bg-danger me-1">{{ fila.vencidos }} vencido{{ fila.vencidos|pluralize }}</span>{% endif %}
+              {% if fila.vencidos %}<span class="badge badge-rojo me-1">{{ fila.vencidos }} vencido{{ fila.vencidos|pluralize }}</span>{% endif %}
               <span class="badge text-bg-secondary rounded-pill">{{ fila.total }}</span>
             </span>
           </li>

@@ -19,18 +19,27 @@
     /* RNF-012: contraste WCAG AA (>= 4.5:1) del texto atenuado sobre carmesí #B30000. */
     .text-white-50 { color: rgba(255, 255, 255, 0.85) !important; }
     .sgr-skip-link:focus { position: fixed; top: 0.5rem; left: 0.5rem; z-index: 2000; }
+    /* Paleta tomada del portal laserena.cl: rojo municipal más tonos teja y naranjo, con
+       fondos y grises cálidos (no azulados). Contrastes verificados ≥ 4,5:1 para texto. */
     :root {
       --carmesi-la-serena: #B30000;
       --carmesi-oscuro: #800000;
       --carmesi-claro: #CC1A1A;
       --carmesi-suave: #FDF2F4;
-      --azul-marino: #14284B;
+      --teja: #B33D00;
+      --teja-oscuro: #8A3000;
+      --teja-suave: #FFF4EC;
+      --naranjo: #E08000;
       --dorado-heraldico: #C8963E;
-      --fondo-limpio: #F4F6F9;
+      --fondo-limpio: #F7F4F0;
       --blanco: #FFFFFF;
-      --texto-oscuro: #1E293B;
-      --texto-mutado: #64748B;
-      --borde-suave: #E2E8F0;
+      --texto-oscuro: #2B2520;
+      --texto-mutado: #6B6058;
+      --borde-suave: #E8E1D9;
+      --gris-calido: #EFE9E2;
+      --gris-calido-texto: #3F3833;
+      --radio: 8px;
+      --radio-chico: 6px;
     }
 
     body {
@@ -41,15 +50,206 @@
       -webkit-font-smoothing: antialiased;
       scroll-padding-top: 85px;
     }
+    /* Encabezado de página, variante banner (listados y paneles): degradado del rojo
+       municipal al teja, como los bloques de laserena.cl. Un solo tamaño de título. */
     .sgr-page-header {
-      min-height: 150px;
       justify-content: center;
+      padding: 1.35rem 1.6rem !important;
+      border: 0 !important;
     }
     .card.sgr-image-header {
       position: relative;
       overflow: hidden;
       isolation: isolate;
       background-color: #B30000 !important;
+      background-image: linear-gradient(115deg, #A80000 0%, #B30000 55%, #B33D00 100%) !important;
+    }
+    .sgr-page-header h1 {
+      margin: 0.15rem 0 0.2rem !important;
+      color: #FFFFFF;
+      font-size: 1.6rem !important;
+      font-weight: 700 !important;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+      text-transform: none !important;
+    }
+    /* Antetítulo: el grupo del menú al que pertenece la pantalla. */
+    .sgr-antetitulo,
+    .sgr-page-header .badge.bg-white {
+      align-self: flex-start;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      color: #FDE68A !important;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: none !important;
+    }
+    .sgr-page-header p, .sgr-page-header small {
+      max-width: 72ch;
+    }
+    /* Contador de días del trimestre en el encabezado rojo (partials/contador_trimestre.html). */
+    .sgr-contador-trimestre {
+      align-self: flex-start;
+      min-width: 14rem;
+      padding: 0.5rem 0.8rem;
+      border-radius: 0.6rem;
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+    @media (min-width: 992px) { .sgr-contador-trimestre { align-self: center; } }
+    .sgr-contador-numero { font-size: 1.35rem; font-weight: 700; line-height: 1; }
+    .sgr-contador-texto { font-size: 0.8rem; }
+    .sgr-contador-barra { height: 0.35rem; margin: 0.4rem 0 0.25rem; background: rgba(255, 255, 255, 0.25); }
+    .sgr-contador-barra .progress-bar { background: #FDE68A; }
+    .sgr-page-header small.sgr-contador-detalle { color: rgba(255, 255, 255, 0.75); font-size: 0.72rem; }
+
+    /* Paneles de seguimiento: pestañas, tablas livianas y detalle desplegable. */
+    /* Pestañas como separadores de archivador: fondo de papel, esquinas redondeadas solo
+       arriba y la pestaña abierta en blanco, unida a la hoja de abajo. Los !important
+       anulan el estilo de botón del menú lateral (.nav-link: fondo rosado y salto al pasar el mouse). */
+    /* wrap-reverse: si los botones no caben al lado, pasan ARRIBA de las pestañas, así las
+       pestañas siempre quedan pegadas a la hoja. flex-start = abajo con wrap-reverse. */
+    .sgr-pestanas-cabecera {
+      display: flex;
+      flex-wrap: wrap-reverse;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem 1rem;
+      padding: 0.75rem 1rem 0;
+      background: #F3EDE6 !important;
+      border-bottom: 1px solid #DCD1C4 !important;
+    }
+    .sgr-pestanas-cabecera .nav-tabs {
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+      margin: 0 0 -1px !important;
+      border-bottom: 0;
+    }
+    .sgr-pestanas-cabecera .nav-link {
+      position: relative;
+      padding: 0.5rem 1.1rem 0.45rem;
+      border: 1px solid #DCD1C4 !important;
+      border-bottom: 0 !important;
+      border-radius: 0.7rem 0.7rem 0 0 !important;
+      background-color: #E6DDD2 !important;
+      color: #4A433D !important;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+    .sgr-pestanas-cabecera .nav-link:hover,
+    .sgr-pestanas-cabecera .nav-link:focus-visible {
+      background-color: #EFE8DF !important;
+      color: #2B2521 !important;
+    }
+    .sgr-pestanas-cabecera .nav-link.active {
+      z-index: 1;
+      padding-bottom: calc(0.45rem + 1px);
+      border-color: #DCD1C4 !important;
+      background-color: #FFFFFF !important;
+      color: var(--carmesi-la-serena) !important;
+      box-shadow: inset 0 3px 0 var(--carmesi-la-serena) !important;
+    }
+    @media (max-width: 575.98px) {
+      .sgr-pestanas-cabecera { padding: 0.6rem 0.5rem 0; }
+      .sgr-pestanas-cabecera .nav-tabs { gap: 0.2rem; }
+      .sgr-pestanas-cabecera .nav-link { padding: 0.45rem 0.6rem 0.4rem; font-size: 0.9rem; }
+      .sgr-pestanas-cabecera .nav-link.active { padding-bottom: calc(0.4rem + 1px); }
+      .sgr-pestanas-cabecera .sgr-pestana-conteo { display: none; }
+    }
+    .sgr-pestanas-acciones { margin-left: auto; padding-bottom: 0.55rem; justify-content: flex-end; }
+    .sgr-pestana-conteo {
+      display: inline-block;
+      min-width: 1.4rem;
+      margin-left: 0.25rem;
+      padding: 0 0.4rem;
+      border-radius: 1rem;
+      background: rgba(255, 255, 255, 0.7);
+      color: #495057;
+      font-size: 0.72rem;
+      text-align: center;
+    }
+    .sgr-pestanas-cabecera .nav-link.active .sgr-pestana-conteo { background: #F3EDE6; }
+    /* Encabezado de tabla blanco: la pestaña abierta se continúa en la hoja sin cambio de color. */
+    .sgr-tabla-panel thead th { color: #495057; font-weight: 600; background-color: #FFFFFF !important; }
+    .sgr-semaforo { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; font-weight: 500; }
+    .sgr-semaforo .sgr-punto { margin: 0; }
+    .sgr-cero { color: #6c757d; font-weight: 400; }
+    .sgr-ayuda {
+      padding: 0 0.15rem;
+      border: 0;
+      background: none;
+      color: #6c757d;
+      line-height: 1;
+      vertical-align: baseline;
+    }
+    .sgr-ayuda:hover, .sgr-ayuda:focus-visible { color: var(--carmesi-la-serena); }
+    .sgr-detalle-boton { color: #495057; font-weight: 600; }
+    .sgr-detalle-boton:hover, .sgr-detalle-boton:focus-visible, .sgr-detalle-boton:not(.collapsed) { color: var(--carmesi-la-serena); }
+    .sgr-detalle-boton .bi-chevron-down { display: inline-block; transition: transform 0.15s; }
+    .sgr-detalle-boton:not(.collapsed) .bi-chevron-down { transform: rotate(180deg); }
+    .sgr-detalle-resumen { color: var(--carmesi-la-serena); font-weight: 600; cursor: pointer; }
+    .table-hover > tbody > tr.sgr-fila-detalle:hover > * { --bs-table-bg-state: transparent; }
+    .sgr-fila-detalle > td { background: #FAF7F4 !important; padding: 0.85rem 1rem; }
+    .sgr-detalle-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 2rem; }
+    .sgr-detalle-titulo {
+      margin-bottom: 0.4rem;
+      color: #495057;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .sgr-detalle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem 1rem; margin: 0; }
+    .sgr-detalle-grid dt { color: #495057; font-size: 0.72rem; font-weight: 400; }
+    .sgr-detalle-grid dd { margin: 0; font-weight: 600; }
+    /* Variante compacta (formularios y cuenta): sin banner, con la barra roja de laserena.cl. */
+    .sgr-encabezado {
+      margin-bottom: 1.25rem;
+      padding: 0.1rem 0 0.1rem 1rem;
+      border-left: 4px solid var(--carmesi-la-serena);
+    }
+    .sgr-encabezado .sgr-antetitulo {
+      color: var(--carmesi-la-serena) !important;
+    }
+    .sgr-encabezado h1 {
+      margin: 0.1rem 0 0.2rem;
+      color: var(--texto-oscuro);
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .sgr-encabezado p {
+      margin: 0;
+      color: var(--texto-mutado);
+    }
+    @media (max-width: 575.98px) {
+      .sgr-page-header { padding: 1.1rem 1.1rem !important; }
+      .sgr-page-header h1, .sgr-encabezado h1 { font-size: 1.35rem !important; }
+    }
+    /* Títulos de sección con la barra roja vertical del portal municipal. Los títulos de
+       los encabezados de tarjeta la llevan siempre; fuera de una tarjeta, con la clase. */
+    main .card-header.bg-light,
+    main .card-header.bg-dark {
+      background-color: #FFFFFF !important;
+    }
+    main .card-header :is(h2, h3):not(.modal-title),
+    main .card > h2:first-child,
+    main .card > .card-body > h2:first-child,
+    main .card > .card-body > div:first-child > h2:first-child,
+    .sgr-titulo-seccion {
+      padding-left: 0.65rem;
+      border-left: 4px solid var(--carmesi-la-serena);
+      line-height: 1.25;
+    }
+    /* Contenedor de formularios: un ancho común y legible. */
+    .sgr-contenedor-form {
+      width: 100%;
+      max-width: 880px;
+      margin-inline: auto;
     }
     .sgr-image-header::after {
       position: absolute;
@@ -68,6 +268,37 @@
       position: relative;
       overflow: hidden;
       isolation: isolate;
+      background-color: #1A1A1A;
+      border-top: 3px solid var(--carmesi-la-serena);
+    }
+    .institutional-footer a {
+      color: rgba(255, 255, 255, 0.85);
+      text-decoration: none;
+    }
+    .institutional-footer a:hover,
+    .institutional-footer a:focus-visible {
+      color: #FFFFFF;
+      text-decoration: underline;
+    }
+    .institutional-footer .btn-outline-light {
+      color: #FFFFFF;
+      text-decoration: none;
+    }
+    .sgr-pie-titulo {
+      margin-bottom: 0.6rem;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .sgr-pie-lista { line-height: 1.9; }
+    .sgr-pie-lista .bi { color: rgba(255, 255, 255, 0.7); }
+    .sgr-pie-compacto::after { display: none; }
+    .sgr-pie-compacto .list-inline-item:not(:last-child)::after {
+      margin-left: 0.5rem;
+      color: rgba(255, 255, 255, 0.4);
+      content: "·";
     }
     .institutional-footer::after {
       position: absolute;
@@ -95,11 +326,11 @@
       height: 9px;
     }
     .table-responsive::-webkit-scrollbar-track {
-      background: #F1F5F9;
+      background: var(--gris-calido);
       border-radius: 6px;
     }
     .table-responsive::-webkit-scrollbar-thumb {
-      background: #CBD5E1;
+      background: #D6CCC1;
       border-radius: 6px;
     }
     .table-responsive::-webkit-scrollbar-thumb:hover {
@@ -131,13 +362,13 @@
     .card {
       background-color: var(--blanco) !important;
       border: 1px solid var(--borde-suave) !important;
-      border-radius: 14px !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+      border-radius: var(--radio) !important;
+      box-shadow: 0 1px 3px rgba(60, 40, 20, 0.05) !important;
       color: var(--texto-oscuro) !important;
       transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .card:hover {
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06) !important;
+      box-shadow: 0 6px 18px rgba(60, 40, 20, 0.08) !important;
     }
 
     /* Adaptación limpia */
@@ -145,7 +376,7 @@
       color: var(--texto-oscuro) !important;
     }
     .bg-dark {
-      background-color: #F8FAFC !important;
+      background-color: #FBF9F7 !important;
       color: var(--texto-oscuro) !important;
       border-color: var(--borde-suave) !important;
     }
@@ -155,7 +386,7 @@
     .form-control.bg-dark, .input-group-text.bg-dark {
       background-color: #FFFFFF !important;
       color: var(--texto-oscuro) !important;
-      border-color: #CBD5E1 !important;
+      border-color: #D6CCC1 !important;
     }
     .form-control:focus, .form-select:focus {
       border-color: var(--carmesi-la-serena) !important;
@@ -165,7 +396,7 @@
     /* Forzar fondo blanco y texto oscuro en selects y options */
     select, .form-select, select option, .form-select option {
       background-color: #FFFFFF !important;
-      color: #1E293B !important;
+      color: var(--texto-oscuro) !important;
     }
 
     /* Botones Carmesí */
@@ -189,7 +420,7 @@
 
     /* Botones más fluidos */
     .btn {
-      border-radius: 9px !important;
+      border-radius: var(--radio-chico) !important;
       font-weight: 600;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -202,7 +433,8 @@
 
     /* Insignias estilizadas */
     .badge {
-      border-radius: 7px !important;
+      font-size: max(0.75em, 12px);
+      border-radius: 4px !important;
       font-weight: 600;
       letter-spacing: 0.01em;
       padding: 0.35em 0.65em;
@@ -214,9 +446,9 @@
       border-bottom: 2px solid var(--carmesi-la-serena) !important;
     }
     .nav-link {
-      color: #475569 !important;
+      color: #4A433D !important;
       font-weight: 600;
-      border-radius: 9px !important;
+      border-radius: var(--radio-chico) !important;
       padding: 0.45rem 0.85rem;
       transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
@@ -248,62 +480,146 @@
         flex: 0 0 272px;
         position: sticky;
         top: 0;
-        height: calc(100vh - 54px);
+        /* La cabecera no es fija: al desplazar la página la barra ocupa toda la altura. */
+        height: 100vh;
+        height: 100dvh;
         overflow-y: auto;
+        scrollbar-width: thin;
         z-index: 1025;
       }
     }
-    .app-sidebar-nav .nav-link {
+    /* Menú lateral: grupos por funcionalidad y submenús desplegables del mismo estilo. */
+    .sgr-nav, .sgr-nav ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .sgr-nav-grupo + .sgr-nav-grupo {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--borde-suave);
+    }
+    .sgr-nav-titulo {
+      display: block;
+      padding: 0 0.75rem 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.08rem;
+      text-transform: uppercase;
+      /* La barra es transparente sobre #F4F6F9: este tono cumple 4,5:1. */
+      color: var(--sgr-texto-secondary);
+    }
+    .sgr-nav-lista, .sgr-subnav, .sgr-subnav ul {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .sgr-nav-link {
       display: flex;
       align-items: center;
-      min-height: 42px;
-      padding: 0.55rem 0.75rem;
-      color: #475569 !important;
+      gap: 0.6rem;
+      width: 100%;
+      min-height: 40px;
+      padding: 0.5rem 0.75rem;
+      border: 0;
+      border-radius: var(--radio-chico);
+      background-color: transparent;
+      color: #4A433D;
+      font-size: 0.92rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: left;
+      text-decoration: none;
+      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
     }
-    .app-sidebar-nav .nav-link i,
-    .app-sidebar-nav .nav-link svg {
-      width: 1.35rem;
-      flex: 0 0 1.35rem;
+    .sgr-nav-link > .bi:first-child,
+    .sgr-nav-link > svg {
+      flex: 0 0 1.25rem;
+      width: 1.25rem;
       font-size: 1rem;
       text-align: center;
     }
-    .app-sidebar-nav .nav-link:hover {
-      color: var(--carmesi-la-serena) !important;
+    .sgr-nav-link:hover {
+      color: var(--carmesi-la-serena);
       background-color: var(--carmesi-suave);
-      transform: none;
     }
-    .app-sidebar-nav .nav-link.active {
-      color: #FFFFFF !important;
-      background-color: var(--carmesi-la-serena) !important;
-      box-shadow: 0 4px 12px rgba(179, 0, 0, 0.18) !important;
+    .sgr-nav-link:focus-visible,
+    .sgr-subnav-link:focus-visible {
+      outline: 2px solid var(--carmesi-la-serena);
+      outline-offset: 1px;
     }
-    .app-sidebar-nav .nav-dropdown-menu {
-      position: static !important;
-      transform: none !important;
-      width: 100%;
-      margin-top: 0.25rem;
-      border: 1px solid #343A40;
-      border-radius: 8px;
-      padding: 0.35rem;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18) !important;
-      background-color: #1E2124;
+    .sgr-nav-link.active {
+      color: #FFFFFF;
+      background-color: var(--carmesi-la-serena);
+      box-shadow: 0 4px 12px rgba(179, 0, 0, 0.18);
     }
-    .app-sidebar-nav .nav-dropdown-item {
-      color: #F1F3F5 !important;
-      border-radius: 6px;
-      padding: 0.55rem 0.65rem;
+    .sgr-nav-link.contiene-activo {
+      color: var(--carmesi-la-serena);
+    }
+    .sgr-nav-flecha {
+      margin-left: auto;
+      font-size: 0.75rem;
+      transition: transform 0.2s ease;
+    }
+    .sgr-nav-desplegable[aria-expanded="true"] .sgr-nav-flecha {
+      transform: rotate(180deg);
+    }
+    .sgr-subnav {
+      margin: 0.2rem 0 0.3rem 1.35rem !important;
+      padding-left: 0.55rem !important;
+      border-left: 2px solid var(--borde-suave);
+    }
+    .sgr-subnav-titulo {
+      display: block;
+      padding: 0.5rem 0.6rem 0.15rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06rem;
+      text-transform: uppercase;
+      color: var(--sgr-texto-secondary);
+    }
+    .sgr-subnav-seccion:first-child .sgr-subnav-titulo {
+      padding-top: 0.2rem;
+    }
+    .sgr-subnav-link {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.4rem 0.6rem;
+      border-radius: 7px;
+      color: #4A433D;
+      font-size: 0.86rem;
+      font-weight: 500;
+      text-decoration: none;
       transition: background-color 0.18s ease, color 0.18s ease;
     }
-    .app-sidebar-nav .nav-dropdown-item:hover,
-    .app-sidebar-nav .nav-dropdown-item:focus-visible {
-      color: #FFFF00 !important;
-      background-color: transparent !important;
+    .sgr-subnav-link .bi {
+      flex: 0 0 1rem;
+      font-size: 0.9rem;
     }
-    .app-sidebar-nav .nav-dropdown-item.active,
-    .app-sidebar-nav .nav-dropdown-item.active:hover,
-    .app-sidebar-nav .nav-dropdown-item.active:focus-visible {
-      color: #FFFF00 !important;
-      background-color: rgba(255, 255, 0, 0.1) !important;
+    .sgr-subnav-link:hover,
+    .sgr-subnav-link.active {
+      color: var(--carmesi-la-serena);
+      background-color: var(--carmesi-suave);
+    }
+    .sgr-subnav-link.active {
+      font-weight: 700;
+    }
+    .sgr-subnav-link.active::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      left: calc(-0.55rem - 2px);
+      width: 2px;
+      border-radius: 2px;
+      background-color: var(--carmesi-la-serena);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sgr-nav-link, .sgr-subnav-link, .sgr-nav-flecha, .app-sidebar .collapsing {
+        transition: none;
+      }
     }
     .app-main {
       min-width: 0;
@@ -317,13 +633,118 @@
       --bs-table-bg: #FFFFFF !important;
       --bs-table-color: var(--texto-oscuro) !important;
       --bs-table-border-color: var(--borde-suave) !important;
-      --bs-table-hover-bg: #F8FAFC !important;
+      --bs-table-hover-bg: #FBF9F7 !important;
     }
     .table-dark thead th {
-      background-color: #F8FAFC !important;
-      color: #475569 !important;
+      background-color: #FBF9F7 !important;
+      color: #4A433D !important;
       border-bottom: 2px solid var(--borde-suave) !important;
     }
+    /* Un solo estilo de cabecera de tabla en todo el sistema: sin mayúsculas ni letra de código. */
+    main .table > thead th,
+    main .table > thead {
+      color: #4A433D;
+      font-family: inherit !important;
+      font-size: 0.8rem !important;
+      font-weight: 600 !important;
+      letter-spacing: 0 !important;
+      text-transform: none !important;
+      vertical-align: bottom;
+    }
+    main .table > thead th {
+      background-color: #FBF9F7;
+      border-bottom: 1px solid var(--borde-suave);
+    }
+    main .card > .table-responsive > .table > :not(caption) > * > :first-child,
+    main .card > .table > :not(caption) > * > :first-child {
+      padding-left: 1rem;
+    }
+    main .card > .table-responsive > .table > :not(caption) > * > :last-child,
+    main .card > .table > :not(caption) > * > :last-child {
+      padding-right: 1rem;
+    }
+    /* Fila destacada sin pintarla entera: barra lateral ámbar (no compite con el semáforo). */
+    .sgr-fila-alerta > :first-child {
+      box-shadow: inset 4px 0 0 #D97706;
+    }
+
+    /* Insignias neutras en gris cálido (en vez del gris oscuro de Bootstrap). */
+    .badge.bg-secondary, .badge.text-bg-secondary {
+      background-color: var(--gris-calido) !important;
+      color: var(--gris-calido-texto) !important;
+      border: 1px solid var(--borde-suave);
+    }
+    .badge.bg-dark, .badge.text-bg-dark {
+      background-color: #4A433D !important;
+      color: #FFFFFF !important;
+    }
+    /* Avisos informativos en teja suave (el celeste de Bootstrap no pertenece a la paleta). */
+    .alert-info {
+      --bs-alert-color: var(--teja-oscuro);
+      --bs-alert-bg: var(--teja-suave);
+      --bs-alert-border-color: #F6D3BC;
+      --bs-alert-link-color: var(--teja-oscuro);
+    }
+    .alert-info .alert-link, .alert-info a { color: var(--teja-oscuro); }
+    .btn-outline-secondary {
+      --bs-btn-border-color: #D6CCC1;
+      --bs-btn-hover-bg: var(--gris-calido);
+      --bs-btn-hover-border-color: #C9BDB0;
+      --bs-btn-hover-color: var(--texto-oscuro);
+      --bs-btn-active-bg: var(--gris-calido);
+      --bs-btn-active-color: var(--texto-oscuro);
+    }
+    /* Acción de baja en listados: discreta hasta pasar el cursor (no forma una columna roja). */
+    .sgr-btn-baja {
+      --bs-btn-color: var(--sgr-texto-danger);
+      --bs-btn-border-color: #D6CCC1;
+      --bs-btn-hover-color: #FFFFFF;
+      --bs-btn-hover-bg: var(--carmesi-la-serena);
+      --bs-btn-hover-border-color: var(--carmesi-la-serena);
+    }
+
+    /* Tarjeta de cifra (KPI): la misma en todos los paneles. */
+    .sgr-kpi {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      height: 100%;
+      padding: 1rem 1.1rem;
+    }
+    .sgr-kpi-etiqueta {
+      color: var(--texto-mutado);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .sgr-kpi-valor {
+      color: var(--texto-oscuro);
+      font-size: 1.75rem;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+    .sgr-kpi-detalle {
+      color: var(--texto-mutado);
+      font-size: 0.8rem;
+    }
+    .sgr-kpi-alerta .sgr-kpi-valor { color: var(--sgr-texto-danger); }
+    .sgr-kpi-atencion .sgr-kpi-valor { color: var(--sgr-texto-warning); }
+    .sgr-kpi-icono {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: var(--radio-chico);
+      background: var(--teja-suave);
+      color: var(--teja);
+    }
+
+    /* Un filtro con ancho automático nunca debe salirse de la pantalla en el celular. */
+    .form-select.w-auto, .form-control.w-auto {
+      max-width: 100%;
+    }
+    /* Texto pequeño: nunca bajo 12 px (legibilidad). */
+    .small, small { font-size: max(0.875em, 12px); }
 
     /* Semáforos Municipales */
     .badge-verde, .bg-success-subtle {
@@ -341,6 +762,29 @@
       color: #991B1B !important;
       border: 1px solid #FCA5A5 !important;
     }
+    .badge-teja {
+      background-color: var(--teja-suave) !important;
+      color: var(--teja-oscuro) !important;
+      border: 1px solid #F6D3BC !important;
+    }
+    .text-teja { color: var(--teja) !important; }
+    .sgr-punto {
+      display: inline-block;
+      width: 0.6rem;
+      height: 0.6rem;
+      margin-right: 0.25rem;
+      border-radius: 50%;
+      vertical-align: baseline;
+    }
+    .sgr-punto-verde { background: #16A34A; }
+    .sgr-punto-ambar { background: #D97706; }
+    .sgr-punto-rojo { background: var(--carmesi-la-serena); }
+    /* Columnas del tablero por estado: blancas, con el color del estado solo en el borde superior. */
+    .sgr-columna { border-top: 4px solid #C9BDB0 !important; }
+    .sgr-columna-ambar { border-top-color: #D97706 !important; }
+    .sgr-columna-verde { border-top-color: #16A34A !important; }
+    .sgr-columna-rojo { border-top-color: var(--carmesi-la-serena) !important; }
+    .sgr-columna-teja { border-top-color: var(--teja) !important; }
 
     /* Dropdown Menú */
     .dropdown-menu-dark {
@@ -350,7 +794,7 @@
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08) !important;
     }
     .dropdown-menu-dark .dropdown-item {
-      color: #334155 !important;
+      color: var(--gris-calido-texto) !important;
     }
     .dropdown-menu-dark .dropdown-item:hover {
       background-color: var(--carmesi-suave) !important;
@@ -377,11 +821,53 @@
       width: auto;
       object-fit: contain;
     }
+    /* Barra superior limpia: un solo color de texto, período en píldora y usuario con iniciales. */
     .institutional-title {
-      font-size: 0.9rem;
+      margin-left: 0.85rem;
+      padding-left: 0.85rem;
+      border-left: 1px solid rgba(255, 255, 255, 0.35);
+      font-size: 0.95rem;
+      letter-spacing: 0.01em;
     }
     .institutional-period {
-      font-size: 0.85rem;
+      align-items: center;
+      gap: 0.4rem;
+      margin-left: 0.85rem;
+      padding: 0.2rem 0.75rem;
+      border-radius: 1rem;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .sgr-usuario-boton {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+      border: 0;
+      border-radius: 2rem;
+      background: transparent;
+      color: #FFFFFF;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .sgr-usuario-boton:hover, .sgr-usuario-boton:focus-visible, .sgr-usuario-boton[aria-expanded="true"] {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .sgr-usuario-boton:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+    .sgr-usuario-iniciales {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 50%;
+      background: #FFFFFF;
+      color: var(--carmesi-la-serena);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
     }
     @media (max-width: 575.98px) {
       .institutional-header {
@@ -404,7 +890,7 @@
        cercana. Así, un botón blanco dentro de la cabecera roja vuelve a los tonos oscuros.
        Tonos verificados: ≥ 4,5:1 sobre #FFF, #F8F9FA, #F4F6F9, #E2E3E5 y los fondos "subtle" de Bootstrap. */
     :root, .card, .modal-content, .dropdown-menu, .alert, .bg-white, .bg-light, .bg-dark, .btn-light {
-      /* En este sistema .bg-dark es una superficie clara (#F8FAFC); ver regla "Adaptación limpia". */
+      /* En este sistema .bg-dark es una superficie clara (#FBF9F7); ver regla "Adaptación limpia". */
       --sgr-texto-secondary: #495057;
       --sgr-texto-warning: #8a5300;
       --sgr-texto-danger: #b02a37;
@@ -414,7 +900,7 @@
     }
     /* Superficies oscuras o rojas: se conservan tonos claros, que ahí sí contrastan. */
     .institutional-header, .institutional-footer, .card.sgr-image-header, .bg-municipal, .bg-carmesi,
-    .text-bg-dark, .dropdown-menu-dark, .nav-dropdown-menu, [style*="linear-gradient"], [data-bs-theme="dark"] {
+    .text-bg-dark, .dropdown-menu-dark, [style*="linear-gradient"], [data-bs-theme="dark"] {
       --sgr-texto-secondary: #dee2e6;
       --sgr-texto-warning: #fde68a;
       --sgr-texto-danger: #f8d7da;
@@ -468,10 +954,13 @@
       {% endif %}
       <img src="/static/img/escudo-horizontal-blanco.png" alt="" aria-hidden="true" class="institutional-emblem">
       <img src="/static/img/texto-horizontal-blanco.png" alt="Ilustre Municipalidad de La Serena" class="institutional-wordmark">
-      <span class="text-white-50 d-none d-sm-inline">|</span>
-      <span class="institutional-title d-none d-sm-inline fw-semibold">Sistema de Gestión de Resultados (Matriz SGR)</span>
-      <span class="text-white-50 d-none d-md-inline">|</span>
-      <span class="institutional-period fw-bold d-none d-md-inline" style="color: #FDE68A;"><i class="bi bi-calendar3 me-1"></i> {{ nombre_periodo_activo|default:"Sin período configurado para la fecha actual" }}</span>
+      <span class="institutional-title d-none d-sm-inline fw-semibold" title="Sistema de Gestión de Resultados">Matriz SGR<span class="visually-hidden"> (Sistema de Gestión de Resultados)</span></span>
+      {% if request.user.is_authenticated %}
+      <span class="institutional-period d-none d-md-inline-flex" title="{{ nombre_periodo_activo }}">
+        <i class="bi bi-calendar3" aria-hidden="true"></i>
+        {{ nombre_periodo_corto|default:"Sin período" }}<span class="visually-hidden"> ({{ nombre_periodo_activo }})</span>
+      </span>
+      {% endif %}
     </div>
 
     {% if request.resolver_match.url_name != 'web_login' and request.resolver_match.url_name != 'home' %}
@@ -482,14 +971,20 @@
 
       {% if request.user.is_authenticated %}
         <div class="dropdown">
-          <button class="btn btn-sm btn-outline-light dropdown-toggle py-1 px-2 fw-semibold" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-            <i class="bi bi-person-badge text-warning me-1"></i> {{ request.user.get_full_name|default:request.user.username }}
-            <span class="badge ms-1" style="background-color: #14284B; color: #FFFFFF;">{{ request.user.get_rol_display }}</span>
+          <button class="sgr-usuario-boton dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="sgr-usuario-iniciales" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}{% else %}{{ request.user.username|slice:":2"|upper }}{% endif %}</span>
+            <span class="d-none d-sm-inline" aria-hidden="true">{{ request.user.get_full_name|default:request.user.username }}</span>
+            <span class="visually-hidden">{{ request.user.get_full_name|default:request.user.username }}, {{ request.user.get_rol_display }}. Abrir menú de la cuenta</span>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow-lg border mt-1">
-            <li><span class="dropdown-item-text text-light small">Delegación: <strong>{{ request.user.delegacion.nombre|default:"Central" }}</strong></span></li>
+          <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark shadow-lg border mt-1" style="min-width: 15rem;">
+            <li>
+              <span class="dropdown-item-text text-light small">
+                <strong class="d-block">{{ request.user.get_full_name|default:request.user.username }}</strong>
+                {{ request.user.get_rol_display }} · {{ request.user.delegacion.nombre|default:"Central" }}
+              </span>
+            </li>
             <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item py-2" href="{% url 'web_mi_ficha' %}"><i class="bi bi-person-lines-fill me-2 text-danger"></i>Mi Ficha Personal</a></li>
+            <li><a class="dropdown-item py-2" href="{% url 'web_mi_ficha' %}"><i class="bi bi-person-gear me-2 text-danger" aria-hidden="true"></i>Mi cuenta</a></li>
             <li>
               <form method="post" action="{% url 'web_logout' %}">
                 {% csrf_token %}
@@ -499,7 +994,7 @@
           </ul>
         </div>
       {% else %}
-        <a href="{% url 'web_login' %}" class="btn btn-sm btn-light py-0 px-3 fw-bold text-danger">Iniciar Sesión</a>
+        <a href="{% url 'web_login' %}" class="btn btn-sm btn-light py-0 px-3 fw-bold text-danger">Iniciar sesión</a>
       {% endif %}
     </div>
     {% endif %}
@@ -507,158 +1002,115 @@
 
   {% if request.user.is_authenticated and request.resolver_match.url_name != 'web_login' %}
   <div class="app-layout d-flex flex-grow-1">
-    <aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="appSidebarLabel">
+    {# div y no aside: en el celular Bootstrap le asigna role="dialog", que un aside no admite. #}
+    <div class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="appSidebarLabel">
       <div class="offcanvas-body d-flex flex-column p-3">
-        <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"></button>
-        <div class="small text-uppercase fw-bold text-secondary px-2 mb-2" id="appSidebarLabel" style="font-size: 0.68rem; letter-spacing: 0.08rem;">Navegación</div>
+        <button type="button" class="btn-close d-lg-none ms-auto mb-2" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"></button>
         <nav aria-labelledby="appSidebarLabel">
-        <ul class="navbar-nav app-sidebar-nav gap-1">
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_dashboard' %}active{% endif %}" href="{% url 'web_dashboard' %}">
-              <i class="bi bi-speedometer2 me-1"></i>
-              {% if request.user.es_funcionario %}Panel Funcionario{% elif request.user.esta_limitado_a_delegacion %}Panel Delegado{% elif request.user.es_coordinador %}Panel Coordinador{% else %}Panel Administrador{% endif %}
-            </a>
-          </li>
-          {% if request.user.es_admin or request.user.es_coordinador %}
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle {% if 'mantenedor_' in request.resolver_match.url_name %}active{% endif %}"
-               href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-gear me-1"></i> Mantenedores
-            </a>
-            <ul class="dropdown-menu nav-dropdown-menu">
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_delegaciones_list' %}active{% endif %}" href="{% url 'mantenedor_delegaciones_list' %}"><i class="bi bi-geo-alt me-2"></i>Delegaciones</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_cargos_list' %}active{% endif %}" href="{% url 'mantenedor_cargos_list' %}"><i class="bi bi-briefcase me-2"></i>Cargos</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_items_list' %}active{% endif %}" href="{% url 'mantenedor_items_list' %}"><i class="bi bi-list-check me-2"></i>Ítems</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_periodos_list' %}active{% endif %}" href="{% url 'mantenedor_periodos_list' %}"><i class="bi bi-calendar3 me-2"></i>Períodos</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_solicitantes_list' %}active{% endif %}" href="{% url 'mantenedor_solicitantes_list' %}"><i class="bi bi-person-lines-fill me-2"></i>Solicitantes</a></li>
-              <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_funcionarios_list' %}active{% endif %}" href="{% url 'mantenedor_funcionarios_list' %}"><i class="bi bi-people me-2"></i>Funcionarios</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_roles_list' %}active{% endif %}" href="{% url 'mantenedor_roles_list' %}"><i class="bi bi-shield-lock me-2"></i>Roles</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_areas_list' %}active{% endif %}" href="{% url 'mantenedor_areas_list' %}"><i class="bi bi-diagram-3 me-2"></i>Áreas</a></li>
-              {% if request.user.es_admin %}
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_conceptos_ajuste_list' %}active{% endif %}" href="{% url 'mantenedor_conceptos_ajuste_list' %}"><i class="bi bi-sliders me-2"></i>Conceptos de ajuste</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'mantenedor_reglas_alerta' %}active{% endif %}" href="{% url 'mantenedor_reglas_alerta' %}"><i class="bi bi-bell me-2"></i>Reglas de alerta</a></li>
-              {% endif %}
-              <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if 'tipos_actividad' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_tipos_actividad_list' %}"><i class="bi bi-list-task me-2"></i>Tipos de actividad</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if 'tipos_atencion' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_tipos_atencion_list' %}"><i class="bi bi-heart-pulse me-2"></i>Tipos de atención social</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if 'subatenciones' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_subatenciones_list' %}"><i class="bi bi-diagram-2 me-2"></i>Subatenciones sociales</a></li>
-              <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if 'mantenedor_territorios' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_territorios_list' %}"><i class="bi bi-map me-2"></i>Territorios y sectores</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if 'mantenedor_areas_apoyo' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'mantenedor_areas_apoyo_list' %}"><i class="bi bi-building me-2"></i>Áreas de apoyo</a></li>
+        <span class="visually-hidden" id="appSidebarLabel">Navegación</span>
+        {# Grupos por funcionalidad, iguales para todos los perfiles; cada opción aparece #}
+        {# solo si el usuario tiene permiso (ver sgr_app/menu_lateral.py). #}
+        <ul class="sgr-nav">
+          {% for grupo in menu_lateral %}
+          <li class="sgr-nav-grupo">
+            <span class="sgr-nav-titulo" id="menu-grupo-{{ grupo.clave }}">{{ grupo.titulo }}</span>
+            <ul class="sgr-nav-lista" aria-labelledby="menu-grupo-{{ grupo.clave }}">
+              {% for opcion in grupo.opciones %}
+              <li>
+                {% if opcion.secciones %}
+                <button type="button" class="sgr-nav-link sgr-nav-desplegable{% if opcion.activo %} contiene-activo{% else %} collapsed{% endif %}"
+                        data-bs-toggle="collapse" data-bs-target="#submenu-{{ opcion.clave }}"
+                        aria-expanded="{% if opcion.activo %}true{% else %}false{% endif %}" aria-controls="submenu-{{ opcion.clave }}">
+                  <i class="bi {{ opcion.icono }}" aria-hidden="true"></i>
+                  <span class="sgr-nav-texto">{{ opcion.etiqueta }}</span>
+                  <i class="bi bi-chevron-down sgr-nav-flecha" aria-hidden="true"></i>
+                </button>
+                <div class="collapse{% if opcion.activo %} show{% endif %}" id="submenu-{{ opcion.clave }}">
+                  <ul class="sgr-subnav">
+                    {% for seccion in opcion.secciones %}
+                    {% if seccion.titulo %}
+                    <li class="sgr-subnav-seccion">
+                      <span class="sgr-subnav-titulo" id="submenu-{{ opcion.clave }}-{{ forloop.counter }}">{{ seccion.titulo }}</span>
+                      <ul aria-labelledby="submenu-{{ opcion.clave }}-{{ forloop.counter }}">
+                        {% for enlace in seccion.enlaces %}
+                        <li><a class="sgr-subnav-link{% if enlace.activo %} active{% endif %}" href="{{ enlace.url }}"{% if enlace.activo %} aria-current="page"{% endif %}><i class="bi {{ enlace.icono }}" aria-hidden="true"></i><span>{{ enlace.etiqueta }}</span></a></li>
+                        {% endfor %}
+                      </ul>
+                    </li>
+                    {% else %}
+                    {% for enlace in seccion.enlaces %}
+                    <li><a class="sgr-subnav-link{% if enlace.activo %} active{% endif %}" href="{{ enlace.url }}"{% if enlace.activo %} aria-current="page"{% endif %}><i class="bi {{ enlace.icono }}" aria-hidden="true"></i><span>{{ enlace.etiqueta }}</span></a></li>
+                    {% endfor %}
+                    {% endif %}
+                    {% endfor %}
+                  </ul>
+                </div>
+                {% else %}
+                <a class="sgr-nav-link{% if opcion.activo %} active{% endif %}" href="{{ opcion.url }}"{% if opcion.activo %} aria-current="page"{% endif %}>
+                  {% if opcion.clave == 'semaforo' %}
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+                    <rect x="4" y="1.5" width="8" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/>
+                    <circle cx="8" cy="4.5" r="1" fill="currentColor"/>
+                    <circle cx="8" cy="7" r="1" fill="currentColor"/>
+                    <circle cx="8" cy="9.5" r="1" fill="currentColor"/>
+                    <path d="M8 12.5V15M6.5 15h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  </svg>
+                  {% else %}
+                  <i class="bi {{ opcion.icono }}" aria-hidden="true"></i>
+                  {% endif %}
+                  <span class="sgr-nav-texto">{{ opcion.etiqueta }}</span>
+                  {% if opcion.insignia %}<span class="badge rounded-pill bg-danger ms-auto" title="Consultas abiertas dirigidas a tu ámbito">{{ opcion.insignia }}<span class="visually-hidden"> pendientes</span></span>{% endif %}
+                </a>
+                {% endif %}
+              </li>
+              {% endfor %}
             </ul>
           </li>
-          {% endif %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_personal' %}active{% endif %}" href="{% url 'web_personal' %}">
-              <i class="bi bi-person-check me-1"></i> Dashboard Personal
-            </a>
-          </li>
-          {% if not request.user.es_consulta %}
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle {% if 'web_registrar_solicitante' == request.resolver_match.url_name or 'web_registrar_actividad_diaria' == request.resolver_match.url_name or 'web_registrar_actividad_personal' == request.resolver_match.url_name %}active{% endif %}" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-journal-plus me-1"></i> Actividad Diaria
-            </a>
-            <ul class="dropdown-menu nav-dropdown-menu">
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'web_registrar_solicitante' %}active{% endif %}" href="{% url 'web_registrar_solicitante' %}"><i class="bi bi-person-plus me-2"></i>Registrar solicitante</a></li>
-              <li><a class="dropdown-item nav-dropdown-item {% if request.resolver_match.url_name == 'web_registrar_actividad_diaria' or request.resolver_match.url_name == 'web_registrar_actividad_personal' %}active{% endif %}" href="{% url 'web_registrar_actividad_diaria' %}"><i class="bi bi-clipboard-plus me-2"></i>Registrar actividad</a></li>
-            </ul>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_terreno' %}active{% endif %}" href="{% url 'web_terreno' %}">
-              <i class="bi bi-camera-fill me-1"></i> Evidencias de Terreno
-            </a>
-          </li>
-          {% endif %}
-          {% if not request.user.es_consulta %}
-          <li class="nav-item">
-            <a class="nav-link {% if 'web_consulta' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'web_consultas' %}">
-              <i class="bi bi-chat-dots me-1"></i> Consultas
-              {% if consultas_pendientes %}<span class="badge rounded-pill bg-danger ms-1" title="Consultas abiertas dirigidas a tu ámbito">{{ consultas_pendientes }}</span>{% endif %}
-            </a>
-          </li>
-          {% endif %}
-          {% if request.user.es_admin or request.user.es_coordinador or request.user.esta_limitado_a_delegacion or request.user.es_consulta %}
-          <li class="nav-item">
-            <a class="nav-link {% if 'web_catastro' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'web_catastro' %}">
-              <i class="bi bi-pin-map me-1"></i> Catastro territorial
-            </a>
-          </li>
-          {% endif %}
-          {% if request.user.es_admin or request.user.es_coordinador or request.user.puede_aprobar_evidencias %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_verificacion' %}active{% endif %}" href="{% url 'web_verificacion' %}">
-              <i class="bi bi-check2-circle me-1"></i> Validar Evidencias
-            </a>
-          </li>
-          {% endif %}
-          {% if request.user.es_admin or request.user.es_coordinador %}
-          <li class="nav-item">
-            <a class="nav-link {% if 'ajuste_incentivo' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'web_ajustes_incentivo' %}">
-              <i class="bi bi-award me-1"></i> Incentivos y Penalizaciones
-            </a>
-          </li>
-          {% endif %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_tubo' %}active{% endif %}" href="{% url 'web_tubo' %}">
-              <i class="bi bi-kanban me-1"></i> Tubo de Trabajo
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_alertas_operativas' %}active{% endif %}" href="{% url 'web_alertas_operativas' %}">
-              <i class="bi bi-bell me-1"></i> Alertas operativas
-            </a>
-          </li>
-          {% if request.user.es_admin or request.user.es_coordinador or request.user.esta_limitado_a_delegacion or request.user.es_consulta %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_reportes' %}active{% endif %}" href="{% url 'web_reportes' %}">
-              <i class="bi bi-file-earmark-bar-graph me-1"></i> Informes
-            </a>
-          </li>
-          {% endif %}
-          {% if not request.user.es_funcionario %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_semaforo' %}active{% endif %}" href="{% url 'web_semaforo' %}">
-              <svg class="me-1 align-text-bottom" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
-                <rect x="4" y="1.5" width="8" height="11" rx="2" stroke="currentColor" stroke-width="1.5"/>
-                <circle cx="8" cy="4.5" r="1" fill="currentColor"/>
-                <circle cx="8" cy="7" r="1" fill="currentColor"/>
-                <circle cx="8" cy="9.5" r="1" fill="currentColor"/>
-                <path d="M8 12.5V15M6.5 15h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              </svg> Semáforo al Día
-            </a>
-          </li>
-          {% if not request.user.es_consulta %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_casos_sociales' %}active{% endif %}" href="{% url 'web_casos_sociales' %}">
-              <i class="bi bi-people me-1"></i> Casos Sociales
-            </a>
-          </li>
-          {% endif %}
-          {% endif %}
-          {% if request.user.es_funcionario_social %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_casos_sociales' %}active{% endif %}" href="{% url 'web_casos_sociales' %}">
-              <i class="bi bi-people me-1"></i> Casos Sociales
-            </a>
-          </li>
-          {% endif %}
-          {% if request.user.es_admin or request.user.es_coordinador %}
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name == 'web_auditoria' %}active{% endif %}" href="{% url 'web_auditoria' %}">
-              <i class="bi bi-shield-check me-1"></i> Auditoría
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link {% if request.resolver_match.url_name|slice:':14' == 'web_incidente' %}active{% endif %}" href="{% url 'web_incidentes' %}">
-              <i class="bi bi-shield-exclamation me-1"></i> Incidentes
-            </a>
-          </li>
-          {% endif %}
+          {% endfor %}
         </ul>
         </nav>
       </div>
-    </aside>
+    </div>
+    <script>
+      // Navegación continua: el menú conserva su desplazamiento entre páginas y deja
+      // a la vista la opción actual (también al abrirlo en el celular).
+      (function () {
+        var barra = document.getElementById('appSidebar');
+        if (!barra) return;
+        var CLAVE = 'sgr_menu_desplazamiento';
+        var escritorio = window.matchMedia('(min-width: 992px)');
+        function contenedor() {
+          return escritorio.matches ? barra : barra.querySelector('.offcanvas-body');
+        }
+        function mostrar(elemento, centrar) {
+          var caja = contenedor();
+          if (!elemento || !caja || !caja.clientHeight) return;
+          var r = elemento.getBoundingClientRect();
+          var rc = caja.getBoundingClientRect();
+          // Parte del menú que de verdad se ve: con la página arriba, la cabecera
+          // empuja la barra hacia abajo y su borde inferior queda fuera de la pantalla.
+          var arriba = Math.max(rc.top, 0);
+          var abajo = Math.min(rc.bottom, window.innerHeight);
+          if (centrar) {
+            if (r.top < arriba || r.bottom > abajo) caja.scrollTop += r.top - arriba - (abajo - arriba) / 2;
+          } else if (r.bottom > abajo) {
+            caja.scrollTop += Math.min(r.bottom - abajo + 12, r.top - arriba - 56);
+          }
+        }
+        try {
+          var guardado = sessionStorage.getItem(CLAVE);
+          if (guardado !== null && escritorio.matches) barra.scrollTop = parseInt(guardado, 10) || 0;
+        } catch (e) {}
+        mostrar(barra.querySelector('[aria-current="page"]'), true);
+        window.addEventListener('pagehide', function () {
+          try { if (escritorio.matches) sessionStorage.setItem(CLAVE, String(barra.scrollTop)); } catch (e) {}
+        });
+        barra.addEventListener('shown.bs.collapse', function (evento) { mostrar(evento.target, false); });
+        barra.addEventListener('shown.bs.offcanvas', function () {
+          mostrar(barra.querySelector('[aria-current="page"]'), true);
+        });
+      })();
+    </script>
     <div class="app-main flex-grow-1 d-flex flex-column">
   {% endif %}
 
@@ -682,62 +1134,66 @@
   </div>
   {% endif %}
 
-  <!-- Footer Institucional Oficial Municipalidad de La Serena -->
-  <footer class="institutional-footer text-white py-4 mt-auto shadow-lg" style="background-color: #121316; border-top: 3px solid var(--carmesi-la-serena);">
+  <!-- Pie institucional. En las pantallas internas es una sola franja; el pie completo
+       (contacto y horarios) queda para las páginas públicas, como en laserena.cl. -->
+  {% if request.user.is_authenticated and request.resolver_match.url_name != 'web_login' %}
+  <footer class="institutional-footer sgr-pie-compacto text-white py-3 mt-auto">
+    <div class="container-fluid px-3 px-lg-4 d-flex flex-column flex-lg-row align-items-center justify-content-between gap-2 small">
+      <div class="d-flex align-items-center gap-2 text-white-50">
+        <img src="/static/img/escudo-horizontal-blanco.png" alt="" aria-hidden="true" style="height: 24px; width: auto;">
+        <span>&copy; 2026 Ilustre Municipalidad de La Serena · Matriz SGR</span>
+      </div>
+      <ul class="list-inline mb-0 text-center">
+        <li class="list-inline-item"><a href="https://www.portaltransparencia.cl/PortalPdT/directorio-de-organismos-regulados/?org=MU126" target="_blank" rel="noopener">Transparencia Activa</a></li>
+        <li class="list-inline-item"><a href="https://www.leylobby.gob.cl/instituciones/MU126" target="_blank" rel="noopener">Ley del Lobby</a></li>
+        <li class="list-inline-item"><a href="https://laserena.cl/conocenos/politicas-de-privacidad-y-proteccion-de-datos-personales" target="_blank" rel="noopener">Privacidad</a></li>
+        <li class="list-inline-item"><a href="mailto:oficinadepartes@laserena.cl">oficinadepartes@laserena.cl</a></li>
+      </ul>
+    </div>
+  </footer>
+  {% else %}
+  <footer class="institutional-footer text-white py-4 mt-auto">
     <div class="container-fluid px-4 px-lg-5 position-relative">
-      <div class="row g-4 align-items-center">
-        <!-- Columna 1: Escudo y Nombre Municipal -->
+      <div class="row g-4 align-items-start">
         <div class="col-12 col-md-4 text-center text-md-start">
-          <div class="d-flex align-items-center justify-content-center justify-content-md-start gap-3 mb-2">
-            <div class="bg-white p-1 rounded-2 shadow-sm" style="width: 52px; height: 52px; display: inline-flex; align-items: center; justify-content: center;">
-              <img src="/static/img/logo_la_serena.png" alt="Escudo La Serena" style="width: 100%; height: 100%; object-fit: contain;">
-            </div>
-            <div>
-              <div class="fw-black text-uppercase tracking-wider" style="font-size: 1.05rem; letter-spacing: 0.5px;">LA SERENA</div>
-              <small class="text-white-50 text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 1px;">Ilustre Municipalidad</small>
-            </div>
-          </div>
+          <img src="/static/img/escudo-horizontal-blanco.png" alt="" aria-hidden="true" style="height: 56px; width: auto;">
+          <img src="/static/img/texto-horizontal-blanco.png" alt="Ilustre Municipalidad de La Serena" style="height: 34px; width: auto;">
           <div class="d-flex gap-2 justify-content-center justify-content-md-start mt-3">
-            <a href="https://maps.google.com/?q=Municipalidad+de+La+Serena" target="_blank" class="btn btn-sm btn-outline-light px-3 py-1 rounded-2" style="font-size: 0.78rem;">
-              <i class="bi bi-geo-alt-fill me-1 text-danger"></i> Cómo llegar
+            <a href="https://maps.google.com/?q=Municipalidad+de+La+Serena" target="_blank" rel="noopener" class="btn btn-sm btn-outline-light px-3 py-1">
+              <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Cómo llegar
             </a>
-            <a href="mailto:oficinadepartes@laserena.cl" class="btn btn-sm btn-outline-light px-3 py-1 rounded-2" style="font-size: 0.78rem;">
-              <i class="bi bi-envelope-fill me-1 text-warning"></i> Escríbenos
+            <a href="mailto:oficinadepartes@laserena.cl" class="btn btn-sm btn-outline-light px-3 py-1">
+              <i class="bi bi-envelope me-1" aria-hidden="true"></i>Escríbenos
             </a>
           </div>
         </div>
-
-        <!-- Columna 2: Transparencia y Participación -->
         <div class="col-12 col-md-4 text-center text-md-start">
-          <h2 class="h6 text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Transparencia y Participación</h2>
-          <ul class="list-unstyled mb-0 small" style="font-size: 0.82rem; line-height: 1.8;">
-            <li><i class="bi bi-shield-check text-success me-2"></i>Transparencia Activa</li>
-            <li><i class="bi bi-file-earmark-text text-light me-2"></i>Solicitar Información</li>
-            <li><i class="bi bi-people text-warning me-2"></i>Plataforma Ley del Lobby</li>
-            <li><i class="bi bi-lock text-danger me-2"></i>Políticas de Privacidad y Protección de Datos</li>
+          <h2 class="sgr-pie-titulo">Transparencia y participación</h2>
+          <ul class="list-unstyled mb-0 small sgr-pie-lista">
+            <li><i class="bi bi-shield-check me-2" aria-hidden="true"></i><a href="https://www.portaltransparencia.cl/PortalPdT/directorio-de-organismos-regulados/?org=MU126" target="_blank" rel="noopener">Transparencia Activa</a></li>
+            <li><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i><a href="https://www.portaltransparencia.cl/PortalPdT/web/guest/directorio-de-organismos-regulados?p_p_id=pdtorganismos_WAR_pdtorganismosportlet&amp;orgcode=d67e38e61d6896e0e50080a9baaabf3f" target="_blank" rel="noopener">Solicitar información</a></li>
+            <li><i class="bi bi-people me-2" aria-hidden="true"></i><a href="https://www.leylobby.gob.cl/instituciones/MU126" target="_blank" rel="noopener">Plataforma Ley del Lobby</a></li>
+            <li><i class="bi bi-lock me-2" aria-hidden="true"></i><a href="https://laserena.cl/conocenos/politicas-de-privacidad-y-proteccion-de-datos-personales" target="_blank" rel="noopener">Políticas de privacidad y protección de datos</a></li>
           </ul>
         </div>
-
-        <!-- Columna 3: Contacto y Horarios -->
         <div class="col-12 col-md-4 text-center text-md-start">
-          <h2 class="h6 text-uppercase fw-bold text-white-50 small mb-2" style="letter-spacing: 1px;">Contacto Institucional</h2>
-          <div class="small text-white-50" style="font-size: 0.8rem; line-height: 1.7;">
-            <div><i class="bi bi-geo-alt me-2 text-white"></i>Arturo Prat 451, La Serena, Coquimbo</div>
-            <div><i class="bi bi-telephone me-2 text-white"></i>(56) 51 2 206601 | 2 206620</div>
-            <div><i class="bi bi-envelope me-2 text-white"></i>oficinadepartes@laserena.cl</div>
-            <div><i class="bi bi-clock me-2 text-white"></i>Lun a Jue: 08:30 - 14:00, 15:00 - 17:30 | Vie: 08:30 - 14:00</div>
-          </div>
+          <h2 class="sgr-pie-titulo">Contacto</h2>
+          <ul class="list-unstyled mb-0 small sgr-pie-lista text-white-50">
+            <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>Arturo Prat 451, La Serena, Coquimbo</li>
+            <li><i class="bi bi-telephone me-2" aria-hidden="true"></i>(56) 51 2 206601 | 2 206620</li>
+            <li><i class="bi bi-envelope me-2" aria-hidden="true"></i>oficinadepartes@laserena.cl</li>
+            <li><i class="bi bi-clock me-2" aria-hidden="true"></i>Lun a jue: 08:30–14:00 y 15:00–17:30 · Vie: 08:30–14:00</li>
+          </ul>
         </div>
       </div>
-
-      <hr class="my-3 border-secondary" style="opacity: 0.25;">
-      
-      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center text-white-50 small" style="font-size: 0.76rem;">
+      <hr class="my-3" style="border-color: rgba(255, 255, 255, 0.2);">
+      <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-1 text-white-50 small">
         <div>&copy; 2026 Ilustre Municipalidad de La Serena. Todos los derechos reservados.</div>
-        <div>Plataforma Institucional de Gestión de Resultados (Matriz SGR)</div>
+        <div>Sistema de Gestión de Resultados (Matriz SGR)</div>
       </div>
     </div>
   </footer>
+  {% endif %}
 
   <!-- Bootstrap 5.3.3 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
@@ -798,11 +1254,9 @@
         clearTimeout(espera);
         espera = setTimeout(revisarTablasDesplazables, 200);
       });
-      // El lector de pantalla anuncia "página actual" en el enlace activo del menú (criterio 2.4.8).
+      // El lector de pantalla anuncia "página actual" en el menú del usuario (criterio 2.4.8);
+      // en el menú lateral, aria-current ya viene marcado desde el servidor.
       document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('.app-sidebar a.active:not(.dropdown-toggle)').forEach(function (enlace) {
-          enlace.setAttribute('aria-current', 'page');
-        });
         document.querySelectorAll('.institutional-header .dropdown-item[href]').forEach(function (enlace) {
           if (enlace.getAttribute('href') === window.location.pathname) enlace.setAttribute('aria-current', 'page');
         });

@@ -4,13 +4,13 @@
 {% block content %}
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<div class="container py-3" style="max-width: 1050px;">
+<div class="sgr-contenedor-form">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-      <span class="badge text-bg-danger mb-2">Actividad Diaria</span>
-      <h1 class="h2 fw-bold mb-1">Registrar actividad</h1>
-      <p class="text-secondary mb-0">Selecciona un solicitante registrado y completa los datos de la atención.</p>
-    </div>
+    <header class="sgr-encabezado mb-0">
+      <span class="sgr-antetitulo">Trabajo diario · Actividad diaria</span>
+      <h1>Registrar actividad</h1>
+      <p>Selecciona un solicitante registrado y completa los datos de la atención.</p>
+    </header>
     <a href="{% url 'web_registrar_solicitante' %}" class="btn btn-outline-danger">
       <i class="bi bi-person-plus me-1"></i> Registrar solicitante
     </a>
@@ -54,7 +54,11 @@
     <div class="row g-3">
       <div class="col-12 col-md-4">
         <label class="form-label fw-semibold" for="fechaActividad">Fecha de actividad <span class="text-danger">*</span></label>
-        <input id="fechaActividad" type="date" name="fecha_actividad" class="form-control" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" max="{{ hoy|date:'Y-m-d' }}" required>
+        <input id="fechaActividad" type="date" name="fecha_actividad" class="form-control" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" max="{{ hoy|date:'Y-m-d' }}"{% if fecha_minima_ingreso %} min="{{ fecha_minima_ingreso|date:'Y-m-d' }}"{% endif %} required aria-describedby="ayudaFechaActividad">
+        <div id="ayudaFechaActividad" class="form-text">
+          La semana se cierra el lunes siguiente{% if fecha_minima_ingreso %}: hoy se puede ingresar desde el {{ fecha_minima_ingreso|date:"d/m/Y" }}{% endif %}.
+          Máximo {{ max_actividades_diarias }} actividades por día.
+        </div>
       </div>
       <div class="col-12 col-md-8">
         <label class="form-label fw-semibold" for="itemMedicion">Ítem de medición <span class="text-danger">*</span></label>
@@ -63,7 +67,7 @@
                 {% if items_funcionario %}required{% endif %}>
           {% for item in items_funcionario %}
             <option value="{{ item.id }}" {% if activity_form_data.item_medicion_id == item.id|stringformat:'s' %}selected{% endif %}>{{ item.nombre_item }} (Meta: {{ item.meta_cuantitativa }}, ponderador: {{ item.ponderador }}%)</option>
-          {% empty %}<option value="">Atención General de Terreno</option>{% endfor %}
+          {% empty %}<option value="">Atención general de terreno</option>{% endfor %}
         </select>
         <div id="itemsMedicionFeedback" class="form-text" aria-live="polite"></div>
       </div>
@@ -73,11 +77,24 @@
                 data-required="{% if tipos_actividad %}true{% else %}false{% endif %}">
           <option value="">Selecciona un tipo de actividad...</option>
           {% for tipo in tipos_actividad %}
-            <option value="{{ tipo.pk }}" {% if activity_form_data.tipo_actividad_id == tipo.pk|stringformat:'s' %}selected{% endif %}>{{ tipo.nombre }}</option>
+            <option value="{{ tipo.pk }}" {% if activity_form_data.tipo_actividad_id == tipo.pk|stringformat:'s' %}selected{% endif %}>{{ tipo.nombre }}{% if not tipo.suma_puntaje %} (otra gestión, no suma){% endif %}</option>
           {% endfor %}
         </select>
+        <div class="form-text">Las gestiones previas (correos, coordinaciones, invitaciones) y lo pedido por el delegado se registran como «otra gestión» y no suman puntaje.</div>
         {% if not tipos_actividad %}<div class="form-text">No hay tipos configurados para el área de este funcionario.</div>{% endif %}
       </div>
+      {% if atenciones_origen %}
+      <div class="col-12">
+        <label class="form-label fw-semibold" for="actividadOrigen">Atención de origen (llamada o seguimiento preventivo)</label>
+        <select id="actividadOrigen" name="actividad_origen_id" class="form-select" aria-describedby="ayudaActividadOrigen">
+          <option value="">No es un seguimiento</option>
+          {% for atencion in atenciones_origen %}
+            <option value="{{ atencion.pk }}" {% if activity_form_data.actividad_origen_id == atencion.pk|stringformat:'s' %}selected{% endif %}>{{ atencion.fecha_actividad|date:"d/m/Y" }} · {{ atencion.contacto_nombre|default:"Sin nombre" }} · {{ atencion.codigo_registro }}{% if atencion.total_seguimientos %} · ya tiene {{ atencion.total_seguimientos }} seguimiento(s){% else %} · sin llamada preventiva{% endif %}</option>
+          {% endfor %}
+        </select>
+        <div id="ayudaActividadOrigen" class="form-text">Atenciones de los últimos 60 días de la delegación; primero las que aún no tienen llamada preventiva.</div>
+      </div>
+      {% endif %}
       <div class="col-12">
         <label class="form-label fw-semibold" for="catalogoServicio">Servicio entregado</label>
         <select id="catalogoServicio" name="catalogo_servicio_id" class="form-select">
@@ -119,7 +136,7 @@
         <div id="actividad-geocode-feedback" class="small mt-1 text-secondary" aria-live="polite"></div>
         <div class="d-flex justify-content-between align-items-center mt-2">
           <small class="text-secondary">Busca la dirección, usa Mi GPS o ajusta el punto directamente en el mapa.</small>
-          <span id="actividad-coordenadas" class="badge bg-secondary font-monospace">Ubicación no capturada</span>
+          <span id="actividad-coordenadas" class="badge bg-secondary">Ubicación no capturada</span>
         </div>
         <div id="mapa-actividad" class="mt-2" style="height: 220px; border-radius: 8px; border: 1px solid #cbd5e1;"></div>
       </div>
@@ -138,7 +155,7 @@
         <div id="photoPreview" class="d-flex flex-wrap gap-2 mt-3"></div>
       </div>
       <div class="col-12">
-        <h2 class="h5 fw-semibold mb-1">Compromiso para el Tubo de Trabajo</h2>
+        <h2 class="h5 fw-semibold mb-1">Compromiso para el tubo de trabajo</h2>
         <p class="text-secondary small mb-0">Cada actividad puede incluir un compromiso de seguimiento opcional en el mismo registro.</p>
       </div>
       <div class="col-12">
@@ -174,7 +191,7 @@
       </div>
     </div>
     <div class="d-flex justify-content-end gap-2 mt-4">
-      <a href="{% url 'web_personal' %}" class="btn btn-light">Volver al dashboard personal</a>
+      <a href="{% url 'web_personal' %}" class="btn btn-light">Volver a mi ficha personal</a>
       <button class="btn btn-danger fw-semibold" type="submit" {% if not funcionarios or not solicitantes %}disabled{% endif %}>
         <i class="bi bi-check2-circle me-1"></i> Guardar actividad
       </button>

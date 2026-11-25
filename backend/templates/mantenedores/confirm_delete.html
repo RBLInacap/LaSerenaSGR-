@@ -2,11 +2,14 @@
 {% block title %}Desactivar registro | Matriz SGR{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-lg-7">
+<div class="sgr-contenedor-form">
+  <div>
+    <header class="sgr-encabezado">
+      <span class="sgr-antetitulo">Administración · Mantenedores</span>
+      <h1>Desactivar registro</h1>
+    </header>
     <section class="card shadow-sm border-0">
       <div class="card-body p-4">
-        <h1 class="h4">Desactivar registro</h1>
         <p>¿Confirmas desactivar <strong>{{ object }}</strong>?</p>
         <div class="alert alert-info" role="status">
           No se eliminará físicamente. El registro y sus relaciones históricas se conservarán, y dejará de aparecer en los mantenedores activos.

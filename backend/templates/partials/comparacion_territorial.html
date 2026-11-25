@@ -5,7 +5,7 @@ Contexto: comparacion_territorial = lista de filas de services.panel_territorial
 {% if comparacion_territorial %}
 <section class="card shadow-sm border-0 overflow-hidden" aria-labelledby="titulo-comparacion-territorial">
   <div class="card-header bg-white">
-    <h2 id="titulo-comparacion-territorial" class="h5 mb-1">Gestión territorial por delegación</h2>
+    <h2 id="titulo-comparacion-territorial" class="h5 fw-bold mb-1 sgr-titulo-seccion">Gestión territorial por delegación</h2>
     <p class="small text-secondary mb-0">
       Solicitudes atendidas y compromisos del período. Ordenado por compromisos vencidos: arriba, los territorios que requieren apoyo.
     </p>
@@ -32,7 +32,7 @@ Contexto: comparacion_territorial = lista de filas de services.panel_territorial
           <td class="text-end">{{ fila.total }}</td>
           <td class="text-end">{{ fila.abiertos }}</td>
           <td class="text-end">
-            {% if fila.vencidos %}<span class="badge text-bg-danger">{{ fila.vencidos }}</span>{% else %}0{% endif %}
+            {% if fila.vencidos %}<span class="badge badge-rojo">{{ fila.vencidos }}</span>{% else %}0{% endif %}
           </td>
           <td class="text-end">{% if fila.pct_en_plazo is not None %}{{ fila.pct_en_plazo }} %{% else %}<span class="text-secondary">—</span>{% endif %}</td>
           <td class="text-end">{% if fila.dias_respuesta is not None %}{{ fila.dias_respuesta }}{% else %}<span class="text-secondary">—</span>{% endif %}</td>

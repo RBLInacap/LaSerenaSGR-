@@ -387,6 +387,18 @@ class Cargo(models.Model):
         verbose_name='Prefijo de códigos de evidencia',
         help_text='2 a 6 letras o números (p. ej. ORC, COM, SOC). Vacío = código de la delegación.',
     )
+    # Descriptor de funciones de las delegaciones (2026).
+    ve_equipo = models.BooleanField(
+        default=False,
+        verbose_name='Ve el informe de su equipo',
+        help_text='Gestión y Planificación: informa al delegado las fortalezas y debilidades '
+                  'de cada colaborador en la matriz.',
+    )
+    gestiona_organizaciones = models.BooleanField(
+        default=False,
+        verbose_name='Gestiona el registro de organizaciones',
+        help_text='Organizaciones Comunitarias: responsable del registro de organizaciones (OROC).',
+    )
 
     class Meta:
         verbose_name = "Cargo"
@@ -859,6 +871,8 @@ class Solicitante(models.Model):
         ('DIRIGENTE', 'Dirigente Social'),
         ('INSTITUCION', 'Junta de Vecinos / Organización'),
         ('INTERNO', 'Unidad Interna Municipal'),
+        # Nuevo Requerimientos oct. 2026: lo que pide el delegado es «otra gestión» y no suma.
+        ('DELEGADO', 'Delegado municipal (otra gestión, no suma puntaje)'),
     ]
 
     run = models.CharField(max_length=20, unique=True, null=True, blank=True, validators=[validate_chilean_rut])
@@ -966,7 +980,14 @@ class PeriodoMedicion(models.Model):
         help_text='Avance mínimo respecto a la meta proporcional esperada para clasificar en ámbar.',
     )
     umbral_colectivo = models.FloatField(default=80.0, help_text="Umbral mínimo colectivo (%)")
-    tope_cumplimiento = models.FloatField(default=150.0, verbose_name='Tope Cumplimiento (%)')
+    # Nuevo Requerimientos oct. 2026: cumplido el 120 % de un ítem, el puntaje no sube más.
+    tope_cumplimiento = models.FloatField(default=120.0, verbose_name='Tope Cumplimiento (%)')
+    # Nuevo Requerimientos oct. 2026: el ingreso diario no puede superar 7 actividades.
+    max_actividades_diarias = models.PositiveSmallIntegerField(
+        default=7,
+        verbose_name='Máximo de actividades por día',
+        help_text='Actividades que un funcionario puede ingresar con una misma fecha. 0 = sin límite.',
+    )
     version_de_parametro = models.CharField(max_length=50, default="1.0", verbose_name='Versión de Parámetro')
     version_cierre = models.CharField(max_length=50, blank=True, default='')
     cerrado_en = models.DateTimeField(null=True, blank=True)
@@ -1005,6 +1026,7 @@ class PeriodoMedicion(models.Model):
                     'umbral_semaforo_ambar',
                     'umbral_colectivo',
                     'tope_cumplimiento',
+                    'max_actividades_diarias',
                     'version_de_parametro',
                 )
                 if any(
@@ -1203,6 +1225,14 @@ class TipoActividad(models.Model):
     nombre = models.CharField(max_length=100)
     descripcion = models.TextField(blank=True, default='')
     activo = models.BooleanField(default=True)
+    # Nuevo Requerimientos oct. 2026: las gestiones previas (correos, coordinaciones,
+    # invitaciones) no dan punto; el punto se da cuando se realiza la acción.
+    suma_puntaje = models.BooleanField(
+        default=True,
+        verbose_name='Suma puntaje',
+        help_text='Desmarcar en gestiones previas (correos, coordinaciones, invitaciones): '
+                  'se registran como «otra gestión» y no suman a la matriz.',
+    )
 
     class Meta:
         ordering = ['area__nombre', 'nombre']
@@ -1682,6 +1712,17 @@ class Actividad(models.Model):
     longitud = models.FloatField(blank=True, null=True)
 
     compromiso_agenda = models.ForeignKey('CompromisoAgenda', on_delete=models.SET_NULL, null=True, blank=True, related_name='actividades_derivadas')
+    # Descriptor (Apoyo Administrativo): el registro de atenciones sirve para llamar
+    # después de forma preventiva; la llamada queda ligada a la atención original.
+    actividad_origen = models.ForeignKey(
+        'self',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='seguimientos',
+        verbose_name='Atención de origen',
+        help_text='Atención que origina esta llamada o seguimiento preventivo.',
+    )
 
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -1787,6 +1828,13 @@ class Actividad(models.Model):
     @property
     def fechaActividad(self):
         return self.fecha_actividad
+
+    @property
+    def motivos_sin_puntaje(self):
+        """Nuevo Requerimientos oct. 2026: por qué la actividad no suma (vacío si suma)."""
+        from sgr_app.services.reglas_matriz import motivos_sin_puntaje
+
+        return motivos_sin_puntaje(self)
 
     @property
     def solicitudProblema(self):
@@ -2311,6 +2359,15 @@ def ruta_archivo_evidencia(instance, filename):
     return f'evidencias/{carpeta}/{hoy:%Y}/{hoy:%m}/{filename}'
 
 
+def ruta_respaldo_ajuste(instance, filename):
+    """Respaldos formales de felicitaciones y reclamos, por delegación y mes."""
+    funcionario = getattr(instance, 'funcionario', None)
+    delegacion = getattr(funcionario, 'delegacion', None) if funcionario else None
+    carpeta = ''.join(c for c in (getattr(delegacion, 'codigo', '') or 'SGR').upper() if c.isalnum()) or 'SGR'
+    hoy = timezone.localdate()
+    return f'respaldos_ajustes/{carpeta}/{hoy:%Y}/{hoy:%m}/{filename}'
+
+
 def prefijo_codigo_evidencia(actividad):
     """Prefijo del código verificador: el del cargo del funcionario o el de la delegación."""
     if not actividad:
@@ -2828,6 +2885,19 @@ class ConceptoAjuste(models.Model):
         verbose_name='Máximo por funcionario y período',
         help_text='Vacío = sin límite. Ej.: felicitaciones, máximo 3 por trimestre.',
     )
+    # Nuevo Requerimientos oct. 2026 (felicitaciones): respaldo formal, recibidas por
+    # el delegado o en la delegación, e informadas por el delegado.
+    requiere_respaldo = models.BooleanField(
+        default=False,
+        verbose_name='Exige respaldo formal',
+        help_text='Pide adjuntar el respaldo (carta, correo, acta) e indicar que se recibió '
+                  'por el delegado o en la delegación.',
+    )
+    informa_delegado = models.BooleanField(
+        default=False,
+        verbose_name='Lo informa el delegado',
+        help_text='Solo el delegado de la delegación del funcionario (o el Administrador) lo registra.',
+    )
     activo = models.BooleanField(default=True)
 
     class Meta:
@@ -2878,6 +2948,27 @@ class AjusteIncentivo(models.Model):
     # del motivo; ahora el motivo original queda intacto (migración 0049).
     observacion_decision = models.TextField(blank=True, default='', verbose_name='Observación de la decisión')
 
+    # Nuevo Requerimientos oct. 2026: una felicitación vale solo si el usuario la
+    # entrega al delegado o en la delegación, con respaldo formal. La que llega
+    # al funcionario por mensaje no es válida.
+    class CanalRecepcion(models.TextChoices):
+        DELEGADO = 'DELEGADO', 'Recibida directamente por el delegado'
+        DELEGACION = 'DELEGACION', 'Ingresada formalmente en la delegación (carta, libro, oficina de partes)'
+
+    canal_recepcion = models.CharField(
+        max_length=12,
+        choices=CanalRecepcion.choices,
+        blank=True,
+        default='',
+        verbose_name='Cómo se recibió',
+    )
+    respaldo = models.FileField(
+        upload_to=ruta_respaldo_ajuste,
+        blank=True,
+        null=True,
+        verbose_name='Respaldo formal',
+    )
+
     class Meta:
         verbose_name = 'Ajuste de Incentivo / Penalización'
         verbose_name_plural = 'Ajustes de Incentivos / Penalizaciones'
@@ -2895,6 +2986,39 @@ class AjusteIncentivo(models.Model):
         if self.concepto_id:
             return self.concepto.naturaleza == ConceptoAjuste.Naturaleza.NEGATIVO
         return self.tipo in {'PENALIZACION', 'DESCUENTO'}
+
+    def _validar_reglas_concepto(self):
+        """Reglas de felicitaciones del Nuevo Requerimientos (octubre 2026)."""
+        concepto = self.concepto
+        errores = {}
+        if concepto.requiere_respaldo:
+            if not self.respaldo:
+                errores['respaldo'] = (
+                    f'«{concepto.nombre}» exige adjuntar el respaldo formal '
+                    '(carta, correo o acta recibida en la delegación).'
+                )
+            if self.canal_recepcion not in self.CanalRecepcion.values:
+                errores['canal_recepcion'] = (
+                    'Indica cómo se recibió: solo valen las entregadas al delegado o '
+                    'ingresadas en la delegación (no las enviadas al funcionario por mensaje).'
+                )
+        if concepto.informa_delegado:
+            registra = self.registrado_por if self.registrado_por_id else None
+            funcionario = self.funcionario if self.funcionario_id else None
+            es_admin = bool(registra and (registra.is_superuser or registra.es_admin()))
+            es_su_delegado = bool(
+                registra
+                and funcionario
+                and registra.es_delegado
+                and registra.delegacion_id
+                and registra.delegacion_id == funcionario.delegacion_id
+            )
+            if not (es_admin or es_su_delegado):
+                errores['concepto'] = (
+                    f'«{concepto.nombre}» la informa el delegado de la delegación del funcionario.'
+                )
+        if errores:
+            raise ValidationError(errores)
 
     # Nombres del diagrama de clases (UML); las columnas usan snake_case.
     @property
@@ -2995,6 +3119,8 @@ class AjusteIncentivo(models.Model):
             ).first()
             if concepto:
                 self.concepto = concepto
+        if self.concepto_id and self._state.adding:
+            self._validar_reglas_concepto()
         maximo = self.concepto.maximo_por_periodo if self.concepto_id else None
         if maximo and self.funcionario_id and self.periodo_id:
             registrados = AjusteIncentivo.objects.filter(
@@ -3014,6 +3140,101 @@ class AjusteIncentivo(models.Model):
 
 
 # =============================================================================
+# AUSENCIAS (Nuevo Requerimientos oct. 2026)
+# =============================================================================
+class AusenciaFuncionario(models.Model):
+    """
+    Días libres, vacaciones, días administrativos y licencias.
+
+    Los ingresa el delegado en la pestaña del semáforo para ajustar las metas:
+    los días de ausencia se descuentan de los días del período del funcionario.
+    No se borran: se anulan con motivo.
+    """
+
+    class Tipo(models.TextChoices):
+        DIA_LIBRE = 'DIA_LIBRE', 'Día libre'
+        VACACIONES = 'VACACIONES', 'Vacaciones'
+        ADMINISTRATIVO = 'ADMINISTRATIVO', 'Día administrativo'
+        LICENCIA = 'LICENCIA', 'Licencia médica'
+        # Matriz Excel (hoja SEMÁFORO): también descuenta emergencias y compensatorios.
+        EMERGENCIA = 'EMERGENCIA', 'Emergencia'
+        COMPENSATORIO = 'COMPENSATORIO', 'Día compensatorio'
+
+    funcionario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='ausencias', verbose_name='Funcionario',
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices, verbose_name='Tipo de ausencia')
+    fecha_inicio = models.DateField(verbose_name='Desde')
+    fecha_termino = models.DateField(verbose_name='Hasta')
+    observacion = models.CharField(max_length=255, blank=True, default='', verbose_name='Observación')
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='ausencias_registradas',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+    anulada = models.BooleanField(default=False)
+    anulada_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='ausencias_anuladas',
+    )
+    anulada_en = models.DateTimeField(null=True, blank=True)
+    motivo_anulacion = models.TextField(blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Ausencia de funcionario'
+        verbose_name_plural = 'Ausencias de funcionarios'
+        ordering = ['-fecha_inicio', '-pk']
+
+    def __str__(self):
+        return f'{self.get_tipo_display()} de {self.funcionario} ({self.fecha_inicio:%d/%m/%Y} - {self.fecha_termino:%d/%m/%Y})'
+
+    @property
+    def dias(self):
+        return (self.fecha_termino - self.fecha_inicio).days + 1
+
+    def clean(self):
+        super().clean()
+        if self.fecha_inicio and self.fecha_termino and self.fecha_termino < self.fecha_inicio:
+            raise ValidationError({'fecha_termino': 'La fecha de término no puede ser anterior al inicio.'})
+        if not (self.fecha_inicio and self.fecha_termino and self.funcionario_id):
+            return
+        if PeriodoMedicion.objects.filter(
+            cerrado=True,
+            fecha_inicio__lte=self.fecha_termino,
+            fecha_termino__gte=self.fecha_inicio,
+        ).exists():
+            raise ValidationError(
+                'La ausencia cae en un período cerrado: sus metas ya no se pueden ajustar.'
+            )
+        traslapes = type(self).objects.filter(
+            funcionario_id=self.funcionario_id,
+            anulada=False,
+            fecha_inicio__lte=self.fecha_termino,
+            fecha_termino__gte=self.fecha_inicio,
+        )
+        if self.pk:
+            traslapes = traslapes.exclude(pk=self.pk)
+        if traslapes.exists():
+            raise ValidationError('El funcionario ya tiene una ausencia registrada en esas fechas.')
+
+    def anular(self, usuario, motivo):
+        motivo = (motivo or '').strip()
+        if not motivo:
+            raise ValidationError({'motivo_anulacion': 'Indica el motivo de la anulación.'})
+        if self.anulada:
+            raise ValidationError('La ausencia ya está anulada.')
+        if PeriodoMedicion.objects.filter(
+            cerrado=True,
+            fecha_inicio__lte=self.fecha_termino,
+            fecha_termino__gte=self.fecha_inicio,
+        ).exists():
+            raise ValidationError('La ausencia cae en un período cerrado y no se puede anular.')
+        self.anulada = True
+        self.anulada_por = usuario
+        self.anulada_en = timezone.now()
+        self.motivo_anulacion = motivo
+        self.save(update_fields=['anulada', 'anulada_por', 'anulada_en', 'motivo_anulacion'])
+
+
+# =============================================================================
 # CASOS SOCIALES
 # =============================================================================
 class CasoSocial(models.Model):
@@ -3029,6 +3250,9 @@ class CasoSocial(models.Model):
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='casos_sociales')
     fecha_apertura = models.DateField(default=timezone.localdate)
     cerrado = models.BooleanField(default=False)
+    # Matriz Excel (hojas G SOC): fecha de entrega del informe social, para medir
+    # los tiempos de respuesta entre ingreso, visita, informe y beneficio.
+    fecha_entrega_informe = models.DateField(null=True, blank=True, verbose_name='Entrega del informe social')
 
     def clean(self):
         super().clean()
@@ -3126,6 +3350,33 @@ class CasoSocial(models.Model):
 
     registrarAtencion = registrar_atencion
 
+    def _fecha_etapa(self, etapa, campo):
+        atencion = next((a for a in self.atenciones.all() if a.etapa == etapa), None)
+        return getattr(atencion, campo, None) if atencion else None
+
+    @property
+    def tiempos_respuesta(self):
+        """
+        Días entre cada hito del caso (columnas DIF de las hojas G SOC del Excel):
+        ingreso → visita programada → visita → informe → beneficio, y el total.
+        """
+        ingreso = self.fecha_apertura
+        programada = self._fecha_etapa(1, 'fecha_visita_programada')
+        visita = self._fecha_etapa(2, 'fecha_visita')
+        informe = self.fecha_entrega_informe
+        beneficio = self._fecha_etapa(3, 'fecha_entrega_beneficio')
+
+        def dias(desde, hasta):
+            return (hasta - desde).days if desde and hasta else None
+
+        return [
+            {'clave': 'ingreso_programada', 'nombre': 'Ingreso → visita programada', 'dias': dias(ingreso, programada)},
+            {'clave': 'programada_visita', 'nombre': 'Visita programada → realizada', 'dias': dias(programada, visita)},
+            {'clave': 'visita_informe', 'nombre': 'Visita → informe', 'dias': dias(visita, informe)},
+            {'clave': 'informe_beneficio', 'nombre': 'Informe → beneficio', 'dias': dias(informe, beneficio)},
+            {'clave': 'ingreso_beneficio', 'nombre': 'Ingreso → beneficio (total)', 'dias': dias(ingreso, beneficio)},
+        ]
+
     def cambiar_estado(self, cerrar: bool) -> bool:
         self.cerrado = cerrar
         self.save(update_fields=['cerrado'])
@@ -3139,6 +3390,33 @@ class CasoSocial(models.Model):
 
     def __str__(self):
         return f"Caso Social {self.codigo_caso} - {self.persona_anonimizada}"
+
+
+class DevolucionInformeSocial(models.Model):
+    """
+    Devolución (reingreso) del informe social para corregirlo. La matriz Excel
+    registra hasta 3 devoluciones por caso e informa las de 1.ª y 2.ª vez.
+    """
+
+    MAXIMO_POR_CASO = 3
+
+    caso = models.ForeignKey(CasoSocial, on_delete=models.PROTECT, related_name='devoluciones_informe')
+    numero = models.PositiveSmallIntegerField(verbose_name='N° de devolución')
+    fecha = models.DateField(default=timezone.localdate, verbose_name='Fecha de devolución')
+    motivo = models.TextField(verbose_name='Motivo')
+    registrado_por = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='devoluciones_informe')
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['caso', 'numero']
+        verbose_name = 'Devolución de informe social'
+        verbose_name_plural = 'Devoluciones de informes sociales'
+        constraints = [
+            models.UniqueConstraint(fields=['caso', 'numero'], name='uniq_devolucion_informe_numero'),
+        ]
+
+    def __str__(self):
+        return f'Devolución {self.numero} del caso {self.caso.codigo_caso}'
 
 
 class AtencionSocial(models.Model):
@@ -3464,6 +3742,7 @@ class ReglaAlerta(models.Model):
         EVIDENCIA_PENDIENTE = 'EVIDENCIA_PENDIENTE', 'Evidencias pendientes'
         RENDIMIENTO_BAJO = 'RENDIMIENTO_BAJO', 'Rendimiento bajo'
         INACTIVIDAD = 'INACTIVIDAD', 'Inactividad'
+        REGISTRO_SOLO_PUNTAJE = 'REGISTRO_SOLO_PUNTAJE', 'Registro solo para cumplir'
 
     DESTINATARIOS = (
         ('FUNCIONARIO', 'Funcionario'),
@@ -3543,9 +3822,40 @@ class AlertaRevisada(models.Model):
 # hoja y la fila de origen, de modo que una nueva importación actualiza el mismo
 # registro en vez de duplicarlo. Por normativa no se eliminan.
 class OrganizacionComunitaria(models.Model):
-    """Organización comunitaria (JJVV, clubes, comités) del registro municipal."""
+    """Organización comunitaria (JJVV, clubes, comités) del registro municipal.
+
+    Nuevo Requerimientos oct. 2026 y descriptor de funciones: se distinguen las
+    organizaciones territoriales (juntas de vecinos) de las funcionales, y se
+    lleva su vigencia o cierre (leyes 19.418 y 20.500). No se borran.
+    """
+
+    class Tipo(models.TextChoices):
+        JUNTA_VECINOS = 'JUNTA_VECINOS', 'Junta de vecinos (territorial)'
+        ADULTO_MAYOR = 'ADULTO_MAYOR', 'Club de adulto mayor'
+        DEPORTIVA = 'DEPORTIVA', 'Organización deportiva'
+        CENTRO_MADRES = 'CENTRO_MADRES', 'Centro de madres'
+        CENTRO_CULTURAL = 'CENTRO_CULTURAL', 'Centro cultural'
+        AGRUPACION_JUVENIL = 'AGRUPACION_JUVENIL', 'Agrupación juvenil'
+        COMITE = 'COMITE', 'Comité de vecinos, de allegados o de seguridad'
+        OTRA_FUNCIONAL = 'OTRA_FUNCIONAL', 'Otra organización funcional'
+
+    class Estado(models.TextChoices):
+        VIGENTE = 'VIGENTE', 'Vigente'
+        INACTIVA = 'INACTIVA', 'Inactiva'
+        CERRADA = 'CERRADA', 'Cerrada'
 
     nombre = models.CharField(max_length=255, verbose_name="Organización")
+    tipo = models.CharField(
+        max_length=20, choices=Tipo.choices, default=Tipo.JUNTA_VECINOS, verbose_name='Tipo de organización',
+    )
+    estado = models.CharField(
+        max_length=10, choices=Estado.choices, default=Estado.VIGENTE, verbose_name='Estado',
+    )
+    motivo_estado = models.TextField(blank=True, default='', verbose_name='Motivo del último cambio de estado')
+    estado_actualizado_en = models.DateTimeField(null=True, blank=True)
+    vigencia_directiva_hasta = models.DateField(
+        null=True, blank=True, verbose_name='Directiva vigente hasta',
+    )
     domicilio_legal = models.CharField(max_length=255, blank=True, default='')
     territorio = models.CharField(max_length=50, blank=True, default='', verbose_name="Territorio / Delegación (planilla)")
     delegacion = models.ForeignKey(
@@ -3557,7 +3867,10 @@ class OrganizacionComunitaria(models.Model):
     numero_registro_pj = models.CharField(max_length=30, blank=True, default='', verbose_name="N° Registro P.J.")
     fecha_inscripcion_registro = models.DateField(null=True, blank=True)
     registro_dir = models.CharField(max_length=30, blank=True, default='', verbose_name="Reg. Dir. N°")
-    fila_origen = models.PositiveIntegerField(unique=True, help_text="Fila de la planilla JJVV de la que proviene.")
+    fila_origen = models.PositiveIntegerField(
+        unique=True, null=True, blank=True,
+        help_text="Fila de la planilla JJVV de la que proviene (vacío si se registró en el sistema).",
+    )
     observacion_importacion = models.TextField(
         blank=True, default='',
         help_text="Valores de la planilla que no se pudieron convertir a número o fecha.",
@@ -3571,6 +3884,32 @@ class OrganizacionComunitaria(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    @property
+    def es_funcional(self):
+        return self.tipo != self.Tipo.JUNTA_VECINOS
+
+    @property
+    def directiva_vencida(self):
+        return bool(self.vigencia_directiva_hasta and self.vigencia_directiva_hasta < timezone.localdate())
+
+    @staticmethod
+    def inferir_tipo(nombre):
+        """Tipo probable según el nombre de la planilla (se puede corregir después)."""
+        texto = (nombre or '').upper()
+        reglas = (
+            (('JUNTA DE VECINOS', 'JUNTA VECINAL', 'JJVV', 'J.V.'), 'JUNTA_VECINOS'),
+            (('ADULTO MAYOR', 'ADULTOS MAYORES', 'TERCERA EDAD'), 'ADULTO_MAYOR'),
+            (('DEPORTIV', 'FUTBOL', 'FÚTBOL'), 'DEPORTIVA'),
+            (('CENTRO DE MADRES', 'CEMA'), 'CENTRO_MADRES'),
+            (('CULTURAL', 'FOLCL', 'FOLKL'), 'CENTRO_CULTURAL'),
+            (('JUVENIL', 'JOVENES', 'JÓVENES'), 'AGRUPACION_JUVENIL'),
+            (('COMITE', 'COMITÉ'), 'COMITE'),
+        )
+        for claves, tipo in reglas:
+            if any(clave in texto for clave in claves):
+                return tipo
+        return 'JUNTA_VECINOS'
 
 
 class RegistroTuboTrabajo(models.Model):
@@ -3610,10 +3949,40 @@ class RegistroTuboTrabajo(models.Model):
 
 
 class CartaSeguimiento(models.Model):
-    """Carta recibida y su seguimiento, según las hojas de cartas de la matriz SGR."""
+    """Carta recibida y su seguimiento (hoja «TUBO CARTAS» de la matriz SGR).
 
-    hoja = models.CharField(max_length=50)
-    fila_origen = models.PositiveIntegerField()
+    Puede venir de la planilla (hoja y fila de origen) o registrarse en el
+    sistema. Los valores de «para», «estado» y «pronunciamiento» son los de las
+    listas del Excel. No se borra: se cierra con estado «Finalizada» o «No aplica».
+    """
+
+    class Para(models.TextChoices):
+        ALCALDESA = 'Alcaldesa', 'Alcaldesa'
+        DELEGADO = 'Delegado', 'Delegado'
+        OTRO = 'Otro', 'Otro'
+
+    class Estado(models.TextChoices):
+        EN_PROCESO = 'EN PROCESO', 'En proceso'
+        APROBADA = 'APROBADA', 'Aprobada'
+        FINALIZADA = 'FINALIZADA', 'Finalizada'
+        NO_APLICA = 'NO APLICA', 'No aplica'
+
+    class Pronunciamiento(models.TextChoices):
+        GABINETE = 'GABINETE', 'Gabinete'
+        DELEGADO = 'DELEGADO', 'Delegado'
+        ALCALDESA = 'ALCALDESA', 'Alcaldesa'
+        NO_APLICA = 'NO APLICA', 'No aplica'
+
+    hoja = models.CharField(max_length=50, blank=True, default='')
+    fila_origen = models.PositiveIntegerField(null=True, blank=True)
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='cartas', verbose_name='Delegación',
+    )
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='cartas_registradas',
+    )
+    registrado_en = models.DateTimeField(null=True, blank=True)
     fecha = models.DateField(null=True, blank=True)
     numero = models.CharField(max_length=30, blank=True, default='', verbose_name="N°")
     para = models.CharField(max_length=150, blank=True, default='')
@@ -3638,7 +4007,11 @@ class CartaSeguimiento(models.Model):
         ]
 
     def __str__(self):
-        return f"Carta {self.numero or self.fila_origen} - {self.remite}"
+        return f"Carta {self.numero or self.fila_origen or self.pk} - {self.remite}"
+
+    @property
+    def abierta(self):
+        return (self.estado or '').upper() not in (self.Estado.FINALIZADA, self.Estado.NO_APLICA)
 
 
 # =============================================================================
@@ -3950,3 +4323,259 @@ class ElementoCatastro(models.Model):
             partes.append(self.territorio)
         partes.append(f'criticidad {self.get_nivel_criticidad_display().lower()}')
         return ' · '.join(p for p in partes if p)
+
+
+# =============================================================================
+# REGALOS NIÑOS (hoja «REGALOS NIÑOS» de la matriz SGR)
+# =============================================================================
+def normalizar_rut_menor(valor):
+    """RUT del menor en formato único 12.345.678-K.
+
+    El formulario municipal pide anteponer un cero si el RUT tiene menos de 8
+    dígitos (01234567-8); aquí se aceptan ambas formas, con o sin puntos.
+    """
+    texto = (valor or '').strip().replace('.', '').replace(' ', '').upper()
+    if '-' not in texto and len(texto) >= 2:
+        texto = f'{texto[:-1]}-{texto[-1]}'
+    cuerpo, _, dv = texto.partition('-')
+    cuerpo = cuerpo.lstrip('0')
+    return normalize_chilean_rut(f'{cuerpo}-{dv}')
+
+
+class CampanaRegalos(models.Model):
+    """Actividad de entrega de regalos a niños y niñas (Navidad, Día del Niño, Aniversario)."""
+
+    class Tipo(models.TextChoices):
+        NAVIDAD = 'NAVIDAD', 'Navidad'
+        DIA_NINO = 'DIA_NINO', 'Día del Niño'
+        ANIVERSARIO = 'ANIVERSARIO', 'Aniversario'
+
+    nombre = models.CharField(max_length=150, unique=True, verbose_name='Nombre')
+    tipo = models.CharField(max_length=15, choices=Tipo.choices, verbose_name='Tipo de actividad')
+    anio = models.PositiveSmallIntegerField(verbose_name='Año')
+    fecha_cierre_inscripcion = models.DateField(
+        null=True, blank=True, verbose_name='Cierre de inscripciones',
+        help_text='Desde el día siguiente no se aceptan nuevas inscripciones.',
+    )
+    activa = models.BooleanField(default=True, verbose_name='Activa')
+    creada_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='campanas_regalos_creadas',
+    )
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-anio', 'tipo', 'nombre']
+        verbose_name = 'Campaña de regalos'
+        verbose_name_plural = 'Campañas de regalos'
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def inscripcion_abierta(self):
+        return bool(
+            self.activa
+            and (not self.fecha_cierre_inscripcion or timezone.localdate() <= self.fecha_cierre_inscripcion)
+        )
+
+
+class InscripcionRegalo(models.Model):
+    """
+    Niño o niña inscrito en una campaña de regalos.
+
+    Regla del curso: al elegir la unidad municipal, la inscripción queda a nombre
+    del delegado municipal de esa delegación (lo asigna el sistema). Un mismo
+    RUT no puede inscribirse dos veces en la misma campaña, aunque lo intente
+    otra delegación: el sistema indica quién lo inscribió. No se borra: se anula.
+    """
+
+    class OtraUnidad(models.TextChoices):
+        GABINETE = 'GABINETE', 'Gabinete'
+        DIDECO = 'DIDECO', 'DIDECO'
+        FAMILIA = 'FAMILIA', 'Departamento de la Familia'
+        OTRA = 'OTRA', 'Otra unidad'
+
+    class RangoEdad(models.TextChoices):
+        R0_2 = '0-2', '0 a 2 años'
+        R3_5 = '3-5', '3 a 5 años'
+        R6_8 = '6-8', '6 a 8 años'
+        R9_10 = '9-10', '9 a 10 años'
+        OTRO = 'OTRO', 'Otra edad'
+
+    class Genero(models.TextChoices):
+        MASCULINO = 'M', 'Masculino'
+        FEMENINO = 'F', 'Femenino'
+
+    class Estado(models.TextChoices):
+        INSCRITO = 'INSCRITO', 'Inscrito'
+        ENTREGADO = 'ENTREGADO', 'Regalo entregado'
+        ANULADO = 'ANULADO', 'Anulado'
+
+    campana = models.ForeignKey(
+        CampanaRegalos, on_delete=models.PROTECT, related_name='inscripciones', verbose_name='Campaña',
+    )
+    # Unidad municipal que ingresa la solicitud: una delegación u otra unidad.
+    delegacion = models.ForeignKey(
+        Delegacion, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='inscripciones_regalos', verbose_name='Delegación',
+    )
+    otra_unidad = models.CharField(
+        max_length=10, choices=OtraUnidad.choices, blank=True, default='', verbose_name='Otra unidad municipal',
+    )
+    otra_unidad_detalle = models.CharField(max_length=100, blank=True, default='', verbose_name='¿Cuál unidad?')
+    # A nombre de quién queda la inscripción: el delegado de la delegación elegida
+    # (o quien registra, si la unidad no es una delegación).
+    inscrito_a_nombre_de = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='inscripciones_regalos_a_su_nombre',
+        verbose_name='Inscrito a nombre de',
+    )
+    nombre_menor = models.CharField(max_length=150, verbose_name='Nombre del menor')
+    rut_menor = models.CharField(max_length=15, verbose_name='RUT del menor')
+    # Igual al RUT mientras la inscripción no esté anulada; NULL si se anula. La
+    # restricción única sobre este campo impide duplicados también en MySQL.
+    rut_vigente = models.CharField(max_length=15, null=True, blank=True, editable=False)
+    rango_edad = models.CharField(max_length=5, choices=RangoEdad.choices, verbose_name='Rango de edad')
+    edad_otra = models.CharField(max_length=30, blank=True, default='', verbose_name='Edad (si es otra)')
+    genero = models.CharField(max_length=1, choices=Genero.choices, verbose_name='Género')
+    folio_rsh = models.CharField(max_length=20, verbose_name='N° de folio de la cartola RSH')
+    tramo_rsh = models.PositiveSmallIntegerField(verbose_name='Tramo RSH (%)')
+    organizacion = models.ForeignKey(
+        'OrganizacionComunitaria', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='inscripciones_regalos', verbose_name='JJ.VV. u organización (registro)',
+    )
+    organizacion_texto = models.CharField(
+        max_length=255, blank=True, default='', verbose_name='JJ.VV. u organización que solicita',
+    )
+    telefono_contacto = models.CharField(
+        max_length=15, validators=[validate_chilean_phone], verbose_name='Teléfono de contacto',
+    )
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.INSCRITO)
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='inscripciones_regalos_registradas',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+    entregado_en = models.DateTimeField(null=True, blank=True)
+    entregado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='regalos_entregados',
+    )
+    anulado_en = models.DateTimeField(null=True, blank=True)
+    anulado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='inscripciones_regalos_anuladas',
+    )
+    motivo_anulacion = models.TextField(blank=True, default='')
+
+    class Meta:
+        ordering = ['-registrado_en', '-pk']
+        verbose_name = 'Inscripción de regalo'
+        verbose_name_plural = 'Inscripciones de regalos'
+        constraints = [
+            models.UniqueConstraint(fields=['campana', 'rut_vigente'], name='uniq_regalo_rut_por_campana'),
+        ]
+
+    def __str__(self):
+        return f'{self.nombre_menor} ({self.campana})'
+
+    @property
+    def unidad_nombre(self):
+        if self.delegacion_id:
+            return self.delegacion.nombre
+        if self.otra_unidad == self.OtraUnidad.OTRA and self.otra_unidad_detalle:
+            return self.otra_unidad_detalle
+        return self.get_otra_unidad_display()
+
+    @property
+    def organizacion_nombre(self):
+        return self.organizacion.nombre if self.organizacion_id else self.organizacion_texto
+
+    @staticmethod
+    def delegado_de(delegacion):
+        return (
+            Usuario.objects.filter(rol=Usuario.Rol.DELEGADO, delegacion=delegacion, is_active=True)
+            .order_by('pk').first()
+        )
+
+    def asignar_responsable(self, registrante):
+        """La inscripción queda a nombre del delegado de la unidad elegida."""
+        if self.delegacion_id:
+            delegado = self.delegado_de(self.delegacion)
+            if not delegado:
+                raise ValidationError({
+                    'delegacion': f'La {self.delegacion.nombre} no tiene un delegado activo: '
+                                  'regístralo antes de inscribir.',
+                })
+            self.inscrito_a_nombre_de = delegado
+        else:
+            self.inscrito_a_nombre_de = registrante
+
+    def inscripcion_existente(self):
+        if not self.campana_id or not self.rut_menor:
+            return None
+        return (
+            type(self).objects.filter(campana_id=self.campana_id, rut_vigente=self.rut_menor)
+            .exclude(pk=self.pk)
+            .select_related('delegacion', 'inscrito_a_nombre_de')
+            .first()
+        )
+
+    def clean(self):
+        super().clean()
+        errores = {}
+        try:
+            self.rut_menor = normalizar_rut_menor(self.rut_menor)
+        except ValidationError as error:
+            errores['rut_menor'] = error.messages
+        if self.telefono_contacto:
+            try:
+                self.telefono_contacto = normalize_chilean_phone(self.telefono_contacto)
+            except ValidationError as error:
+                errores['telefono_contacto'] = error.messages
+        if bool(self.delegacion_id) == bool(self.otra_unidad):
+            errores['delegacion'] = 'Elige una delegación u otra unidad municipal (solo una).'
+        if self.otra_unidad == self.OtraUnidad.OTRA and not self.otra_unidad_detalle.strip():
+            errores['otra_unidad_detalle'] = 'Indica cuál es la otra unidad.'
+        if self.rango_edad == self.RangoEdad.OTRO and not self.edad_otra.strip():
+            errores['edad_otra'] = 'Indica la edad.'
+        if self.tramo_rsh is not None and not 0 <= self.tramo_rsh <= 100:
+            errores['tramo_rsh'] = 'El tramo RSH es un porcentaje entre 0 y 100.'
+        if not (self.organizacion_id or self.organizacion_texto.strip()):
+            errores['organizacion_texto'] = 'Indica la JJ.VV. u organización que solicita.'
+        if self._state.adding and self.campana_id and not self.campana.inscripcion_abierta:
+            errores['campana'] = 'La inscripción de esta campaña está cerrada.'
+        if 'rut_menor' not in errores and self.estado != self.Estado.ANULADO:
+            existente = self.inscripcion_existente()
+            if existente:
+                delegado = existente.inscrito_a_nombre_de
+                errores['rut_menor'] = (
+                    f'RUT ya ingresado por {existente.unidad_nombre} '
+                    f'(a nombre de {delegado.get_full_name() or delegado.username}) '
+                    f'el {timezone.localtime(existente.registrado_en):%d/%m/%Y}.'
+                )
+        if errores:
+            raise ValidationError(errores)
+
+    def save(self, *args, **kwargs):
+        self.rut_vigente = None if self.estado == self.Estado.ANULADO else self.rut_menor
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'estado' in update_fields:
+            kwargs['update_fields'] = list(set(update_fields) | {'rut_vigente'})
+        super().save(*args, **kwargs)
+
+    def anular(self, usuario, motivo):
+        motivo = (motivo or '').strip()
+        if not motivo:
+            raise ValidationError('Indica el motivo de la anulación.')
+        if self.estado == self.Estado.ANULADO:
+            raise ValidationError('La inscripción ya está anulada.')
+        self.estado = self.Estado.ANULADO
+        self.anulado_en = timezone.now()
+        self.anulado_por = usuario
+        self.motivo_anulacion = motivo
+        self.save(update_fields=['estado', 'anulado_en', 'anulado_por', 'motivo_anulacion'])
+
+    def marcar_entregado(self, usuario):
+        if self.estado != self.Estado.INSCRITO:
+            raise ValidationError('Solo se registra la entrega de una inscripción vigente.')
+        self.estado = self.Estado.ENTREGADO
+        self.entregado_en = timezone.now()
+        self.entregado_por = usuario
+        self.save(update_fields=['estado', 'entregado_en', 'entregado_por'])

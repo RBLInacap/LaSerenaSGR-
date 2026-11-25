@@ -1,36 +1,34 @@
 {% extends "base.html" %}
+{% load sgr_formato %}
 {% block title %}Auditoría | Matriz SGR{% endblock %}
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <div class="d-flex align-items-center gap-2 mb-1">
-      <span class="badge bg-white text-danger text-uppercase fw-bold">Seguridad & Trazabilidad</span>
-      <span class="text-white-50 small">Control de Integridad y Trazabilidad Municipal</span>
-    </div>
-    <h1 class="h3 fw-black mb-0 text-white">Registro Inmutable de Auditoría</h1>
-    <small class="text-white-50">Historial detallado de todas las operaciones críticas: usuario, acción, fecha, valores anteriores y nuevos.</small>
+    <span class="sgr-antetitulo">Administración</span>
+    <h1>Auditoría</h1>
+    <p class="text-white-50 mb-0">Registro inmutable de las operaciones críticas: quién, qué, cuándo y los valores antes y después del cambio.</p>
   </div>
   <form method="get" class="card card-body border-0 shadow-sm">
     <div class="row g-2 align-items-end">
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-md-6 col-xl">
         <label class="form-label" for="auditoria-q">Buscar</label>
         <input id="auditoria-q" class="form-control" type="search" name="q" value="{{ filtro_q }}" placeholder="Usuario, entidad o identificador">
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-md-3 col-xl">
         <label class="form-label" for="auditoria-entidad">Entidad</label>
         <select id="auditoria-entidad" class="form-select" name="entidad">
           <option value="">Todas</option>
           {% for opcion in entidades_auditoria %}<option value="{{ opcion }}" {% if filtro_entidad == opcion %}selected{% endif %}>{{ opcion }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-md-3 col-xl">
         <label class="form-label" for="auditoria-accion">Acción</label>
         <select id="auditoria-accion" class="form-select" name="accion">
           <option value="">Todas</option>
-          {% for opcion in acciones_auditoria %}<option value="{{ opcion }}" {% if filtro_accion == opcion %}selected{% endif %}>{{ opcion }}</option>{% endfor %}
+          {% for opcion in acciones_auditoria %}<option value="{{ opcion }}" {% if filtro_accion == opcion %}selected{% endif %}>{{ opcion|accion_legible }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-md-6 col-xl">
         <label class="form-label" for="auditoria-funcionario">Usuario</label>
         <select id="auditoria-funcionario" class="form-select" name="funcionario">
           <option value="">Todos</option>
@@ -39,52 +37,54 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-md-3 col-xl">
         <label class="form-label" for="auditoria-desde">Desde</label>
         <input id="auditoria-desde" class="form-control" type="date" name="fecha_desde" value="{{ filtro_fecha_desde }}">
       </div>
-      <div class="col-6 col-md-2">
+      <div class="col-6 col-md-3 col-xl">
         <label class="form-label" for="auditoria-hasta">Hasta</label>
         <input id="auditoria-hasta" class="form-control" type="date" name="fecha_hasta" value="{{ filtro_fecha_hasta }}">
       </div>
-      <div class="col-12 col-md-1"><button class="btn btn-danger w-100" type="submit">Filtrar</button></div>
+      <div class="col-12 col-xl-auto"><button class="btn btn-danger w-100" type="submit">Filtrar</button></div>
     </div>
   </form>
   <div class="card border-0 shadow-sm overflow-hidden">
     <div class="table-responsive">
-      <table class="table table-dark table-hover align-middle mb-0 small">
-        <thead class="text-secondary text-uppercase border-secondary" style="font-size: 0.75rem;">
+      <table class="table table-hover align-middle mb-0 small">
+        <caption class="visually-hidden">Registros de auditoría</caption>
+        <thead>
           <tr>
-            <th class="ps-3">Fecha y Hora</th>
+            <th scope="col">Fecha y hora</th>
             <th>Usuario</th>
             <th>Acción</th>
             <th>Entidad</th>
-            <th>ID Registro</th>
-            <th>Detalles de Cambio</th>
-            <th class="pe-3">IP Origen</th>
+            <th scope="col">Registro</th>
+            <th>Detalle del cambio</th>
+            <th scope="col">IP de origen</th>
           </tr>
         </thead>
         <tbody>
           {% for r in registros %}
             <tr>
-              <td class="ps-3 text-secondary font-monospace">{{ r.fecha_auditoria|date:"d/m/Y H:i:s" }}</td>
-              <td class="fw-bold text-light">
+              <td class="text-secondary text-nowrap">{{ r.fecha_auditoria|date:"d/m/Y H:i:s" }}</td>
+              <td class="fw-semibold">
                 {% if r.funcionario %}{{ r.funcionario.get_full_name|default:r.funcionario.username }}
                 {% elif r.usuario %}{{ r.usuario.get_full_name|default:r.usuario.username }}
                 {% else %}Sistema{% endif %}
               </td>
               <td>
-                <span class="badge {% if r.accion == 'CREAR' %}bg-success{% elif r.accion == 'VALIDAR_EVIDENCIA' %}bg-light text-dark border{% elif r.accion == 'CAMBIO_ESTADO' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
-                  {{ r.accion }}
-                </span>
+                <span class="badge {{ r.accion|tono_accion }}" title="Código: {{ r.accion }}" data-codigo="{{ r.accion }}">{{ r.accion|accion_legible }}</span>
               </td>
-              <td class="text-light">{{ r.entidad }}</td>
-              <td class="font-monospace text-warning">#{{ r.identificador_registro }}</td>
-              <td class="text-secondary font-monospace" style="font-size: 0.7rem;">
-                {% if r.valor_anterior %}Ant: {{ r.valor_anterior }} | {% endif %}
-                Nuevo: {{ r.valor_nuevo }}
+              <td>{{ r.entidad }}</td>
+              <td class="text-secondary">#{{ r.identificador_registro }}</td>
+              <td class="text-secondary" style="min-width: 260px;">
+                {% with antes=r.valor_anterior|pares_auditoria despues=r.valor_nuevo|pares_auditoria %}
+                  {% if antes %}<div><span class="fw-semibold text-dark">Antes:</span> {% for campo, valor in antes %}{% if campo %}{{ campo }}: {% endif %}{{ valor }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+                  {% if despues %}<div><span class="fw-semibold text-dark">{% if antes %}Después{% else %}Datos{% endif %}:</span> {% for campo, valor in despues %}{% if campo %}{{ campo }}: {% endif %}{{ valor }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+                  {% if not antes and not despues %}—{% endif %}
+                {% endwith %}
               </td>
-              <td class="pe-3 text-secondary">{{ r.ip_origen|default:"—" }}</td>
+              <td class="text-secondary">{{ r.ip_origen|default:"—" }}</td>
             </tr>
           {% empty %}
             <tr>

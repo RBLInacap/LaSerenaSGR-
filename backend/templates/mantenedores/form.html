@@ -2,12 +2,13 @@
 {% block title %}{{ title }} | Matriz SGR{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-12 col-xl-8">
+<div class="sgr-contenedor-form">
+  <div>
+    <header class="sgr-encabezado">
+      <span class="sgr-antetitulo">Administración · Mantenedores</span>
+      <h1>{{ title }}</h1>
+    </header>
     <section class="card shadow-sm border-0">
-      <div class="card-header bg-white p-4">
-        <h1 class="h4 mb-0">{{ title }}</h1>
-      </div>
       <div class="card-body p-4">
         <form method="post" novalidate>
           {% csrf_token %}

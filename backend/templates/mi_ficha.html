@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Mi Ficha Personal | Matriz SGR{% endblock %}
+{% block title %}Mi cuenta | Matriz SGR{% endblock %}
 
 {% block content %}
-<div class="container py-4" style="max-width: 760px;">
-  <div class="mb-4">
-    <span class="badge text-bg-danger mb-2">Cuenta personal</span>
-    <h1 class="h2 fw-bold mb-1">Mi ficha personal</h1>
-    <p class="text-secondary mb-0">Actualiza tus datos de contacto y, si lo necesitas, cambia tu contraseña.</p>
-  </div>
+<div class="sgr-contenedor-form">
+  <header class="sgr-encabezado">
+    <span class="sgr-antetitulo">Cuenta</span>
+    <h1>Mi cuenta</h1>
+    <p>Actualiza tus datos de contacto y, si lo necesitas, cambia tu contraseña.</p>
+  </header>
 
   {% if messages %}
     {% for message in messages %}

@@ -3,11 +3,11 @@
 
 {% block content %}
 <div class="d-flex flex-column gap-4">
-  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase align-self-start">Administración SGR</span>
-    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ title }}</h1>
-    <p class="text-white-50 mb-0">Los ítems vigentes de cada cargo y período deben sumar exactamente 100%.</p>
-  </section>
+  <header class="sgr-encabezado mb-0">
+    <span class="sgr-antetitulo">Administración · Mantenedores</span>
+    <h1>{{ title }}</h1>
+    <p>Los ítems vigentes de cada cargo y período deben sumar exactamente 100%.</p>
+  </header>
 
   {% if messages %}
     {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>{% endfor %}

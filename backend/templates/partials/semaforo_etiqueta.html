@@ -1,0 +1,5 @@
+{% comment %}
+Semáforo como punto de color + texto (sin etiqueta rellena), para no llenar las tablas de rojo.
+Recibe `valor`: 'VERDE', 'AMBAR' o cualquier otro valor (= Rojo).
+{% endcomment %}
+<span class="sgr-semaforo">{% if valor == 'VERDE' %}<span class="sgr-punto sgr-punto-verde" aria-hidden="true"></span>Verde{% elif valor == 'AMBAR' %}<span class="sgr-punto sgr-punto-ambar" aria-hidden="true"></span>Ámbar{% else %}<span class="sgr-punto sgr-punto-rojo" aria-hidden="true"></span>Rojo{% endif %}</span>

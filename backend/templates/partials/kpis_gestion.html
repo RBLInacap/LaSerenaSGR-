@@ -1,0 +1,37 @@
+{% comment %}
+Cifras principales del seguimiento de gestión (paneles del coordinador, delegado y administrador).
+Una cifra solo se pinta de color cuando requiere atención (por ejemplo, vencidos > 0).
+{% endcomment %}
+<div class="row g-3">
+  <div class="col-6 col-xl-3">
+    <div class="card sgr-kpi shadow-sm">
+      <span class="sgr-kpi-etiqueta">Cumplimiento promedio</span>
+      <span class="sgr-kpi-valor">{{ promedio_ponderado }}%</span>
+      <span class="sgr-kpi-detalle">
+        Meta a hoy: {{ comunal.meta_esperada_pct|default:0 }}%
+        {% if ayuda_meta %}{% include "partials/ayuda.html" with texto=ayuda_meta %}{% endif %}
+        {% if semaforo_promedio %}<span class="ms-1">{% include "partials/semaforo_etiqueta.html" with valor=semaforo_promedio %}</span>{% endif %}
+      </span>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sgr-kpi shadow-sm">
+      <span class="sgr-kpi-etiqueta">Funcionarios activos</span>
+      <span class="sgr-kpi-valor">{{ total_funcionarios }}</span>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sgr-kpi shadow-sm {% if total_pendientes_check %}sgr-kpi-atencion{% endif %}">
+      <span class="sgr-kpi-etiqueta">Evidencias pendientes</span>
+      <span class="sgr-kpi-valor">{{ total_pendientes_check }}</span>
+      {% if total_pendientes_check %}<a class="sgr-kpi-detalle" href="{% url 'web_verificacion' %}">Ir a validar</a>{% endif %}
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="card sgr-kpi shadow-sm {% if total_vencidos %}sgr-kpi-alerta{% endif %}">
+      <span class="sgr-kpi-etiqueta">Compromisos vencidos</span>
+      <span class="sgr-kpi-valor">{{ total_vencidos }}</span>
+      <span class="sgr-kpi-detalle">En el tubo de trabajo</span>
+    </div>
+  </div>
+</div>

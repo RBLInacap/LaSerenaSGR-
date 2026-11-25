@@ -1313,6 +1313,7 @@ class CasoSocialViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, viewsets.Mo
     serializer_class = CasoSocialSerializer
 
     def get_queryset(self):
+        _negar_consulta(self.request.user, 'los casos sociales')
         qs = CasoSocial.objects.all().prefetch_related('atenciones')
         if self.request.user.es_funcionario:
             return qs.none()
@@ -1326,6 +1327,7 @@ class AtencionSocialViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, viewset
     serializer_class = AtencionSocialSerializer
 
     def get_queryset(self):
+        _negar_consulta(self.request.user, 'las atenciones sociales')
         qs = AtencionSocial.objects.all()
         if self.request.user.es_funcionario:
             return qs.none()
@@ -1396,6 +1398,12 @@ class PaginacionConsulta(PageNumberPagination):
     page_size = 50
     page_size_query_param = 'page_size'
     max_page_size = 500
+
+
+def _negar_consulta(user, recurso):
+    """Mismo criterio que la web: el Usuario de consulta no ve estos datos personales."""
+    if user.es_consulta:
+        raise DRFPermissionDenied(f'El usuario de consulta no tiene acceso a {recurso}.')
 
 
 def _limitado_a_delegacion(user):
@@ -1475,6 +1483,10 @@ class OrganizacionComunitariaViewSet(viewsets.ReadOnlyModelViewSet):
         qs = _buscar(qs, params.get('q'), ['nombre', 'domicilio_legal'])
         if params.get('territorio'):
             qs = qs.filter(territorio=params['territorio'])
+        if params.get('tipo'):
+            qs = qs.filter(tipo=params['tipo'])
+        if params.get('estado'):
+            qs = qs.filter(estado=params['estado'])
         if params.get('delegacion', '').isdecimal():
             qs = qs.filter(delegacion_id=params['delegacion'])
         return qs
@@ -1497,16 +1509,20 @@ class RegistroTuboTrabajoViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class CartaSeguimientoViewSet(viewsets.ReadOnlyModelViewSet):
-    """Cartas del Excel. Sin delegación asociada: solo perfiles sin límite territorial.
-    Filtros: `?q=`, `?hoja=`, `?estado=`."""
-    queryset = CartaSeguimiento.objects.order_by('hoja', 'fila_origen')
+    """Cartas de Oficina de Partes, con el mismo alcance que la pantalla «Cartas»:
+    cada delegación ve las suyas y la coordinación todas (también las importadas sin
+    delegación). El Usuario de consulta no tiene acceso. Filtros: `?q=`, `?hoja=`, `?estado=`."""
+    queryset = CartaSeguimiento.objects.order_by('hoja', 'fila_origen', 'pk')
     serializer_class = CartaSeguimientoSerializer
     pagination_class = PaginacionConsulta
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        if _limitado_a_delegacion(self.request.user):
-            return qs.none()
+        from sgr_app.cartas_views import _cartas_visibles, puede_usar_cartas
+
+        user = self.request.user
+        if not puede_usar_cartas(user):
+            raise DRFPermissionDenied('Tu perfil no tiene acceso a las cartas.')
+        qs = _cartas_visibles(user).order_by('hoja', 'fila_origen', 'pk')
         params = self.request.query_params
         qs = _buscar(qs, params.get('q'), ['remite', 'para', 'actividad_tema', 'observacion'])
         for campo in ('hoja', 'estado'):

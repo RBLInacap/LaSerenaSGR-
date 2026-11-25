@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Cartas de Oficina de Partes | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="sgr-antetitulo">Comunidad · Oficina de Partes</span>
+    <h1>Cartas de Oficina de Partes</h1>
+    <p class="text-white-50 mb-0">Registro y seguimiento de las cartas recibidas por la delegación: encargado, estado, pronunciamiento y derivación.</p>
+  </section>
+
+  <section class="row g-2 text-center" aria-label="Cartas por estado">
+    {% for etiqueta, total in resumen %}
+      <div class="col-6 col-md"><div class="card p-3 shadow-sm border-0 h-100"><span class="small text-secondary">{{ etiqueta }}</span><strong class="fs-4">{{ total }}</strong></div></div>
+    {% endfor %}
+    <div class="col-6 col-md"><div class="card p-3 shadow-sm border-0 h-100"><span class="small text-secondary">Total</span><strong class="fs-4">{{ total }}</strong></div></div>
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-column flex-lg-row justify-content-between gap-3">
+      <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
+        <label class="visually-hidden" for="filtro-q">Buscar</label>
+        <input id="filtro-q" name="q" value="{{ filtros.q }}" class="form-control w-auto" placeholder="Remitente, tema o N°">
+        <label class="visually-hidden" for="filtro-estado">Estado</label>
+        <select id="filtro-estado" name="estado" class="form-select w-auto">
+          <option value="">Todos los estados</option>
+          <option value="ABIERTAS" {% if filtros.estado == 'ABIERTAS' %}selected{% endif %}>Abiertas</option>
+          {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        <label class="visually-hidden" for="filtro-para">Para</label>
+        <select id="filtro-para" name="para" class="form-select w-auto">
+          <option value="">Para: todos</option>
+          {% for valor, etiqueta in paras %}<option value="{{ valor }}" {% if filtros.para == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        {% if delegaciones %}
+          <label class="visually-hidden" for="filtro-delegacion">Delegación</label>
+          <select id="filtro-delegacion" name="delegacion" class="form-select w-auto">
+            <option value="">Todas las delegaciones</option>
+            {% for d in delegaciones %}<option value="{{ d.pk }}" {% if filtros.delegacion == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}
+          </select>
+        {% endif %}
+        <button type="submit" class="btn btn-outline-danger">Filtrar</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2 align-items-start">
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv">CSV</a>
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx">Excel</a>
+        <a class="btn btn-danger" href="{% url 'web_carta_crear' %}"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Registrar carta</a>
+      </div>
+    </div>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Cartas en seguimiento">
+      <table class="table table-hover align-middle mb-0 small">
+        <caption class="visually-hidden">Cartas en seguimiento</caption>
+        <thead><tr><th scope="col">Fecha / N°</th><th scope="col">Remite y tema</th><th scope="col">Para</th><th scope="col">Encargado / derivada a</th><th scope="col">Estado</th><th scope="col" class="text-end">Acción</th></tr></thead>
+        <tbody>
+          {% for c in cartas %}
+          <tr>
+            <td>{{ c.fecha|date:"d/m/Y"|default:"—" }}<small class="d-block text-secondary">N° {{ c.numero|default:"—" }}</small>{% if c.delegacion %}<small class="d-block text-secondary">{{ c.delegacion.nombre }}</small>{% endif %}</td>
+            <th scope="row" class="fw-normal"><strong>{{ c.remite }}</strong><div>{{ c.actividad_tema|truncatechars:120 }}</div>{% if c.fecha_actividad %}<small class="text-secondary">Actividad: {{ c.fecha_actividad|date:"d/m/Y" }}</small>{% endif %}</th>
+            <td>{{ c.para|default:"—" }}<small class="d-block text-secondary">Pronunciamiento: {{ c.pronunciamiento|default:"—" }}</small></td>
+            <td>{{ c.encargado_seguimiento|default:"—" }}{% if c.derivada_a %}<small class="d-block text-secondary">→ {{ c.derivada_a }}</small>{% endif %}</td>
+            <td><span class="badge {% if c.abierta %}badge-ambar{% else %}badge-verde{% endif %}">{{ c.estado|default:"Sin estado" }}</span>{% if c.observacion %}<small class="d-block text-secondary">{{ c.observacion|truncatechars:80 }}</small>{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{% url 'web_carta_editar' c.pk %}">Seguimiento</a></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" class="text-center text-secondary py-4">No hay cartas con estos filtros.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

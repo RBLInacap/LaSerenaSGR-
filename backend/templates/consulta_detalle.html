@@ -3,8 +3,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase align-self-start">Consulta #{{ consulta.pk }} · {{ consulta.get_estado_display }}</span>
-    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ consulta.asunto }}</h1>
+    <span class="badge bg-white text-danger align-self-start">Consulta #{{ consulta.pk }} · {{ consulta.get_estado_display }}</span>
+    <h1>{{ consulta.asunto }}</h1>
     <p class="text-white-50 mb-0">
       De {{ consulta.delegacion_origen.nombre|default:"Coordinación" }} para {{ consulta.destino_texto }}
       {% if consulta.referencia %}· Registro relacionado: {{ consulta.referencia }}{% endif %}

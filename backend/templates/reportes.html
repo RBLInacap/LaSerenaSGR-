@@ -4,7 +4,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <h1 class="h3 fw-bold text-white mb-1">Informes operacionales</h1>
+    <span class="sgr-antetitulo">Resultados</span>
+    <h1>Informes operacionales</h1>
     <p class="text-white-50 mb-0">Filtra actividades del período y exporta el resultado visible en CSV.</p>
   </div>
 
@@ -103,7 +104,7 @@
         <tbody>
           {% for actividad in pagina %}
             <tr>
-              <td>{{ actividad.pk }}<small class="d-block text-secondary font-monospace">{{ actividad.codigo_registro }}</small></td>
+              <td>{{ actividad.pk }}<small class="d-block text-secondary">{{ actividad.codigo_registro }}</small></td>
               <td>{{ actividad.fecha_actividad|date:"d/m/Y" }}</td>
               <td>{{ actividad.funcionario.get_full_name|default:actividad.funcionario.username }}</td>
               <td>{{ actividad.delegacion.nombre }}</td>

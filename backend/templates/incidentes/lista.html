@@ -5,8 +5,8 @@
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
       <div>
-        <span class="badge bg-white text-danger text-uppercase fw-bold mb-1">Ley 21.663 · Ciberseguridad</span>
-        <h1 class="h3 fw-black mb-0 text-white">Incidentes de seguridad</h1>
+        <span class="sgr-antetitulo">Administración · Ley 21.663</span>
+        <h1>Incidentes de seguridad</h1>
         <small class="text-white-50">Registro, seguimiento y plazos de reporte al CSIRT Nacional (alerta temprana 3 h · actualización 72 h · informe final 15 días).</small>
       </div>
       {% if puede_gestionar %}<a href="{% url 'web_incidente_crear' %}" class="btn btn-light fw-semibold"><i class="bi bi-plus-lg"></i> Registrar incidente</a>{% endif %}
@@ -27,7 +27,7 @@
           <tbody>
           {% for incidente in incidentes %}
             <tr>
-              <td class="font-monospace">{{ incidente.codigo }}</td>
+              <td class="">{{ incidente.codigo }}</td>
               <td>{{ incidente.titulo }}<small class="d-block text-secondary">{{ incidente.get_categoria_display }}</small></td>
               <td>{{ incidente.get_severidad_display }}</td>
               <td>{{ incidente.get_estado_display }}</td>
@@ -63,7 +63,7 @@
               <td class="text-nowrap">{{ evento.creado_en|date:"d/m/Y H:i" }}</td>
               <td>{{ evento.get_tipo_display }}</td>
               <td class="small">{{ evento.detalle }}</td>
-              <td class="font-monospace small">{{ evento.ip_origen|default:"-" }}</td>
+              <td class="small">{{ evento.ip_origen|default:"-" }}</td>
               <td>{% if puede_gestionar %}<a href="{% url 'web_incidente_crear' %}?evento={{ evento.pk }}" class="btn btn-outline-secondary btn-sm text-nowrap">Crear incidente</a>{% endif %}</td>
             </tr>
           {% endfor %}

@@ -1,0 +1,84 @@
+{% comment %}
+Tabla única por delegación (paneles del Administrador y del Coordinador).
+Fila principal: lo que se revisa de una mirada. "Detalle" despliega el resto:
+equipo, ingresos y gestión territorial (antes era una segunda tabla aparte).
+Contexto: filas_delegaciones (web_dashboard); mostrar_consolidado=True agrega el total comunal.
+{% endcomment %}
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0 small sgr-tabla-panel">
+    <caption class="visually-hidden">Semáforo, pendientes y gestión territorial por delegación</caption>
+    <thead>
+      <tr>
+        <th scope="col">Delegación</th>
+        <th scope="col" class="text-center">Avance real</th>
+        <th scope="col" class="text-center">Semáforo</th>
+        <th scope="col" class="text-center">Evidencias pendientes</th>
+        <th scope="col" class="text-center">Compromisos vencidos</th>
+        <th scope="col" class="text-end"><span class="visually-hidden">Detalle</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for del in filas_delegaciones %}
+      <tr>
+        <th scope="row" class="fw-semibold">{{ del.nombre }} <small class="text-secondary fw-normal">{{ del.codigo }}</small></th>
+        <td class="text-center fw-semibold">{{ del.promedio_ponderado_pct }}%</td>
+        <td class="text-center">{% include "partials/semaforo_etiqueta.html" with valor=del.semaforo_delegacion %}</td>
+        <td class="text-center">{% if del.evidencias_pendientes_check %}<span class="text-warning fw-semibold">{{ del.evidencias_pendientes_check }}</span>{% else %}<span class="sgr-cero">0</span>{% endif %}</td>
+        <td class="text-center">{% if del.compromisos.vencidos %}<span class="text-danger fw-semibold">{{ del.compromisos.vencidos }}</span>{% else %}<span class="sgr-cero">0</span>{% endif %}</td>
+        <td class="text-end">
+          <button type="button" class="btn btn-sm sgr-detalle-boton collapsed" data-bs-toggle="collapse"
+                  data-bs-target="#detalle-del-{{ del.delegacion_id }}" aria-expanded="false" aria-controls="detalle-del-{{ del.delegacion_id }}">
+            Detalle<span class="visually-hidden"> de {{ del.nombre }}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i>
+          </button>
+        </td>
+      </tr>
+      <tr class="collapse sgr-fila-detalle" id="detalle-del-{{ del.delegacion_id }}">
+        <td colspan="6">
+          <div class="sgr-detalle-grupos">
+            <div>
+              <p class="sgr-detalle-titulo">Equipo</p>
+              <dl class="sgr-detalle-grid">
+                {% if del.responsable %}<div><dt>Responsable</dt><dd>{{ del.responsable }}</dd></div>{% endif %}
+                <div><dt>Funcionarios por color</dt><dd class="text-nowrap">
+                  <span class="sgr-punto sgr-punto-verde" aria-hidden="true"></span>{{ del.distribucion_semaforo.verde }}
+                  <span class="sgr-punto sgr-punto-ambar ms-2" aria-hidden="true"></span>{{ del.distribucion_semaforo.ambar }}
+                  <span class="sgr-punto sgr-punto-rojo ms-2" aria-hidden="true"></span>{{ del.distribucion_semaforo.rojo }}
+                  <span class="visually-hidden">(verde, ámbar y rojo)</span>
+                </dd></div>
+                {% if del.equipo.total_integrantes %}<div><dt>Puntaje del equipo</dt><dd>{% if del.equipo.equilibrado %}Equilibrado{% else %}Desequilibrado{% endif %} · diferencia {{ del.equipo.brecha_pp }} pp</dd></div>{% endif %}
+                <div><dt>Último ingreso</dt><dd>
+                  {% if del.ultimo_ingreso %}{{ del.ultimo_ingreso|date:"d/m/Y" }}{% if del.dias_pasados_ultimo_ingreso == 0 %} · hoy{% elif del.dias_pasados_ultimo_ingreso != None %} · <span class="{% if del.dias_pasados_ultimo_ingreso > 2 %}text-warning{% endif %}">hace {{ del.dias_pasados_ultimo_ingreso }} d</span>{% endif %}{% else %}<span class="sgr-cero">Sin ingresos</span>{% endif %}
+                </dd></div>
+                <div><dt>Ingresos</dt><dd>{{ del.total_ingresos }} <span class="text-secondary fw-normal">({{ del.promedio_ingresos_diarios }}/día)</span></dd></div>
+              </dl>
+            </div>
+            {% if del.territorial %}
+            <div>
+              <p class="sgr-detalle-titulo">Gestión territorial</p>
+              <dl class="sgr-detalle-grid">
+                <div><dt>Solicitudes atendidas</dt><dd>{{ del.territorial.solicitudes }}</dd></div>
+                <div><dt>Compromisos</dt><dd>{{ del.territorial.total }} <span class="text-secondary fw-normal">({{ del.territorial.abiertos }} abiertos)</span></dd></div>
+                <div><dt>Resueltos en plazo</dt><dd>{% if del.territorial.pct_en_plazo is not None %}{{ del.territorial.pct_en_plazo }} %{% else %}<span class="sgr-cero">—</span>{% endif %}</dd></div>
+                <div><dt>Días promedio de respuesta</dt><dd>{% if del.territorial.dias_respuesta is not None %}{{ del.territorial.dias_respuesta }}{% else %}<span class="sgr-cero">—</span>{% endif %}</dd></div>
+              </dl>
+            </div>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="text-center text-secondary py-4">No hay datos disponibles para este período.</td></tr>
+      {% endfor %}
+    </tbody>
+    {% if mostrar_consolidado and comunal %}
+    <tfoot>
+      <tr class="fw-semibold">
+        <th scope="row">Consolidado comunal</th>
+        <td class="text-center">{{ comunal.promedio_comunal_pct }}%</td>
+        <td class="text-center">{% include "partials/semaforo_etiqueta.html" with valor=comunal.semaforo_comunal %}</td>
+        <td colspan="3"></td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+</div>

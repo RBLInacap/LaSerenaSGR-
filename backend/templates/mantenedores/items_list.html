@@ -4,8 +4,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="badge bg-white text-danger text-uppercase align-self-start">Administración SGR</span>
-    <h1 class="h3 fw-bold text-white mt-2 mb-0">{{ title }}</h1>
+    <span class="sgr-antetitulo">Administración · Mantenedores</span>
+    <h1>{{ title }}</h1>
     <p class="text-white-50 mb-0">La configuración se aplica al conjunto completo de un cargo y período; los ítems vigentes deben sumar exactamente 100%.</p>
   </section>
 
@@ -146,7 +146,7 @@
                     </div>
                     <div class="col-12 col-md-3 d-flex gap-2">
                       <button type="submit" name="action" value="guardar_catalogo" class="btn btn-sm btn-outline-secondary">Guardar</button>
-                      <button type="submit" name="action" value="desactivar_catalogo" class="btn btn-sm btn-outline-danger">Desactivar</button>
+                      <button type="submit" name="action" value="desactivar_catalogo" class="btn btn-sm sgr-btn-baja">Desactivar</button>
                     </div>
                   </form>
                   {% endif %}

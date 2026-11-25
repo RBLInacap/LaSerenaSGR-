@@ -1,0 +1,5 @@
+{% comment %}
+Ícono ⓘ con la explicación en un tooltip (al pasar el mouse, al enfocar con teclado o al tocar).
+Recibe `texto`. El lector de pantalla lee el mismo texto en la etiqueta del botón.
+{% endcomment %}
+<button type="button" class="sgr-ayuda" data-bs-toggle="tooltip" data-bs-title="{{ texto }}" aria-label="Más información: {{ texto }}"><i class="bi bi-info-circle" aria-hidden="true"></i></button>

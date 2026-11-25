@@ -8,7 +8,7 @@ from django.db.models import Count, Exists, OuterRef, Q
 from django.urls import reverse
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib import messages
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.dateparse import parse_date
 from datetime import date, datetime, timedelta
 import re
@@ -34,6 +34,7 @@ from sgr_app.forms import (
     AjusteIncentivoForm,
     ActividadTerrenoForm,
     AtencionSocialForm,
+    AusenciaFuncionarioForm,
     CasoSocialForm,
     CompromisoAgendaForm,
     ComentarioTextoForm,
@@ -57,7 +58,7 @@ from sgr_app.services.panel_territorial import (
     proximos_vencimientos,
 )
 from sgr_app.models import (
-    AjusteIncentivo, ConceptoAjuste, Delegacion, Cargo, Area, Usuario, PeriodoMedicion, ItemMedicion,
+    AjusteIncentivo, AusenciaFuncionario, ConceptoAjuste, DevolucionInformeSocial, Delegacion, Cargo, Area, Usuario, PeriodoMedicion, ItemMedicion,
     Actividad, AtencionSocial, ComentarioActividad, Evidencia, CompromisoAgenda, CasoSocial, Solicitante,
     RegistroAuditoria, ObservacionCompromiso, CatalogoServicio,
     PasswordResetCode, TipoActividad, TipoAtencionSocial, SubatencionSocial,
@@ -73,6 +74,7 @@ from sgr_app.services.alertas import (
 from sgr_app.services.calculos import (
     calcular_dias_periodo,
     calcular_metricas_funcionario,
+    calcular_puntaje_equipo,
     calcular_resumen_delegacion,
     calcular_resumen_comunal,
     determinar_color_semaforo,
@@ -87,6 +89,13 @@ from sgr_app.services.evidencias import (
 from sgr_app.validators import normalize_chilean_phone
 
 from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+from sgr_app.services.reglas_matriz import (
+    errores_reglas_ingreso,
+    fecha_minima_ingreso,
+    indicadores_registro,
+    limite_diario,
+    motivos_registro_sospechoso,
+)
 
 logger_operacion = logging.getLogger('sgr.operacion')
 from sgr_app.services.exportacion import FORMATOS_EXPORTACION, respuesta_exportacion
@@ -406,6 +415,7 @@ def _agrupar_funcionarios_por_cargo(funcionarios):
 
 
 def _puede_gestionar_ajustes(user):
+    """Aprueba o rechaza ajustes: Administrador y Coordinador."""
     return bool(
         user.is_authenticated
         and (
@@ -413,6 +423,16 @@ def _puede_gestionar_ajustes(user):
             or user.es_admin()
             or user.es_coordinador
         )
+    )
+
+
+def _es_delegado_informante(user):
+    """Nuevo Requerimientos oct. 2026: el delegado informa las felicitaciones de su delegación."""
+    return bool(
+        user.is_authenticated
+        and user.es_delegado
+        and user.delegacion_id
+        and not _puede_gestionar_ajustes(user)
     )
 
 
@@ -424,6 +444,8 @@ def _snapshot_ajuste(ajuste):
         'motivo': ajuste.motivo,
         'observacion_decision': ajuste.observacion_decision,
         'valor_porcentaje': ajuste.valor_porcentaje,
+        'canal_recepcion': ajuste.canal_recepcion,
+        'respaldo': ajuste.respaldo.name if ajuste.respaldo else '',
         'estado': ajuste.estado,
         'registrado_por_id': ajuste.registrado_por_id,
         'aprobado_por_id': ajuste.aprobado_por_id,
@@ -437,7 +459,8 @@ def _snapshot_ajuste(ajuste):
 
 @login_required(login_url='web_login')
 def web_ajustes_incentivo(request):
-    if not _puede_gestionar_ajustes(request.user):
+    es_delegado = _es_delegado_informante(request.user)
+    if not (_puede_gestionar_ajustes(request.user) or es_delegado):
         raise PermissionDenied
 
     periodo_actual, _ = get_periodo_trimestre_actual()
@@ -466,8 +489,16 @@ def web_ajustes_incentivo(request):
         is_active=True,
     ).select_related('delegacion', 'cargo').order_by('last_name', 'first_name', 'username')
     conceptos = ConceptoAjuste.objects.filter(activo=True).order_by('nombre')
+    if es_delegado:
+        # El delegado solo informa (p. ej. felicitaciones) para su delegación.
+        funcionarios = funcionarios.filter(delegacion_id=request.user.delegacion_id)
+        conceptos = conceptos.filter(informa_delegado=True)
+    elif not (request.user.is_superuser or request.user.es_admin()):
+        # Lo que informa el delegado no lo registra la coordinación: lo aprueba.
+        conceptos = conceptos.filter(informa_delegado=False)
     ajuste_form = AjusteIncentivoForm(
         request.POST if request.method == 'POST' else None,
+        request.FILES if request.method == 'POST' else None,
         funcionarios=funcionarios,
         conceptos=conceptos,
     )
@@ -486,6 +517,8 @@ def web_ajustes_incentivo(request):
                 tipo=ajuste_form.cleaned_data['concepto'].nombre,
                 motivo=ajuste_form.cleaned_data['motivo'],
                 valor_porcentaje=ajuste_form.cleaned_data['valor_porcentaje'],
+                canal_recepcion=ajuste_form.cleaned_data.get('canal_recepcion') or '',
+                respaldo=ajuste_form.cleaned_data.get('respaldo') or None,
                 estado='PENDIENTE',
             )
             try:
@@ -513,11 +546,14 @@ def web_ajustes_incentivo(request):
                 messages.success(request, 'El ajuste quedó registrado y pendiente de aprobación.')
                 return redirect(f'{reverse("web_ajustes_incentivo")}?periodo={periodo.pk}')
 
+    ajustes_qs = AjusteIncentivo.objects.filter(periodo=periodo) if periodo.pk else AjusteIncentivo.objects.none()
+    if es_delegado:
+        ajustes_qs = ajustes_qs.filter(funcionario__delegacion_id=request.user.delegacion_id)
     ajustes = list(
-        AjusteIncentivo.objects.filter(periodo=periodo)
+        ajustes_qs
         .select_related('funcionario', 'funcionario__delegacion', 'registrado_por', 'aprobado_por')
         .order_by('-fecha_registro', '-pk')
-    ) if periodo.pk else []
+    )
     ajustes_por_id = {}
     for funcionario_id in {ajuste.funcionario_id for ajuste in ajustes}:
         funcionario = next(
@@ -549,6 +585,8 @@ def web_ajustes_incentivo(request):
         'ajuste_form': ajuste_form,
         'ajustes': ajustes,
         'periodo_cerrado': bool(periodo.pk and periodo.cerrado),
+        'puede_decidir': _puede_gestionar_ajustes(request.user),
+        'es_delegado_informante': es_delegado,
     })
 
 
@@ -833,8 +871,10 @@ def web_dashboard(request):
             actividad__funcionario=request.user,
             estado=Evidencia.Estado.PENDIENTE,
         ).count()
+        periodo = get_periodo_activo()
         return render(request, 'dashboard_funcionario.html', {
-            'periodo': get_periodo_activo(),
+            'periodo': periodo,
+            'dias_periodo': calcular_dias_periodo(periodo) if periodo else None,
             'actividades_count': actividades.count(),
             'evidencias_pendientes': evidencias_pendientes,
             'compromisos_count': CompromisoAgenda.objects.filter(
@@ -896,6 +936,11 @@ def web_dashboard(request):
         'periodo': periodo,
         'periodo_configurado': periodo_configurado,
         'periodo_nombre_actual': periodo_nombre_actual,
+        # Mismo cálculo que usa el semáforo; se calcula aparte solo si no hay resumen.
+        'dias_periodo': (
+            comunal['info_tiempo'] if comunal
+            else calcular_dias_periodo(periodo) if periodo else None
+        ),
         'delegaciones': delegaciones,
         'total_delegaciones': delegaciones.count(),
         'delegacion_seleccionada': delegacion_seleccionada,
@@ -917,16 +962,126 @@ def web_dashboard(request):
             context['territorial'] = panel_territorial(periodo, request.user.delegacion)
     else:
         template = 'dashboard_admin.html' if request.user.es_admin() else 'dashboard_coordinador.html'
+        territorial_por_delegacion = {}
         if periodo:
             context['comparacion_territorial'] = comparacion_territorial(
                 periodo, list(Delegacion.objects.filter(activo=True).order_by('nombre')),
             )
+            territorial_por_delegacion = {
+                fila['delegacion'].pk: fila for fila in context['comparacion_territorial']
+            }
+        info_tiempo = comunal['info_tiempo'] if comunal else None
+        if info_tiempo:
+            context['ayuda_meta'] = (
+                f"Avance que se espera al día {info_tiempo['dias_transcurridos']} de "
+                f"{info_tiempo['dias_totales']} del trimestre. El semáforo queda en verde desde "
+                f"{formats.localize(info_tiempo['umbral_verde_dia'])}% y en ámbar desde "
+                f"{formats.localize(info_tiempo['umbral_ambar_dia'])}%."
+            )
+        # Una sola tabla por delegación: el semáforo y, en su detalle, la gestión
+        # territorial. El Administrador ve siempre todas; el filtro solo cambia las cifras.
+        filas = (comunal['delegaciones'] if comunal else []) if request.user.es_admin() else delegaciones_filtradas
+        context['filas_delegaciones'] = [
+            {**fila, 'territorial': territorial_por_delegacion.get(fila['delegacion_id'])}
+            for fila in filas
+        ]
     return render(request, template, context)
+
+def _puede_registrar_ausencias(user):
+    """Nuevo Requerimientos oct. 2026: las ausencias las ingresa el delegado."""
+    return bool(
+        user.is_authenticated
+        and (user.is_superuser or user.es_admin() or (user.es_delegado and user.delegacion_id))
+    )
+
+
+def _funcionarios_para_ausencias(user):
+    funcionarios = Usuario.objects.filter(rol=Usuario.Rol.FUNCIONARIO, is_active=True)
+    if not (user.is_superuser or user.es_admin()):
+        funcionarios = funcionarios.filter(delegacion_id=user.delegacion_id)
+    return funcionarios.select_related('delegacion').order_by('last_name', 'first_name', 'username')
+
+
+def _snapshot_ausencia(ausencia):
+    return {
+        'funcionario_id': ausencia.funcionario_id,
+        'tipo': ausencia.tipo,
+        'fecha_inicio': ausencia.fecha_inicio.isoformat(),
+        'fecha_termino': ausencia.fecha_termino.isoformat(),
+        'observacion': ausencia.observacion,
+        'anulada': ausencia.anulada,
+        'motivo_anulacion': ausencia.motivo_anulacion,
+    }
+
+
+def _auditar_ausencia(request, ausencia, accion, evento, anterior=None):
+    RegistroAuditoria.objects.create(
+        usuario=request.user,
+        funcionario=request.user,
+        evento=evento,
+        accion=accion,
+        entidad='AusenciaFuncionario',
+        identificador=str(ausencia.pk),
+        identificador_registro=str(ausencia.pk),
+        valor_anterior=anterior,
+        valor_nuevo=_snapshot_ausencia(ausencia),
+        ip_origen=obtener_ip_cliente(request) or None,
+    )
+
+
+def _procesar_ausencia(request, funcionarios):
+    """POST de la pestaña de ausencias. Devuelve (redirect | None, formulario)."""
+    destino = f"{reverse('web_semaforo')}#ausencias"
+    if request.POST.get('accion') == 'anular_ausencia':
+        ausencia = get_object_or_404(
+            AusenciaFuncionario.objects.filter(funcionario__in=funcionarios, anulada=False),
+            pk=request.POST.get('ausencia_id'),
+        )
+        anterior = _snapshot_ausencia(ausencia)
+        try:
+            with transaction.atomic():
+                ausencia.anular(request.user, request.POST.get('motivo_anulacion', ''))
+                _auditar_ausencia(request, ausencia, 'ANULAR_AUSENCIA', 'MODIFICACION', anterior)
+        except ValidationError as error:
+            messages.error(request, '; '.join(error.messages))
+        else:
+            messages.success(request, 'Ausencia anulada: las metas del funcionario se recalcularon.')
+        return redirect(destino), None
+
+    form = AusenciaFuncionarioForm(request.POST, funcionarios=funcionarios)
+    form.instance.registrado_por = request.user
+    if form.is_valid():
+        with transaction.atomic():
+            ausencia = form.save()
+            _auditar_ausencia(request, ausencia, 'REGISTRAR_AUSENCIA', 'CREACION')
+        messages.success(
+            request,
+            f'{ausencia.get_tipo_display()} registrada ({ausencia.dias} día(s)): '
+            'las metas del funcionario se ajustaron.',
+        )
+        return redirect(destino), None
+    messages.error(request, 'Revisa los datos de la ausencia.')
+    return None, form
+
 
 def web_semaforo(request):
     if request.user.es_funcionario:
         messages.warning(request, 'El semáforo territorial está disponible para coordinadores y administradores.')
         return redirect('web_dashboard')
+
+    puede_registrar_ausencias = _puede_registrar_ausencias(request.user)
+    funcionarios_ausencias = (
+        _funcionarios_para_ausencias(request.user) if puede_registrar_ausencias else Usuario.objects.none()
+    )
+    ausencia_form = None
+    if request.method == 'POST':
+        if not puede_registrar_ausencias:
+            raise PermissionDenied
+        respuesta, ausencia_form = _procesar_ausencia(request, funcionarios_ausencias)
+        if respuesta:
+            return respuesta
+    if puede_registrar_ausencias and ausencia_form is None:
+        ausencia_form = AusenciaFuncionarioForm(funcionarios=funcionarios_ausencias)
 
     periodo, periodo_configurado = get_periodo_trimestre_actual()
     delegaciones = Delegacion.objects.filter(activo=True)
@@ -968,12 +1123,16 @@ def web_semaforo(request):
         else REGLAS_POR_DEFECTO['INACTIVIDAD']['umbral']
     )
     hoy = timezone.localdate()
+    # REQ-OCT-10: el semáforo marca a quien conviene revisar cómo registra.
+    regla_registro = reglas_vigentes()['REGISTRO_SOLO_PUNTAJE']
 
     funcionarios_semaforo = []
     for d in delegaciones_filtradas:
         for f in d['funcionarios']:
             avance = f['total_ponderado_pct']
-            color = determinar_color_semaforo(avance, meta_esperada_pct, umbral_verde, umbral_ambar)
+            # Nuevo Requerimientos oct. 2026: el objetivo al día descuenta las ausencias.
+            objetivo = f.get('meta_esperada_pct', meta_esperada_pct)
+            color = determinar_color_semaforo(avance, objetivo, umbral_verde, umbral_ambar)
             dias_sin_registro = f.get('dias_sin_ingreso')
             if dias_sin_registro is None and periodo:
                 # Sin registros en el período: se cuenta desde su inicio (igual que CU-37).
@@ -983,11 +1142,23 @@ def web_semaforo(request):
                 'area': f.get('cargo') or 'Gestión Territorial',
                 'responsable': f.get('nombre_completo') or f.get('username'),
                 'delegacion': d.get('nombre') or f.get('delegacion_codigo', 'Central'),
-                'objetivo_al_dia': meta_esperada_pct,
-                'umbral_60': umbral_60_dia,
+                'objetivo_al_dia': objetivo,
+                'umbral_60': (
+                    umbral_60_dia if objetivo == meta_esperada_pct
+                    else round(objetivo * umbral_ambar / 100.0, 2)
+                ),
+                'dias_ausencia': f.get('dias_ausencia', 0),
+                'motivos_registro': (
+                    motivos_registro_sospechoso(
+                        indicadores_registro(Usuario(pk=f['funcionario_id']), hoy),
+                        regla_registro.umbral,
+                    )
+                    if regla_registro.activa and aplica_a(regla_registro, request.user)
+                    else []
+                ),
                 'avance_real': avance,
                 # CU-14 (HU-17): brecha en puntos porcentuales frente al esperado al día.
-                'brecha_pp': round(avance - meta_esperada_pct, 2),
+                'brecha_pp': round(avance - objetivo, 2),
                 'color_semaforo': color,
                 'dias_sin_ingreso': f.get('dias_sin_ingreso'),
                 'ultimo_registro': f.get('ultima_actividad_fecha'),
@@ -1044,7 +1215,22 @@ def web_semaforo(request):
             ],
         )
 
+    ausencias = []
+    if puede_registrar_ausencias and periodo:
+        ausencias = (
+            AusenciaFuncionario.objects.filter(
+                funcionario__in=funcionarios_ausencias,
+                fecha_inicio__lte=periodo.fecha_termino,
+                fecha_termino__gte=periodo.fecha_inicio,
+            )
+            .select_related('funcionario', 'registrado_por', 'anulada_por')
+            .order_by('anulada', '-fecha_inicio', '-pk')
+        )
+
     return render(request, 'semaforo_al_dia.html', {
+        'puede_registrar_ausencias': puede_registrar_ausencias,
+        'ausencia_form': ausencia_form,
+        'ausencias': ausencias,
         'comunal': comunal,
         'periodo': periodo,
         'periodo_configurado': periodo_configurado,
@@ -1223,6 +1409,28 @@ def web_alertas_operativas(request):
                     'motivo': (
                         f"Avance {m['total_ponderado_pct']:.1f}% frente a "
                         f"{m['meta_esperada_pct']:.1f}% esperado."
+                    ),
+                    'responsable': m['nombre_completo'],
+                    'fecha': hoy,
+                    'url': u,
+                },
+            ))
+            # REQ-OCT-10: indicadores de registro en bloque (una alerta por semana).
+            indicadores = indicadores_registro(funcionario, hoy)
+            lunes = hoy - timedelta(days=hoy.weekday())
+            candidatas.append((
+                f'REGISTRO_SOLO_PUNTAJE:funcionario:{funcionario.pk}:semana:{lunes.isoformat()}',
+                'REGISTRO_SOLO_PUNTAJE',
+                lambda regla, ind=indicadores: bool(motivos_registro_sospechoso(ind, regla.umbral)),
+                lambda m=metricas, ind=indicadores, u=url_ficha: {
+                    'tipo': 'REGISTRO_SOLO_PUNTAJE',
+                    'nivel': 'warning',
+                    'titulo': 'Patrón de registro para revisar',
+                    'motivo': (
+                        f"Del {ind['desde']:%d/%m} al {ind['hasta']:%d/%m}: {ind['pct_atrasadas']:.0f} % de "
+                        f"las actividades ({ind['atrasadas']} de {ind['total']}) se ingresó días después "
+                        f"de realizada y {ind['dias_al_maximo']} día(s) llegaron al máximo diario. "
+                        'La matriz debe registrar lo que se hace, a diario.'
                     ),
                     'responsable': m['nombre_completo'],
                     'fecha': hoy,
@@ -1591,7 +1799,8 @@ def web_personal(request):
             fecha_actividad__gte=periodo.fecha_inicio,
             fecha_actividad__lte=periodo.fecha_termino,
         ).select_related(
-            'item_medicion', 'delegacion', 'compromiso_agenda'
+            'item_medicion', 'delegacion', 'compromiso_agenda', 'solicitante', 'tipo_actividad',
+            'actividad_origen',
         ).annotate(
             tiene_evidencia_aprobada=Exists(
                 Evidencia.objects.filter(
@@ -1700,6 +1909,12 @@ def web_personal(request):
         ),
         'metas_configuradas': bool(items_funcionario),
         'hoy': timezone.localdate(),
+        # REQ-OCT-09: el puntaje se ve como de equipo (sin nombres de los demás).
+        'equipo': (
+            calcular_puntaje_equipo(funcionario.delegacion, periodo)
+            if funcionario and funcionario.delegacion_id and items_funcionario
+            else None
+        ),
     })
 
 def web_registrar_solicitante(request):
@@ -1891,6 +2106,29 @@ def web_items_medicion_funcionario(request):
     })
 
 
+DIAS_ATENCIONES_ORIGEN = 60
+
+
+def _atenciones_origen(funcionario):
+    """
+    Descriptor (Apoyo Administrativo): atenciones recientes de la delegación con
+    nombre y teléfono, para ligar la llamada preventiva a la atención original.
+    """
+    if not funcionario or not funcionario.delegacion_id:
+        return Actividad.objects.none()
+    desde = timezone.localdate() - timedelta(days=DIAS_ATENCIONES_ORIGEN)
+    return (
+        Actividad.objects.filter(
+            delegacion_id=funcionario.delegacion_id,
+            anulada=False,
+            fecha_actividad__gte=desde,
+        )
+        .exclude(Q(contacto_telefono__isnull=True) | Q(contacto_telefono=''))
+        .annotate(total_seguimientos=Count('seguimientos', filter=Q(seguimientos__anulada=False)))
+        .order_by('total_seguimientos', '-fecha_actividad', '-pk')
+    )
+
+
 def web_registrar_actividad_personal(request):
     if not request.user.is_authenticated:
         messages.error(request, "Debe iniciar sesión para registrar actividades.")
@@ -1934,7 +2172,9 @@ def web_registrar_actividad_personal(request):
         form.fields['catalogo_servicio_id'].queryset = _servicios_funcionario(
             funcionario,
         )
+        form.fields['actividad_origen_id'].queryset = _atenciones_origen(funcionario)
         return render(request, 'registrar_actividad.html', {
+            'atenciones_origen': form.fields['actividad_origen_id'].queryset[:200],
             'form': form,
             'funcionario': funcionario,
             'funcionarios': funcionarios_disponibles.order_by('last_name', 'first_name'),
@@ -1951,6 +2191,13 @@ def web_registrar_actividad_personal(request):
             'activity_error': {
                 'fecha_futura': 'La fecha de la actividad no puede ser posterior a hoy.',
                 'fecha_invalida': 'La fecha de la actividad no es válida.',
+                'semana_cerrada': (
+                    'La semana de esa fecha ya cerró: lo realizado de lunes a domingo '
+                    'se ingresa a más tardar el lunes siguiente.'
+                ),
+                'limite_diario': (
+                    'Ese día ya tiene el máximo de actividades permitido por funcionario.'
+                ),
                 'fecha_periodo': 'La fecha de actividad debe pertenecer al período del ítem seleccionado.',
                 'fecha_compromiso': 'La fecha del compromiso debe pertenecer al período activo y no ser anterior a la actividad.',
                 'solicitante': 'Selecciona un solicitante registrado.',
@@ -1963,6 +2210,8 @@ def web_registrar_actividad_personal(request):
             }.get(error_code, ''),
             'periodo': periodo,
             'hoy': timezone.localdate(),
+            'fecha_minima_ingreso': fecha_minima_ingreso(),
+            'max_actividades_diarias': limite_diario(periodo),
             'territorios': opciones_territorio(
                 funcionario.delegacion_id if funcionario else None,
             ),
@@ -1993,6 +2242,7 @@ def web_registrar_actividad_personal(request):
             tipo_actividad_queryset=_tipos_actividad_funcionario(funcionario),
             catalogo_queryset=_servicios_funcionario(funcionario),
             periodo=periodo,
+            origen_queryset=_atenciones_origen(funcionario),
         )
         return render_activity_form(
             form,
@@ -2010,6 +2260,8 @@ def web_registrar_actividad_personal(request):
         tipo_actividad_queryset=_tipos_actividad_funcionario(funcionario),
         catalogo_queryset=_servicios_funcionario(funcionario),
         periodo=periodo,
+        funcionario_ejecutor=request.user if request.user.es_funcionario else None,
+        origen_queryset=_atenciones_origen(funcionario),
     )
     form.fields['funcionario_id'].required = not request.user.es_funcionario
     if not form.is_valid():
@@ -2027,6 +2279,10 @@ def web_registrar_actividad_personal(request):
                 date_errors = str(form.errors['fecha_actividad'])
                 if 'posterior a hoy' in date_errors:
                     error_code = 'fecha_futura'
+                elif 'ya cerró' in date_errors:
+                    error_code = 'semana_cerrada'
+                elif 'máximo diario' in date_errors:
+                    error_code = 'limite_diario'
                 elif 'período' in date_errors:
                     error_code = 'fecha_periodo'
                 else:
@@ -2093,6 +2349,7 @@ def web_registrar_actividad_personal(request):
                 direccion=data['direccion'].strip(),
                 latitud=data['latitud'],
                 longitud=data['longitud'],
+                actividad_origen=data.get('actividad_origen_id'),
             )
             evidencias = _guardar_fotos(actividad, fotos, request.user) if fotos else []
 
@@ -3465,10 +3722,14 @@ def web_terreno(request):
         direccion = (request.POST.get('direccion') or '').strip()
         accion = (request.POST.get('accion_ejecutada') or '').strip()
         telefono = (request.POST.get('contacto_telefono') or '').strip()
+        contacto_nombre = (request.POST.get('contacto_nombre') or '').strip()[:150]
         fotos = request.FILES.getlist('fotos')
         validation_errors = []
         if not direccion:
             validation_errors.append(('Dirección', 'Este campo es obligatorio.'))
+        if not contacto_nombre:
+            # Nuevo Requerimientos oct. 2026: sin nombre y teléfono del usuario no hay puntaje.
+            validation_errors.append(('Nombre del usuario', 'Este campo es obligatorio.'))
         if not accion:
             validation_errors.append(('Acción ejecutada', 'Este campo es obligatorio.'))
         if not fotos:
@@ -3508,6 +3769,8 @@ def web_terreno(request):
             validation_errors.append(
                 ('Fecha de actividad', 'Debe pertenecer al período del ítem seleccionado.')
             )
+        for mensaje in errores_reglas_ingreso(request.user, fecha_actividad).values():
+            validation_errors.append(('Fecha de actividad', mensaje))
 
         latitud_raw = request.POST.get('latitud', '').strip()
         longitud_raw = request.POST.get('longitud', '').strip()
@@ -3550,6 +3813,7 @@ def web_terreno(request):
                     delegacion=delegacion,
                     item_medicion=item,
                     fecha_actividad=fecha_actividad,
+                    contacto_nombre=contacto_nombre,
                     contacto_telefono=contacto_telefono,
                     direccion=direccion,
                     latitud=latitud,
@@ -3647,6 +3911,7 @@ def web_casos_sociales(request):
                 item_queryset=_items_medicion_funcionario(user, periodo_activo),
                 periodo=periodo_activo if periodo_activo and periodo_activo.pk else None,
                 delegacion_id=caso.delegacion_id,
+                funcionario=user,
             )
             if form.is_valid():
                 datos = form.cleaned_data
@@ -3669,6 +3934,7 @@ def web_casos_sociales(request):
                             )[:255],
                             accion_ejecutada=f"{datos['detalle']} — Resultado: {datos['resultado']}",
                             contacto_nombre=caso.persona_anonimizada[:150],
+                            contacto_telefono=datos.get('contacto_telefono') or None,
                         )
                         atencion = caso.registrar_atencion(
                             funcionario=user,
@@ -3753,11 +4019,61 @@ def web_casos_sociales(request):
                     request,
                     '; '.join(errores) or 'Completa los datos de la gestión social.',
                 )
+        elif action in ('registrar_informe', 'registrar_devolucion'):
+            # Matriz Excel (G SOC): entrega del informe social y sus devoluciones.
+            caso = get_object_or_404(casos, pk=request.POST.get('caso_id'))
+            fecha_texto = (request.POST.get('fecha') or '').strip()
+            try:
+                fecha_dato = date.fromisoformat(fecha_texto) if fecha_texto else timezone.localdate()
+            except ValueError:
+                fecha_dato = None
+            if fecha_dato is None or fecha_dato > timezone.localdate() or fecha_dato < caso.fecha_apertura:
+                messages.error(request, 'La fecha debe estar entre la apertura del caso y hoy.')
+                return redirect('web_casos_sociales')
+            if action == 'registrar_informe':
+                anterior = caso.fecha_entrega_informe
+                with transaction.atomic():
+                    caso.fecha_entrega_informe = fecha_dato
+                    caso.save(update_fields=['fecha_entrega_informe'])
+                    RegistroAuditoria.objects.create(
+                        usuario=user, funcionario=user, evento='MODIFICACION',
+                        accion='REGISTRAR_ENTREGA_INFORME_SOCIAL', entidad='CasoSocial',
+                        identificador=str(caso.pk), identificador_registro=str(caso.pk),
+                        valor_anterior={'fecha_entrega_informe': anterior.isoformat() if anterior else None},
+                        valor_nuevo={'fecha_entrega_informe': fecha_dato.isoformat()},
+                        ip_origen=obtener_ip_cliente(request) or None,
+                    )
+                messages.success(request, f'Entrega del informe del caso {caso.codigo_caso} registrada.')
+            else:
+                motivo = (request.POST.get('motivo') or '').strip()
+                if not motivo:
+                    messages.error(request, 'Indica el motivo de la devolución del informe.')
+                    return redirect('web_casos_sociales')
+                with transaction.atomic():
+                    caso_bloqueado = CasoSocial.objects.select_for_update().get(pk=caso.pk)
+                    numero = caso_bloqueado.devoluciones_informe.count() + 1
+                    if numero > DevolucionInformeSocial.MAXIMO_POR_CASO:
+                        messages.error(request, 'El caso ya tiene el máximo de 3 devoluciones de informe.')
+                        return redirect('web_casos_sociales')
+                    devolucion = DevolucionInformeSocial.objects.create(
+                        caso=caso_bloqueado, numero=numero, fecha=fecha_dato, motivo=motivo[:2000],
+                        registrado_por=user,
+                    )
+                    RegistroAuditoria.objects.create(
+                        usuario=user, funcionario=user, evento='CREACION',
+                        accion='REGISTRAR_DEVOLUCION_INFORME_SOCIAL', entidad='DevolucionInformeSocial',
+                        identificador=str(devolucion.pk), identificador_registro=str(devolucion.pk),
+                        valor_anterior=None,
+                        valor_nuevo={'caso_id': caso.pk, 'numero': numero, 'fecha': fecha_dato.isoformat()},
+                        ip_origen=obtener_ip_cliente(request) or None,
+                    )
+                messages.success(request, f'Devolución N° {numero} del informe del caso {caso.codigo_caso} registrada.')
+            return redirect('web_casos_sociales')
         else:
             raise PermissionDenied
 
     casos = casos.prefetch_related(
-        'atenciones__actividad__evidencias',
+        'atenciones__actividad__evidencias', 'devoluciones_informe',
     ).select_related('delegacion')
     # SOC-05 (HU-03): estadísticas de atención social; cada gestión cuenta una vez.
     atenciones = AtencionSocial.objects.filter(caso__in=casos)
@@ -3778,6 +4094,21 @@ def web_casos_sociales(request):
             .order_by('-total', 'tipo_atencion')[:12]
         ),
     }
+    # Matriz Excel (G SOC): tiempos de respuesta promedio y devoluciones de informe.
+    tramos = {}
+    for caso_social in casos:
+        for tramo in caso_social.tiempos_respuesta:
+            if tramo['dias'] is not None:
+                tramos.setdefault((tramo['clave'], tramo['nombre']), []).append(tramo['dias'])
+    estadisticas_sociales['tiempos_promedio'] = [
+        {'nombre': nombre, 'promedio': round(sum(valores) / len(valores), 1), 'casos': len(valores)}
+        for (clave, nombre), valores in tramos.items()
+    ]
+    informes = casos.filter(fecha_entrega_informe__isnull=False).count()
+    devoluciones = DevolucionInformeSocial.objects.filter(caso__in=casos)
+    estadisticas_sociales['informes_entregados'] = informes
+    estadisticas_sociales['devueltos_1ra'] = devoluciones.filter(numero=1).count()
+    estadisticas_sociales['devueltos_2da'] = devoluciones.filter(numero=2).count()
     formato = request.GET.get('formato', '').lower()
     if formato in FORMATOS_EXPORTACION:
         etiquetas_validacion = {
@@ -3824,6 +4155,7 @@ def web_casos_sociales(request):
         'puede_crear_casos': True,
         'hoy': timezone.localdate(),
         'estadisticas_sociales': estadisticas_sociales,
+        'max_devoluciones': DevolucionInformeSocial.MAXIMO_POR_CASO,
         'items_medicion': _items_medicion_funcionario(user, periodo_social),
         'territorios': opciones_territorio(user.delegacion_id),
         'areas_apoyo': opciones_area_apoyo(),

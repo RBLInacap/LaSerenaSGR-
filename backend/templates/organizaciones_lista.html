@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Organizaciones comunitarias | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
+    <span class="sgr-antetitulo">Comunidad · Registro OROC</span>
+    <h1>Organizaciones comunitarias</h1>
+    <p class="text-white-50 mb-0">Juntas de vecinos (territoriales) y organizaciones funcionales: clubes de adulto mayor, deportivas, centros de madres, culturales, agrupaciones juveniles y comités. Leyes 19.418 y 20.500.</p>
+  </section>
+
+  <section class="row g-2 text-center" aria-label="Organizaciones vigentes por tipo">
+    {% for etiqueta, total in resumen_tipos %}
+      <div class="col-6 col-md-3"><div class="card p-3 shadow-sm border-0 h-100"><span class="small text-secondary">{{ etiqueta }}</span><strong class="fs-4">{{ total }}</strong></div></div>
+    {% endfor %}
+  </section>
+
+  <section class="d-flex flex-wrap gap-2" aria-label="Organizaciones por estado">
+    {% for etiqueta, total in resumen_estados %}<span class="badge bg-light text-dark border px-3 py-2">{{ etiqueta }}: {{ total }}</span>{% endfor %}
+    {% if directivas_vencidas %}<span class="badge badge-ambar px-3 py-2">{{ directivas_vencidas }} vigente{{ directivas_vencidas|pluralize }} con la directiva vencida</span>{% endif %}
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body d-flex flex-column flex-lg-row justify-content-between gap-3">
+      <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
+        <label class="visually-hidden" for="filtro-q">Buscar</label>
+        <input id="filtro-q" name="q" value="{{ filtros.q }}" class="form-control w-auto" placeholder="Nombre o domicilio">
+        <label class="visually-hidden" for="filtro-clase">Clase</label>
+        <select id="filtro-clase" name="clase" class="form-select w-auto">
+          <option value="">Territoriales y funcionales</option>
+          <option value="territorial" {% if filtros.clase == 'territorial' %}selected{% endif %}>Solo territoriales</option>
+          <option value="funcional" {% if filtros.clase == 'funcional' %}selected{% endif %}>Solo funcionales</option>
+        </select>
+        <label class="visually-hidden" for="filtro-tipo">Tipo</label>
+        <select id="filtro-tipo" name="tipo" class="form-select w-auto">
+          <option value="">Todos los tipos</option>
+          {% for valor, etiqueta in tipos %}<option value="{{ valor }}" {% if filtros.tipo == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        <label class="visually-hidden" for="filtro-estado">Estado</label>
+        <select id="filtro-estado" name="estado" class="form-select w-auto">
+          <option value="todos" {% if not filtros.estado %}selected{% endif %}>Todos los estados</option>
+          {% for valor, etiqueta in estados %}<option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+        </select>
+        {% if delegaciones %}
+          <label class="visually-hidden" for="filtro-delegacion">Delegación</label>
+          <select id="filtro-delegacion" name="delegacion" class="form-select w-auto">
+            <option value="">Todas las delegaciones</option>
+            {% for d in delegaciones %}<option value="{{ d.pk }}" {% if filtros.delegacion == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.nombre }}</option>{% endfor %}
+          </select>
+        {% endif %}
+        <button type="submit" class="btn btn-outline-danger">Filtrar</button>
+      </form>
+      <div class="d-flex flex-wrap gap-2 align-items-start">
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv">CSV</a>
+        <a class="btn btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx">Excel</a>
+        {% if puede_gestionar %}<a class="btn btn-danger" href="{% url 'web_organizacion_crear' %}"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Registrar organización</a>{% endif %}
+      </div>
+    </div>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Organizaciones comunitarias">
+      <table class="table table-hover align-middle mb-0">
+        <caption class="visually-hidden">Organizaciones comunitarias</caption>
+        <thead><tr><th scope="col">Organización</th><th scope="col">Tipo</th><th scope="col">Delegación / territorio</th><th scope="col">Estado</th><th scope="col">Directiva</th>{% if puede_gestionar %}<th scope="col" class="text-end">Acciones</th>{% endif %}</tr></thead>
+        <tbody>
+          {% for o in organizaciones %}
+            <tr>
+              <th scope="row">{{ o.nombre }}{% if o.domicilio_legal %}<div class="small fw-normal text-secondary">{{ o.domicilio_legal }}</div>{% endif %}</th>
+              <td>{{ o.get_tipo_display }}<small class="d-block text-secondary">{% if o.es_funcional %}Funcional{% else %}Territorial{% endif %}</small></td>
+              <td>{{ o.delegacion.nombre|default:"Sin delegación" }}{% if o.territorio %} · {{ o.territorio }}{% endif %}</td>
+              <td>
+                <span class="badge {% if o.estado == 'VIGENTE' %}badge-verde{% elif o.estado == 'INACTIVA' %}badge-ambar{% else %}bg-secondary{% endif %}">{{ o.get_estado_display }}</span>
+                {% if o.motivo_estado %}<small class="d-block text-secondary">{{ o.motivo_estado|truncatechars:80 }}</small>{% endif %}
+              </td>
+              <td>
+                {% if o.vigencia_directiva_hasta %}hasta {{ o.vigencia_directiva_hasta|date:"d/m/Y" }}{% if o.directiva_vencida %} <span class="badge badge-ambar">Vencida</span>{% endif %}{% else %}—{% endif %}
+              </td>
+              {% if puede_gestionar %}<td class="text-end">
+                <a class="btn btn-sm btn-outline-secondary mb-1" href="{% url 'web_organizacion_editar' o.pk %}">Modificar</a>
+                <form method="post" action="{% url 'web_organizacion_estado' o.pk %}" class="d-flex flex-wrap gap-1 justify-content-end">
+                  {% csrf_token %}
+                  <label class="visually-hidden" for="estado-{{ o.pk }}">Nuevo estado</label>
+                  <select id="estado-{{ o.pk }}" name="estado" class="form-select form-select-sm w-auto">
+                    {% for valor, etiqueta in estados %}{% if valor != o.estado %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endif %}{% endfor %}
+                  </select>
+                  <label class="visually-hidden" for="motivo-{{ o.pk }}">Motivo</label>
+                  <input id="motivo-{{ o.pk }}" name="motivo" class="form-control form-control-sm w-auto" placeholder="Motivo" required>
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Cambiar</button>
+                </form>
+              </td>{% endif %}
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-secondary py-4">No hay organizaciones con estos filtros.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

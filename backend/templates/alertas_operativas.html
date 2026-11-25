@@ -4,7 +4,8 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <h1 class="h3 fw-bold text-white mb-1">Alertas operativas</h1>
+    <span class="sgr-antetitulo">Revisión</span>
+    <h1>Alertas operativas</h1>
     <p class="text-white-50 mb-0">Vencimientos, atrasos, bajo avance e inactividad del período seleccionado.</p>
   </div>
 
@@ -52,7 +53,7 @@
                   </form>
                 {% endif %}
               </td>
-              <td><a class="btn btn-sm btn-outline-primary text-nowrap" href="{{ alerta.url }}">Ver registro</a></td>
+              <td><a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ alerta.url }}">Ver registro</a></td>
             </tr>
           {% endfor %}
         </tbody>

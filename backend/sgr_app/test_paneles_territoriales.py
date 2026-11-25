@@ -115,7 +115,8 @@ class PanelesTerritorialesTests(TestCase):
         self.assertContains(response, 'Aseo y Ornato')
         self.assertNotContains(response, 'Unidad Exclusiva Pampa')
         self.assertNotIn('comparacion_territorial', response.context)
-        self.assertNotContains(response, 'Gestión territorial por delegación')
+        # La tabla comparativa (con su detalle desplegable por delegación) no se muestra.
+        self.assertNotContains(response, 'id="detalle-del-')
 
     def test_delegado_no_puede_ver_otra_delegacion_manipulando_la_url(self):
         response = self._cliente(self.delegado).get(f'/dashboard/?delegacion_id={self.del_b.pk}')
@@ -134,9 +135,13 @@ class PanelesTerritorialesTests(TestCase):
         for usuario in (self.supervisor, self.admin):
             with self.subTest(usuario=usuario.username):
                 response = self._cliente(usuario).get('/dashboard/')
-                self.assertContains(response, 'Gestión territorial por delegación')
+                # La gestión territorial va en el detalle desplegable de cada delegación.
+                self.assertContains(response, 'Gestión territorial</p>')
+                self.assertContains(response, 'Resueltos en plazo')
                 self.assertContains(response, 'Las Compañías')
                 self.assertContains(response, 'La Pampa')
+                filas = {f['delegacion_id']: f['territorial'] for f in response.context['filas_delegaciones']}
+                self.assertEqual(filas[self.del_a.pk]['delegacion'], self.del_a)
 
     # --- Informes del delegado ----------------------------------------------------
 

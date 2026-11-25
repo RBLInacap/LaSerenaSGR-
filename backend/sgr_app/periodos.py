@@ -19,6 +19,12 @@ def get_nombre_trimestre_actual(fecha=None):
     return f"{numero_trimestre + 1}° Trimestre ({mes_inicio} - {mes_termino}) - {fecha.year}"
 
 
+def get_nombre_trimestre_corto(fecha=None):
+    """Versión breve para la barra superior, p. ej. "4° Trimestre 2026"."""
+    fecha = fecha or timezone.localdate()
+    return f"{(fecha.month - 1) // 3 + 1}° Trimestre {fecha.year}"
+
+
 def get_periodo_trimestre_actual(fecha=None):
     fecha = fecha or timezone.localdate()
     numero_trimestre = (fecha.month - 1) // 3

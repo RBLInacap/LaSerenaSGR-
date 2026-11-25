@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{% if organizacion %}Modificar{% else %}Registrar{% endif %} organización | Matriz SGR{% endblock %}
+{% block content %}
+<div class="d-flex flex-column gap-4 sgr-contenedor-form">
+  <header class="sgr-encabezado mb-0">
+    <span class="sgr-antetitulo">Comunidad · Organizaciones</span>
+    <h1>{% if organizacion %}Modificar {{ organizacion.nombre }}{% else %}Registrar organización{% endif %}</h1>
+  </header>
+  <section class="card p-4 shadow-sm border-0">
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ error }}</div></div>{% endfor %}
+      {% for field in form %}
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <div class="col-12 d-flex gap-2">
+        <button type="submit" class="btn btn-danger">Guardar</button>
+        <a class="btn btn-outline-secondary" href="{% url 'web_organizaciones' %}">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}
