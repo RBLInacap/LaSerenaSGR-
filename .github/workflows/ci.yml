@@ -89,7 +89,12 @@ jobs:
           SECRET_KEY: ${{ github.run_id }}-${{ github.sha }}-clave-larga-y-aleatoria-solo-para-check
         run: python manage.py check --deploy --fail-level WARNING
 
+      # La cobertura instrumenta cada línea y duplica los tiempos, así que la
+      # prueba de rendimiento (RNF-002) se mide en un paso aparte, sin cobertura.
       - name: Pruebas con cobertura
         run: |
-          coverage run --source=sgr_app --omit="*/migrations/*,*/test*.py,*/tests.py" manage.py test sgr_app
+          coverage run --source=sgr_app --omit="*/migrations/*,*/test*.py,*/tests.py" manage.py test sgr_app --exclude-tag rendimiento
           coverage report --fail-under=70
+
+      - name: Prueba de rendimiento (RNF-002, sin cobertura)
+        run: python manage.py test sgr_app --tag rendimiento
