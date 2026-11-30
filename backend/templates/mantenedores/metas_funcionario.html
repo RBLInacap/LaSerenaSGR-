@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Matriz SGR{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-4">
+  <header class="sgr-encabezado mb-0">
+    <span class="sgr-antetitulo">Administración · Mantenedores</span>
+    <h1>{{ title }}</h1>
+    <p>Cada funcionario recibe las metas de su cargo. Aquí puedes ajustar la cantidad y la ponderación solo para una persona, o indicar que una meta no le aplica. Lo que dejes igual al cargo seguirá cambiando con el cargo.</p>
+  </header>
+
+  {% if messages %}
+    {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>{% endfor %}
+  {% endif %}
+  {% for error in errores_generales %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endfor %}
+
+  <section class="card shadow-sm border-0">
+    <div class="card-body">
+      <h2 class="h5 fw-bold">Seleccionar trimestre y funcionario</h2>
+      <form method="get" class="row g-3 align-items-end">
+        <div class="col-12 col-md-4">
+          <label class="form-label fw-semibold" for="metas-periodo">Trimestre</label>
+          <select class="form-select" id="metas-periodo" name="periodo" required>
+            <option value="">Selecciona un período...</option>
+            {% for opcion in periodos %}
+              <option value="{{ opcion.pk }}" {% if periodo.pk == opcion.pk %}selected{% endif %}>{{ opcion.nombre }}{% if opcion.cerrado %} (cerrado){% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="form-label fw-semibold" for="metas-funcionario">Funcionario</label>
+          <select class="form-select" id="metas-funcionario" name="funcionario">
+            <option value="">Selecciona un funcionario...</option>
+            {% for opcion in funcionarios %}
+              <option value="{{ opcion.pk }}" {% if funcionario.pk == opcion.pk %}selected{% endif %}>{{ opcion.get_full_name|default:opcion.username }} · {{ opcion.cargo.nombre }}{% if opcion.delegacion %} · {{ opcion.delegacion.codigo }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-2">
+          <button type="submit" class="btn btn-outline-danger w-100">Cargar</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  {% if periodo and not periodo_cerrado %}
+    <section class="card shadow-sm border-0">
+      <div class="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <h2 class="h6 fw-bold mb-1">Copiar las metas de los cargos a sus funcionarios</h2>
+          <p class="small text-secondary mb-0">Crea, para {{ periodo.nombre }}, la asignación de cada meta del cargo a cada funcionario activo que aún no la tenga. No cambia las metas que ya se ajustaron.</p>
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="periodo" value="{{ periodo.pk }}">
+          {% if funcionario %}<input type="hidden" name="funcionario" value="{{ funcionario.pk }}">{% endif %}
+          <button type="submit" name="accion" value="copiar" class="btn btn-outline-secondary text-nowrap">
+            <i class="bi bi-files me-1" aria-hidden="true"></i>Copiar metas del cargo
+          </button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
+  {% if periodo and funcionario %}
+    <section class="card shadow-sm border-0">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-1">{{ funcionario.get_full_name|default:funcionario.username }} — {{ periodo.nombre }}</h2>
+            <p class="text-secondary mb-0">Cargo: {{ funcionario.cargo.nombre }}. Las metas que aplican deben sumar exactamente 100 %.</p>
+          </div>
+          <span id="metasSuma" class="badge {% if total == 100 %}text-bg-success{% else %}text-bg-warning{% endif %}" aria-live="polite">Suma: {{ total|floatformat:2 }}%</span>
+        </div>
+
+        {% if not filas %}
+          <div class="alert alert-info mb-0">El cargo de este funcionario no tiene metas vigentes en {{ periodo.nombre }}. Configúralas en Mantenedores &gt; Ítems.</div>
+        {% else %}
+          {% if periodo_cerrado %}<div class="alert alert-warning">El período está cerrado: las metas se muestran como quedaron y no se pueden modificar.</div>{% endif %}
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="periodo" value="{{ periodo.pk }}">
+            <input type="hidden" name="funcionario" value="{{ funcionario.pk }}">
+            <div class="table-responsive">
+              <table class="table align-middle" id="metasTabla">
+                <caption class="visually-hidden">Metas de {{ funcionario.get_full_name|default:funcionario.username }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Meta</th>
+                    <th scope="col" class="text-center">Aplica</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Ponderación (%)</th>
+                    <th scope="col">Del cargo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for fila in filas %}
+                    <tr>
+                      <th scope="row">
+                        {{ fila.item.nombre_item }}
+                        <small class="d-block text-secondary fw-normal">{{ fila.item.unidad_medida }}</small>
+                        {% if fila.personalizada %}<span class="badge badge-ambar mt-1">Ajustada para este funcionario</span>{% else %}<span class="badge bg-light text-dark border mt-1">Sigue al cargo</span>{% endif %}
+                      </th>
+                      <td class="text-center">
+                        <input class="form-check-input meta-aplica" type="checkbox" name="item-{{ fila.item.pk }}-aplica" id="item-{{ fila.item.pk }}-aplica" {% if fila.aplica %}checked{% endif %} {% if periodo_cerrado %}disabled{% endif %}>
+                        <label class="visually-hidden" for="item-{{ fila.item.pk }}-aplica">Aplica {{ fila.item.nombre_item }}</label>
+                      </td>
+                      <td>
+                        <label class="visually-hidden" for="item-{{ fila.item.pk }}-cantidad">Cantidad de {{ fila.item.nombre_item }}</label>
+                        <input class="form-control" type="number" step="0.01" min="0.01" name="item-{{ fila.item.pk }}-cantidad" id="item-{{ fila.item.pk }}-cantidad" value="{{ fila.cantidad|stringformat:'s' }}" {% if periodo_cerrado %}disabled{% endif %}>
+                      </td>
+                      <td>
+                        <label class="visually-hidden" for="item-{{ fila.item.pk }}-ponderacion">Ponderación de {{ fila.item.nombre_item }}</label>
+                        <input class="form-control meta-ponderacion" type="number" step="0.01" min="0" max="100" name="item-{{ fila.item.pk }}-ponderacion" id="item-{{ fila.item.pk }}-ponderacion" value="{{ fila.ponderacion|stringformat:'s' }}" {% if periodo_cerrado %}disabled{% endif %}>
+                      </td>
+                      <td class="small text-secondary text-nowrap">{{ fila.cantidad_cargo|floatformat:2 }} · {{ fila.ponderacion_cargo|floatformat:2 }}%</td>
+                    </tr>
+                    {% if fila.error %}<tr><td colspan="5" class="text-danger small pt-0">{{ fila.error }}</td></tr>{% endif %}
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% if not periodo_cerrado %}
+              <p class="small text-secondary">Para que una meta vuelva a seguir al cargo, deja la cantidad y la ponderación iguales a las del cargo y márcala como "Aplica".</p>
+              <div class="d-flex justify-content-end">
+                <button type="submit" name="accion" value="guardar" class="btn btn-danger fw-semibold">Validar y guardar (100%)</button>
+              </div>
+            {% endif %}
+          </form>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+</div>
+
+{% if filas and not periodo_cerrado %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const tabla = document.getElementById('metasTabla');
+    const suma = document.getElementById('metasSuma');
+    const actualizar = () => {
+      let total = 0;
+      tabla.querySelectorAll('tbody tr').forEach(fila => {
+        const aplica = fila.querySelector('.meta-aplica');
+        const peso = fila.querySelector('.meta-ponderacion');
+        if (aplica && peso && aplica.checked) total += Number.parseFloat(peso.value) || 0;
+      });
+      const redondeado = Math.round(total * 100) / 100;
+      suma.textContent = `Suma: ${redondeado.toFixed(2)}%`;
+      suma.className = redondeado === 100 ? 'badge text-bg-success' : 'badge text-bg-warning';
+    };
+    tabla.addEventListener('input', actualizar);
+    tabla.addEventListener('change', actualizar);
+  });
+</script>
+{% endif %}
+{% endblock %}

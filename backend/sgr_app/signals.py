@@ -44,3 +44,19 @@ from sgr_app.models import Usuario  # noqa: E402
 def recalcular_permisos_de_roles(sender, instance, **kwargs):
     if isinstance(instance, Usuario):
         instance._cache_permisos_roles = None
+
+
+# Brecha 1: las asignaciones de metas que no se ajustaron siguen al cargo. Si el
+# administrador cambia la meta o la ponderación de un ítem, se copian.
+from django.db.models.signals import post_save  # noqa: E402
+
+from sgr_app.models import ItemMedicion  # noqa: E402
+
+
+@receiver(post_save, sender=ItemMedicion)
+def asignaciones_siguen_al_cargo(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    from sgr_app.services.metas import seguir_al_cargo
+
+    seguir_al_cargo(instance)

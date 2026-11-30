@@ -93,6 +93,8 @@ MANTENEDORES = [
     ('Medición', [
         _enlace('Períodos', 'mantenedor_periodos_list', 'bi-calendar3', _mant('periodos')),
         _enlace('Ítems', 'mantenedor_items_list', 'bi-list-check', _mant('items', 'mantenedor_ponderaciones_config')),
+        _enlace('Metas por funcionario', 'mantenedor_metas_funcionario', 'bi-person-check',
+                _igual('mantenedor_metas_funcionario')),
         _enlace('Conceptos de ajuste', 'mantenedor_conceptos_ajuste_list', 'bi-sliders',
                 _mant('conceptos_ajuste'), _admin),
         _enlace('Reglas de alerta', 'mantenedor_reglas_alerta', 'bi-exclamation-diamond',

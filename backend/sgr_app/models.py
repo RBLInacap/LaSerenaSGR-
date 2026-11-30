@@ -1858,6 +1858,10 @@ class AsignacionMeta(models.Model):
         related_name='asignaciones', verbose_name='Ítem del cargo de origen',
     )
     activo = models.BooleanField(default=True)
+    # False: la asignación sigue al cargo (se actualiza cuando cambian sus ítems).
+    # True: se ajustó para este funcionario y el cálculo usa su cantidad,
+    # ponderación y vigencia propias (pantalla "Metas por funcionario").
+    personalizada = models.BooleanField(default=False, verbose_name='Ajustada para el funcionario')
     asignado_por = models.ForeignKey(
         Usuario, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='asignaciones_meta_realizadas', verbose_name='Asignado por',

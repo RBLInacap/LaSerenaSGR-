@@ -6,7 +6,7 @@
   <header class="sgr-encabezado mb-0">
     <span class="sgr-antetitulo">Administración · Mantenedores</span>
     <h1>{{ title }}</h1>
-    <p>Los ítems vigentes de cada cargo y período deben sumar exactamente 100%.</p>
+    <p>Los ítems vigentes de cada cargo y período deben sumar exactamente 100%. Para ajustar la meta de una persona en particular, usa <a href="{% url 'mantenedor_metas_funcionario' %}{% if periodo %}?periodo={{ periodo.pk }}{% endif %}">Metas por funcionario</a>.</p>
   </header>
 
   {% if messages %}

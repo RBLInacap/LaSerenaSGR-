@@ -6,23 +6,30 @@
 - DES-03: informe de fortalezas y debilidades de cada colaborador, para que
   Gestión y Planificación informe al delegado sobre el llenado de la matriz.
 """
+from datetime import timedelta
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
-from sgr_app.models import Delegacion, OrganizacionComunitaria, PeriodoMedicion, RegistroAuditoria, Usuario
+from sgr_app.models import (
+    CargoDirectivo, Delegacion, DirigenciaOrganizacion, MembresiaOrganizacion, OrganizacionComunitaria,
+    PeriodoMedicion, Persona, RegistroAuditoria, Usuario,
+)
 from sgr_app.periodos import get_periodo_trimestre_actual
 from sgr_app.services.alertas import reglas_vigentes
 from sgr_app.services.calculos import calcular_metricas_funcionario
 from sgr_app.services.exportacion import FORMATOS_EXPORTACION, respuesta_exportacion
 from sgr_app.services.reglas_matriz import indicadores_registro, motivos_registro_sospechoso
 from sgr_app.services.seguridad_acceso import obtener_ip_cliente
+from sgr_app.validators import normalize_chilean_rut, validate_chilean_phone
 
 
 def _auditar(request, accion, objeto, valor_nuevo, valor_anterior=None, evento='CREACION'):
@@ -176,6 +183,12 @@ def organizaciones_lista(request):
         filtros['estado'] = ''
     if filtros['delegacion'].isdecimal():
         organizaciones = organizaciones.filter(delegacion_id=int(filtros['delegacion']))
+    # Brecha 2: socios registrados con membresía activa (además del número declarado).
+    organizaciones = organizaciones.annotate(
+        socios_registrados=Count(
+            'membresias', filter=Q(membresias__estado=MembresiaOrganizacion.Estado.ACTIVO), distinct=True,
+        ),
+    )
 
     hoy = timezone.localdate()
     conteo_tipo = dict(
@@ -188,18 +201,33 @@ def organizaciones_lista(request):
         return respuesta_exportacion(
             formato, 'organizaciones_comunitarias', 'Registro de organizaciones comunitarias', filtros,
             ['Organización', 'Tipo', 'Clase', 'Estado', 'Delegación', 'Territorio', 'Socios activos',
-             'Directiva vigente hasta', 'N° registro P.J.'],
+             'Socios registrados', 'Directiva vigente hasta', 'N° registro P.J.'],
             [
                 [o.nombre, o.get_tipo_display(), 'Funcional' if o.es_funcional else 'Territorial',
                  o.get_estado_display(), o.delegacion.nombre if o.delegacion_id else '', o.territorio,
                  o.socios_activos if o.socios_activos is not None else '',
+                 o.socios_registrados,
                  o.vigencia_directiva_hasta.strftime('%d/%m/%Y') if o.vigencia_directiva_hasta else '',
                  o.numero_registro_pj]
                 for o in organizaciones
             ],
         )
+    listado = list(organizaciones.order_by('nombre')[:500])
+    resumen = _resumen_directivas(listado, hoy)
+    limite_aviso = hoy + timedelta(days=DIAS_AVISO_DIRECTIVA)
+    for organizacion in listado:
+        directiva = resumen.get(organizacion.pk)
+        organizacion.directiva_registrada = directiva['cargos'] if directiva else []
+        # La vigencia se calcula desde la directiva registrada; si no hay, se usa la declarada.
+        organizacion.directiva_termina = directiva['termina'] if directiva else organizacion.vigencia_directiva_hasta
+        organizacion.directiva_por_vencer = bool(
+            organizacion.directiva_termina and hoy <= organizacion.directiva_termina <= limite_aviso
+        )
     return render(request, 'organizaciones_lista.html', {
-        'organizaciones': organizaciones.order_by('nombre')[:500],
+        'organizaciones': listado,
+        'directivas_por_vencer': sum(1 for o in listado if o.directiva_por_vencer),
+        'hoy': hoy,
+        'dias_aviso_directiva': DIAS_AVISO_DIRECTIVA,
         'filtros': filtros,
         'tipos': OrganizacionComunitaria.Tipo.choices,
         'estados': OrganizacionComunitaria.Estado.choices,
@@ -267,6 +295,269 @@ def organizacion_cambiar_estado(request, pk):
         f'«{organizacion.nombre}» quedó {organizacion.get_estado_display().lower()}; se conserva en el registro.',
     )
     return redirect('web_organizaciones')
+
+
+# =============================================================================
+# Brecha 2: SOCIOS Y DIRECTIVA DE CADA ORGANIZACIÓN
+# =============================================================================
+# Editan los mismos perfiles que gestionan el registro de organizaciones: el
+# cargo de Organizaciones Comunitarias y el delegado, solo en su delegación, y
+# la coordinación y la administración en toda la comuna. Los demás perfiles que
+# ven organizaciones solo leen, y no ven el RUT ni los datos de contacto.
+DIAS_AVISO_DIRECTIVA = 30
+
+
+class SocioForm(forms.Form):
+    rut = forms.CharField(label='RUT', max_length=12, help_text='Con o sin puntos, por ejemplo 12.345.678-5.')
+    nombre = forms.CharField(label='Nombre completo', max_length=150)
+    telefono = forms.CharField(label='Teléfono', max_length=20, required=False)
+    email = forms.EmailField(label='Correo electrónico', required=False)
+    direccion = forms.CharField(label='Dirección', max_length=255, required=False)
+    fecha_ingreso = forms.DateField(label='Fecha de ingreso', widget=FechaInput(), initial=timezone.localdate)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for campo in self.fields.values():
+            campo.widget.attrs.setdefault('class', 'form-control')
+
+    def clean_rut(self):
+        # Acepta el RUT con o sin puntos; valida el dígito verificador.
+        return normalize_chilean_rut(self.cleaned_data['rut'])
+
+    def clean_telefono(self):
+        telefono = (self.cleaned_data.get('telefono') or '').strip()
+        if telefono:
+            validate_chilean_phone(telefono)
+        return telefono
+
+    def clean_fecha_ingreso(self):
+        fecha = self.cleaned_data['fecha_ingreso']
+        if fecha > timezone.localdate():
+            raise forms.ValidationError('La fecha de ingreso no puede ser futura.')
+        return fecha
+
+
+class DirigenciaForm(forms.Form):
+    membresia = forms.ModelChoiceField(label='Socio', queryset=MembresiaOrganizacion.objects.none())
+    cargo_directivo = forms.ModelChoiceField(
+        label='Cargo', queryset=CargoDirectivo.objects.filter(activo=True).order_by('orden', 'nombre'),
+    )
+    fecha_inicio = forms.DateField(label='Inicio del período', widget=FechaInput())
+    fecha_termino = forms.DateField(label='Término del período', widget=FechaInput())
+
+    def __init__(self, *args, organizacion=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['membresia'].queryset = (
+            MembresiaOrganizacion.objects.filter(
+                organizacion=organizacion, estado=MembresiaOrganizacion.Estado.ACTIVO,
+            ).select_related('persona').order_by('persona__nombre')
+        )
+        self.fields['membresia'].label_from_instance = lambda m: m.persona.nombre
+        for nombre, campo in self.fields.items():
+            campo.widget.attrs.setdefault(
+                'class', 'form-select' if nombre in ('membresia', 'cargo_directivo') else 'form-control',
+            )
+
+
+def _organizacion_gestionable(request, pk):
+    if not _gestiona_organizaciones(request.user):
+        raise PermissionDenied
+    return get_object_or_404(_organizaciones_visibles(request.user), pk=pk)
+
+
+def _resumen_directivas(organizaciones, hoy=None):
+    """{organizacion_id: {'cargos': [...], 'termina': fecha}} con la directiva registrada vigente."""
+    hoy = hoy or timezone.localdate()
+    resumen = {}
+    dirigencias = (
+        DirigenciaOrganizacion.objects.filter(
+            membresia__organizacion_id__in=[o.pk for o in organizaciones],
+            estado=DirigenciaOrganizacion.Estado.VIGENTE,
+            fecha_inicio__lte=hoy, fecha_termino__gte=hoy,
+        )
+        .select_related('membresia__persona', 'cargo_directivo')
+        .order_by('cargo_directivo__orden', 'membresia__persona__nombre')
+    )
+    for dirigencia in dirigencias:
+        datos = resumen.setdefault(dirigencia.membresia.organizacion_id, {'cargos': [], 'termina': None})
+        datos['cargos'].append(dirigencia)
+        if datos['termina'] is None or dirigencia.fecha_termino < datos['termina']:
+            datos['termina'] = dirigencia.fecha_termino
+    return resumen
+
+
+@login_required(login_url='web_login')
+def organizacion_detalle(request, pk):
+    user = request.user
+    if not puede_ver_organizaciones(user):
+        raise PermissionDenied
+    organizacion = get_object_or_404(_organizaciones_visibles(user), pk=pk)
+    puede_gestionar = _gestiona_organizaciones(user)
+    hoy = timezone.localdate()
+    membresias = (
+        organizacion.membresias.select_related('persona')
+        .order_by('estado', 'persona__nombre')
+    )
+    dirigencias = (
+        DirigenciaOrganizacion.objects.filter(membresia__organizacion=organizacion)
+        .select_related('membresia__persona', 'cargo_directivo')
+        .order_by('estado', 'cargo_directivo__orden', '-fecha_inicio')
+    )
+    resumen = _resumen_directivas([organizacion], hoy).get(organizacion.pk, {'cargos': [], 'termina': None})
+    termina = resumen['termina']
+    return render(request, 'organizacion_detalle.html', {
+        'organizacion': organizacion,
+        'membresias': membresias,
+        'socios_activos': sum(1 for m in membresias if m.activa),
+        'dirigencias': dirigencias,
+        'directiva_vigente': resumen['cargos'],
+        'directiva_termina': termina,
+        'directiva_por_vencer': bool(termina and termina <= hoy + timedelta(days=DIAS_AVISO_DIRECTIVA)),
+        'puede_gestionar': puede_gestionar,
+        'organizacion_cerrada': organizacion.estado == OrganizacionComunitaria.Estado.CERRADA,
+        'socio_form': SocioForm(prefix='socio') if puede_gestionar else None,
+        'dirigencia_form': DirigenciaForm(prefix='cargo', organizacion=organizacion) if puede_gestionar else None,
+        'hoy': hoy,
+    })
+
+
+def _errores(error):
+    if hasattr(error, 'message_dict'):
+        return '; '.join(m for mensajes in error.message_dict.values() for m in mensajes)
+    return '; '.join(error.messages)
+
+
+@login_required(login_url='web_login')
+@require_POST
+def organizacion_agregar_socio(request, pk):
+    organizacion = _organizacion_gestionable(request, pk)
+    form = SocioForm(request.POST, prefix='socio')
+    if not form.is_valid():
+        errores = '; '.join(f'{form.fields[c].label}: {m}' for c, ms in form.errors.items() for m in ms)
+        messages.error(request, f'No se registró el socio. {errores}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    datos = form.cleaned_data
+    try:
+        with transaction.atomic():
+            rut = normalize_chilean_rut(datos['rut'])
+            persona = Persona.objects.filter(rut=rut).first()
+            if persona is None:
+                persona = Persona(rut=rut, nombre=datos['nombre'])
+            # Se completan los datos de contacto que falten; no se reemplaza lo registrado.
+            for campo in ('telefono', 'email', 'direccion'):
+                if datos[campo] and not getattr(persona, campo):
+                    setattr(persona, campo, datos[campo])
+            persona.save()
+            membresia = MembresiaOrganizacion(
+                persona=persona, organizacion=organizacion,
+                fecha_ingreso=datos['fecha_ingreso'], registrado_por=request.user,
+            )
+            membresia.save()
+            _auditar(request, 'AGREGAR_SOCIO', membresia, {
+                'organizacion_id': organizacion.pk, 'persona_id': persona.pk,
+                'fecha_ingreso': datos['fecha_ingreso'].isoformat(),
+            })
+    except ValidationError as error:
+        messages.error(request, f'No se registró el socio. {_errores(error)}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    messages.success(request, f'{persona.nombre} quedó registrado como socio de «{organizacion.nombre}».')
+    return redirect('web_organizacion_detalle', pk=organizacion.pk)
+
+
+@login_required(login_url='web_login')
+@require_POST
+def organizacion_retirar_socio(request, pk, membresia_id):
+    organizacion = _organizacion_gestionable(request, pk)
+    membresia = get_object_or_404(
+        MembresiaOrganizacion.objects.select_related('persona'),
+        pk=membresia_id, organizacion=organizacion,
+    )
+    if not membresia.activa:
+        messages.error(request, 'El socio ya estaba retirado.')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    fecha = parse_date(request.POST.get('fecha_salida', '')) or timezone.localdate()
+    if fecha > timezone.localdate():
+        messages.error(request, 'La fecha de salida no puede ser futura.')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    try:
+        membresia.retirar(fecha=fecha, usuario=request.user)
+    except ValidationError as error:
+        messages.error(request, f'No se pudo retirar al socio. {_errores(error)}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    messages.success(
+        request,
+        f'{membresia.persona.nombre} quedó retirado; su historial y sus cargos se conservan.',
+    )
+    return redirect('web_organizacion_detalle', pk=organizacion.pk)
+
+
+@login_required(login_url='web_login')
+@require_POST
+def organizacion_asignar_cargo(request, pk):
+    organizacion = _organizacion_gestionable(request, pk)
+    form = DirigenciaForm(request.POST, prefix='cargo', organizacion=organizacion)
+    if not form.is_valid():
+        errores = '; '.join(f'{form.fields[c].label}: {m}' for c, ms in form.errors.items() for m in ms)
+        messages.error(request, f'No se asignó el cargo. {errores}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    datos = form.cleaned_data
+    try:
+        with transaction.atomic():
+            dirigencia = DirigenciaOrganizacion(
+                membresia=datos['membresia'], cargo_directivo=datos['cargo_directivo'],
+                fecha_inicio=datos['fecha_inicio'], fecha_termino=datos['fecha_termino'],
+                registrado_por=request.user,
+            )
+            dirigencia.save()
+            _auditar(request, 'ASIGNAR_CARGO_DIRECTIVO', dirigencia, {
+                'organizacion_id': organizacion.pk, 'membresia_id': dirigencia.membresia_id,
+                'cargo': dirigencia.cargo_directivo.nombre,
+                'fecha_inicio': dirigencia.fecha_inicio.isoformat(),
+                'fecha_termino': dirigencia.fecha_termino.isoformat(),
+            })
+    except ValidationError as error:
+        messages.error(request, f'No se asignó el cargo. {_errores(error)}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    messages.success(
+        request,
+        f'{dirigencia.membresia.persona.nombre} quedó como {dirigencia.cargo_directivo.nombre.lower()} '
+        f'hasta el {dirigencia.fecha_termino:%d/%m/%Y}.',
+    )
+    return redirect('web_organizacion_detalle', pk=organizacion.pk)
+
+
+@login_required(login_url='web_login')
+@require_POST
+def organizacion_terminar_cargo(request, pk, dirigencia_id):
+    organizacion = _organizacion_gestionable(request, pk)
+    dirigencia = get_object_or_404(
+        DirigenciaOrganizacion.objects.select_related('membresia__persona', 'cargo_directivo'),
+        pk=dirigencia_id, membresia__organizacion=organizacion,
+    )
+    motivo = (request.POST.get('motivo') or '').strip()
+    if not dirigencia.vigente:
+        messages.error(request, 'Ese cargo ya estaba terminado.')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    if not motivo:
+        messages.error(request, 'Indica el motivo del término del cargo.')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    anterior = {'estado': dirigencia.estado, 'fecha_termino': dirigencia.fecha_termino.isoformat()}
+    try:
+        with transaction.atomic():
+            dirigencia.terminar(fecha=timezone.localdate(), motivo=motivo[:1000])
+            _auditar(request, 'TERMINAR_CARGO_DIRECTIVO', dirigencia, {
+                'estado': dirigencia.estado, 'fecha_termino': dirigencia.fecha_termino.isoformat(),
+                'motivo': dirigencia.motivo_termino,
+            }, anterior, evento='MODIFICACION')
+    except ValidationError as error:
+        messages.error(request, f'No se pudo terminar el cargo. {_errores(error)}')
+        return redirect('web_organizacion_detalle', pk=organizacion.pk)
+    messages.success(
+        request,
+        f'Terminó el cargo de {dirigencia.cargo_directivo.nombre.lower()} de '
+        f'{dirigencia.membresia.persona.nombre}; el registro se conserva.',
+    )
+    return redirect('web_organizacion_detalle', pk=organizacion.pk)
 
 
 # =============================================================================

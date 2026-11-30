@@ -20,7 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required, login_required
 from sgr_app import (
-    cartas_views, descriptor_views, dos_factores, gestion_territorial_views, regalos_views, incidentes_views, mantenedores, media_views, salud_views, web_views,
+    cartas_views, descriptor_views, dos_factores, gestion_territorial_views, regalos_views, incidentes_views, mantenedores, media_views, metas_views, salud_views, web_views,
 )
 
 urlpatterns = [
@@ -46,6 +46,7 @@ urlpatterns = [
     path('mantenedores/cargos/<int:pk>/modificar/', mantenedores.CargoUpdateView.as_view(), name='mantenedor_cargos_update'),
     path('mantenedores/cargos/<int:pk>/desactivar/', mantenedores.CargoDeleteView.as_view(), name='mantenedor_cargos_delete'),
     path('mantenedores/ponderaciones/', mantenedores.ConfigurarPonderacionesView.as_view(), name='mantenedor_ponderaciones_config'),
+    path('mantenedores/metas-funcionario/', metas_views.MetasFuncionarioView.as_view(), name='mantenedor_metas_funcionario'),
     path('mantenedores/reglas-alerta/', mantenedores.ReglasAlertaView.as_view(), name='mantenedor_reglas_alerta'),
     path('mantenedores/items/', mantenedores.ItemListView.as_view(), name='mantenedor_items_list'),
     path('mantenedores/items/crear/', mantenedores.ItemCreateView.as_view(), name='mantenedor_items_create'),
@@ -165,6 +166,11 @@ urlpatterns = [
     path('organizaciones/registrar/', descriptor_views.organizacion_formulario, name='web_organizacion_crear'),
     path('organizaciones/<int:pk>/modificar/', descriptor_views.organizacion_formulario, name='web_organizacion_editar'),
     path('organizaciones/<int:pk>/estado/', descriptor_views.organizacion_cambiar_estado, name='web_organizacion_estado'),
+    path('organizaciones/<int:pk>/', descriptor_views.organizacion_detalle, name='web_organizacion_detalle'),
+    path('organizaciones/<int:pk>/socios/agregar/', descriptor_views.organizacion_agregar_socio, name='web_organizacion_agregar_socio'),
+    path('organizaciones/<int:pk>/socios/<int:membresia_id>/retirar/', descriptor_views.organizacion_retirar_socio, name='web_organizacion_retirar_socio'),
+    path('organizaciones/<int:pk>/directiva/asignar/', descriptor_views.organizacion_asignar_cargo, name='web_organizacion_asignar_cargo'),
+    path('organizaciones/<int:pk>/directiva/<int:dirigencia_id>/terminar/', descriptor_views.organizacion_terminar_cargo, name='web_organizacion_terminar_cargo'),
     path('equipo/fortalezas/', descriptor_views.informe_equipo, name='web_informe_equipo'),
     path('regalos/', regalos_views.regalos, name='web_regalos'),
     path('cartas/', cartas_views.cartas_lista, name='web_cartas'),

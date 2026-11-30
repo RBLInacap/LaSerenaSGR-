@@ -17,6 +17,7 @@
   <section class="d-flex flex-wrap gap-2" aria-label="Organizaciones por estado">
     {% for etiqueta, total in resumen_estados %}<span class="badge bg-light text-dark border px-3 py-2">{{ etiqueta }}: {{ total }}</span>{% endfor %}
     {% if directivas_vencidas %}<span class="badge badge-ambar px-3 py-2">{{ directivas_vencidas }} vigente{{ directivas_vencidas|pluralize }} con la directiva vencida</span>{% endif %}
+    {% if directivas_por_vencer %}<span class="badge badge-ambar px-3 py-2"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ directivas_por_vencer }} con la directiva por vencer en los próximos {{ dias_aviso_directiva }} días</span>{% endif %}
   </section>
 
   <section class="card shadow-sm border-0">
@@ -58,7 +59,7 @@
     <div class="table-responsive" tabindex="0" role="region" aria-label="Organizaciones comunitarias">
       <table class="table table-hover align-middle mb-0">
         <caption class="visually-hidden">Organizaciones comunitarias</caption>
-        <thead><tr><th scope="col">Organización</th><th scope="col">Tipo</th><th scope="col">Delegación / territorio</th><th scope="col">Estado</th><th scope="col">Directiva</th>{% if puede_gestionar %}<th scope="col" class="text-end">Acciones</th>{% endif %}</tr></thead>
+        <thead><tr><th scope="col">Organización</th><th scope="col">Tipo</th><th scope="col">Delegación / territorio</th><th scope="col">Estado</th><th scope="col">Socios</th><th scope="col">Directiva</th><th scope="col" class="text-end">Acciones</th></tr></thead>
         <tbody>
           {% for o in organizaciones %}
             <tr>
@@ -69,10 +70,18 @@
                 <span class="badge {% if o.estado == 'VIGENTE' %}badge-verde{% elif o.estado == 'INACTIVA' %}badge-ambar{% else %}bg-secondary{% endif %}">{{ o.get_estado_display }}</span>
                 {% if o.motivo_estado %}<small class="d-block text-secondary">{{ o.motivo_estado|truncatechars:80 }}</small>{% endif %}
               </td>
-              <td>
-                {% if o.vigencia_directiva_hasta %}hasta {{ o.vigencia_directiva_hasta|date:"d/m/Y" }}{% if o.directiva_vencida %} <span class="badge badge-ambar">Vencida</span>{% endif %}{% else %}—{% endif %}
+              <td class="text-nowrap">
+                <strong>{{ o.socios_registrados }}</strong> registrado{{ o.socios_registrados|pluralize }}
+                {% if o.socios_activos is not None %}<small class="d-block text-secondary">{{ o.socios_activos }} declarado{{ o.socios_activos|pluralize }}</small>{% endif %}
               </td>
-              {% if puede_gestionar %}<td class="text-end">
+              <td>
+                {% for d in o.directiva_registrada %}<div class="small"><span class="text-secondary">{{ d.cargo_directivo.nombre }}:</span> {{ d.membresia.persona.nombre }}</div>{% endfor %}
+                {% if o.directiva_termina %}<small class="d-block {% if o.directiva_registrada %}text-secondary{% endif %}">hasta {{ o.directiva_termina|date:"d/m/Y" }}</small>{% elif not o.directiva_registrada %}—{% endif %}
+                {% if o.directiva_por_vencer %}<span class="badge badge-ambar">Por vencer</span>{% elif o.directiva_termina and o.directiva_termina < hoy %}<span class="badge badge-ambar">Vencida</span>{% endif %}
+              </td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-danger mb-1" href="{% url 'web_organizacion_detalle' o.pk %}">Socios y directiva</a>
+              {% if puede_gestionar %}
                 <a class="btn btn-sm btn-outline-secondary mb-1" href="{% url 'web_organizacion_editar' o.pk %}">Modificar</a>
                 <form method="post" action="{% url 'web_organizacion_estado' o.pk %}" class="d-flex flex-wrap gap-1 justify-content-end">
                   {% csrf_token %}
@@ -84,10 +93,11 @@
                   <input id="motivo-{{ o.pk }}" name="motivo" class="form-control form-control-sm w-auto" placeholder="Motivo" required>
                   <button type="submit" class="btn btn-sm btn-outline-danger">Cambiar</button>
                 </form>
-              </td>{% endif %}
+              {% endif %}
+              </td>
             </tr>
           {% empty %}
-            <tr><td colspan="6" class="text-center text-secondary py-4">No hay organizaciones con estos filtros.</td></tr>
+            <tr><td colspan="7" class="text-center text-secondary py-4">No hay organizaciones con estos filtros.</td></tr>
           {% endfor %}
         </tbody>
       </table>

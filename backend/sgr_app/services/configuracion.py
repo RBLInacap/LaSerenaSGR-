@@ -21,7 +21,7 @@ from sgr_app.models import (
 # Versión de las reglas de cálculo vigentes. Si cambia alguna fórmula, se
 # incrementa esta versión para que los snapshots registren qué reglas aplicaban.
 REGLAS_CALCULO = {
-    'version': '2026.13',
+    'version': '2026.14',
     'avance': 'Actividades no anuladas del período con evidencia aprobada, con nombre y teléfono '
               'del usuario, cuyo usuario no es el delegado y cuyo tipo suma puntaje '
               '(o compromisos cerrados con evidencia aprobada si el ítem mide compromisos; '
@@ -32,8 +32,11 @@ REGLAS_CALCULO = {
     'semaforo': 'avance ponderado / meta esperada al día x 100 comparado con umbrales verde y ámbar',
     'meta_esperada_dia': 'días transcurridos / días totales x 100, máximo 100; '
                          'se descuentan las ausencias del funcionario',
-    'meta_item': 'meta del ítem x días disponibles / días totales (ausencias); '
+    'meta_item': 'meta del ítem (la del funcionario si se ajustó en "Metas por funcionario", '
+                 'si no la del cargo) x días disponibles / días totales (ausencias); '
                  'las metas porcentuales no se ajustan',
+    'ponderacion_item': 'ponderación del funcionario si se ajustó; si no, la del cargo. '
+                        'Una meta marcada como "no aplica" no cuenta para ese funcionario',
 }
 
 PARAMETROS_PERIODO = (
@@ -106,8 +109,81 @@ def snapshot_configuracion_periodo(periodo):
             )
         ),
         'catalogos': _snapshot_catalogos(),
+        # Brecha 1: metas ajustadas por funcionario. Quedan congeladas con el
+        # cierre para que un cambio posterior no altere el resultado histórico.
+        'asignaciones': _snapshot_asignaciones(periodo),
         'reglas_calculo': dict(REGLAS_CALCULO),
     }
+
+
+def _snapshot_asignaciones(periodo):
+    from sgr_app.models import AsignacionMeta
+
+    return [
+        {
+            'funcionario_id': fila['funcionario_id'],
+            'item_origen_id': fila['item_origen_id'],
+            'cantidad': float(fila['cantidad']),
+            'ponderacion': float(fila['ponderacion']),
+            'activo': fila['activo'],
+        }
+        for fila in AsignacionMeta.objects.filter(
+            periodo=periodo, personalizada=True, item_origen__isnull=False,
+        ).order_by('funcionario_id', 'item_origen_id').values(
+            'funcionario_id', 'item_origen_id', 'cantidad', 'ponderacion', 'activo',
+        )
+    ]
+
+
+def asignaciones_personalizadas(periodo, funcionario_id):
+    """{item_id: {'cantidad', 'ponderacion', 'activo'}} ajustados para el funcionario.
+
+    En un período cerrado se leen de la versión de cierre. Si esa versión es
+    anterior a la brecha 1 (no trae asignaciones), el cálculo histórico sigue
+    usando solo las metas del cargo, como cuando se cerró.
+    """
+    from sgr_app.models import AsignacionMeta
+
+    if not getattr(periodo, 'pk', None) or not funcionario_id:
+        return {}
+    congelada = configuracion_congelada(periodo)
+    if congelada is not None:
+        return {
+            fila['item_origen_id']: fila
+            for fila in congelada.get('asignaciones') or []
+            if fila.get('funcionario_id') == funcionario_id
+        }
+    return {
+        fila['item_origen_id']: {
+            'cantidad': float(fila['cantidad']),
+            'ponderacion': float(fila['ponderacion']),
+            'activo': fila['activo'],
+        }
+        for fila in AsignacionMeta.objects.filter(
+            periodo=periodo, funcionario_id=funcionario_id, personalizada=True, item_origen__isnull=False,
+        ).values('item_origen_id', 'cantidad', 'ponderacion', 'activo')
+    }
+
+
+def items_calculo_funcionario(periodo, funcionario):
+    """Ítems del cargo con la meta propia del funcionario cuando se ajustó (brecha 1).
+
+    - Sin ajuste: el ítem cuenta con la cantidad y ponderación del cargo.
+    - Ajustado: usa la cantidad y ponderación del funcionario.
+    - Ajustado como "no aplica": el ítem no cuenta para ese funcionario.
+    """
+    items = items_calculo(periodo, funcionario.cargo_id)
+    propias = asignaciones_personalizadas(periodo, funcionario.pk) if items else {}
+    resultado = []
+    for item in items:
+        propia = propias.get(item.id)
+        if propia is not None:
+            if not propia['activo']:
+                continue
+            item.meta_cuantitativa = propia['cantidad']
+            item.ponderador = propia['ponderacion']
+        resultado.append(item)
+    return resultado
 
 
 def asegurar_version_cierre(periodo, usuario=None):
@@ -206,7 +282,9 @@ __all__ = [
     'REGLAS_CALCULO',
     'asegurar_version_cierre',
     'configuracion_congelada',
+    'asignaciones_personalizadas',
     'items_calculo',
+    'items_calculo_funcionario',
     'parametros_calculo',
     'snapshot_configuracion_periodo',
 ]

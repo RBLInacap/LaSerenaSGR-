@@ -13,7 +13,9 @@ from sgr_app.models import (
     calcular_cumplimiento_por_modo,
     formula_cumplimiento_por_modo,
 )
-from sgr_app.services.configuracion import items_calculo, parametros_calculo, tipos_sin_puntaje_ids
+from sgr_app.services.configuracion import (
+    items_calculo_funcionario, parametros_calculo, tipos_sin_puntaje_ids,
+)
 from sgr_app.services.reglas_matriz import condicion_no_puntuable, dias_ausencia
 
 
@@ -213,7 +215,8 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
     factor_meta = info_tiempo['factor_meta']
     # RF-038: un período cerrado se calcula con su configuración congelada.
     parametros = parametros_calculo(periodo)
-    items = items_calculo(periodo, funcionario.cargo_id)
+    # Brecha 1: la meta propia del funcionario, si se ajustó; si no, la del cargo.
+    items = items_calculo_funcionario(periodo, funcionario)
     detalles_items = []
     total_ponderado_acumulado = 0.0
 
