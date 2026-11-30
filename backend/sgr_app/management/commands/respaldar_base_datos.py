@@ -38,6 +38,15 @@ def _sha256(ruta):
     return digest.hexdigest()
 
 
+def _gzip_vacio(ruta):
+    """True si el archivo no existe, no es gzip válido o no tiene contenido."""
+    try:
+        with gzip.open(ruta, 'rb') as archivo:
+            return not archivo.read(1)
+    except (OSError, EOFError):
+        return True
+
+
 def _binario_dump():
     for nombre in ('mariadb-dump', 'mysqldump'):
         ruta = shutil.which(nombre)
@@ -117,17 +126,24 @@ class Command(BaseCommand):
             motor = connection.vendor
             extension = 'sql.gz' if motor == 'mysql' else 'sqlite3.gz'
             ruta = directorio / f'{PREFIJO_ARCHIVO}{inicio:%Y%m%d-%H%M%S}.{extension}'
-            if motor == 'mysql':
-                self._volcar_mysql(ruta)
-            elif motor == 'sqlite':
-                self._volcar_sqlite(ruta)
-            else:
+            if motor not in ('mysql', 'sqlite'):
                 raise CommandError(f'Motor de base de datos no soportado: {motor}')
-            os.chmod(ruta, 0o600)
+            try:
+                if motor == 'mysql':
+                    self._volcar_mysql(ruta)
+                else:
+                    self._volcar_sqlite(ruta)
+                os.chmod(ruta, 0o600)
+                # DEF-05: un volcado vacío comprimido igual pesa unos bytes (cabecera
+                # gzip), así que se revisa el contenido descomprimido.
+                if _gzip_vacio(ruta):
+                    raise CommandError('El respaldo quedó vacío.')
+            except BaseException:
+                # No dejar un respaldo incompleto o vacío que parezca válido.
+                ruta.unlink(missing_ok=True)
+                raise
 
             tamano = ruta.stat().st_size
-            if tamano == 0:
-                raise CommandError('El respaldo quedó vacío.')
             sha256 = _sha256(ruta)
             ruta.with_name(ruta.name + '.sha256').write_text(f'{sha256}  {ruta.name}\n', encoding='utf-8')
 

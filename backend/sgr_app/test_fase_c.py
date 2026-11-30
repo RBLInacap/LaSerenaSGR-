@@ -194,6 +194,25 @@ class RespaldoTests(TestCase):
         self.assertTrue(archivo.with_name(archivo.name + '.sha256').exists())
         self.assertTrue(EjecucionTarea.objects.get(nombre='respaldar_base_datos').exito)
 
+    def test_volcado_vacio_falla_y_no_deja_archivo(self):
+        """DEF-05: un volcado sin contenido (aunque el .gz pese unos bytes) falla."""
+        from sgr_app.management.commands.respaldar_base_datos import Command as Respaldo
+
+        def volcado_vacio(_self, destino_gz):
+            with gzip.open(destino_gz, 'wb'):
+                pass
+
+        destino = Path(self.carpeta) / 'respaldos'
+        bases = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': str(self.base)}}
+        with override_settings(BACKUP_DIR=str(destino), BACKUP_S3_BUCKET=''), \
+                patch('sgr_app.management.commands.respaldar_base_datos.settings.DATABASES', bases), \
+                patch.object(Respaldo, '_volcar_sqlite', volcado_vacio), \
+                self.assertRaisesMessage(CommandError, 'vacío'):
+            call_command('respaldar_base_datos', stdout=StringIO())
+
+        self.assertEqual(list(destino.glob('sgr-respaldo-*')), [])
+        self.assertFalse(EjecucionTarea.objects.get(nombre='respaldar_base_datos').exito)
+
     def test_restaurar_exige_confirmacion(self):
         with self.assertRaises(CommandError):
             call_command('restaurar_base_datos', archivo='x.gz', stdout=StringIO())

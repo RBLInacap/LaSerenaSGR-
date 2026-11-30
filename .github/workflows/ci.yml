@@ -11,6 +11,11 @@ permissions:
 jobs:
   calidad-y-seguridad:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.11 es la versión del servidor de producción (DEF-08); 3.12 la de desarrollo.
+        python-version: ['3.11', '3.12']
     defaults:
       run:
         working-directory: backend
@@ -26,7 +31,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: backend/requirements*.txt
 

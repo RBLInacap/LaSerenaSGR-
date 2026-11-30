@@ -2126,6 +2126,29 @@ class ActivityWorkflowTests(TestCase):
         evidencia.save(update_fields=['estado'])
         self.assertEqual(compromiso.estado_tablero, CompromisoAgenda.Estado.VENCIDO)
 
+    def test_tablero_respeta_estado_asignado_con_evidencias_pendientes(self):
+        """DEF-11: un compromiso movido a Pendiente no vuelve a 'En proceso'."""
+        actividad = Actividad.objects.create(
+            funcionario=self.funcionario,
+            delegacion=self.delegacion,
+            item_medicion=self.item,
+            fecha_actividad=self.today,
+        )
+        compromiso = CompromisoAgenda.objects.create(
+            solicitante='Solicitante de prueba',
+            delegacion=self.delegacion,
+            responsable=self.funcionario,
+            fecha_compromiso=self.today + timedelta(days=3),
+            fecha_comprometida=self.today + timedelta(days=3),
+            actividad=actividad,
+        )
+        Evidencia.objects.create(actividad=actividad, estado=Evidencia.Estado.PENDIENTE)
+
+        compromiso.estado = CompromisoAgenda.Estado.INGRESADO
+        self.assertEqual(compromiso.estado_tablero, CompromisoAgenda.Estado.EN_PROCESO)
+        compromiso.estado = CompromisoAgenda.Estado.PENDIENTE
+        self.assertEqual(compromiso.estado_tablero, CompromisoAgenda.Estado.PENDIENTE)
+
     def test_editing_commitment_updates_both_date_fields(self):
         coordinator = Usuario.objects.create_user(
             username='coordinador.compromiso.editar',

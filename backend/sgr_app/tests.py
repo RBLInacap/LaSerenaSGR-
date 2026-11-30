@@ -98,6 +98,13 @@ class MatrizSGRTestSuite(TestCase):
         # Rojo si avance < 60% de lo esperado
         self.assertEqual(determinar_color_semaforo(25.0, 50.0), 'ROJO')
 
+    def test_semaforo_en_limites_visibles_cp14(self):
+        # E = 60,87 % (día 56 de 92): umbral verde 60,87 y ámbar 36,52 en pantalla.
+        self.assertEqual(determinar_color_semaforo(60.87, 60.87), 'VERDE')
+        self.assertEqual(determinar_color_semaforo(60.86, 60.87), 'AMBAR')
+        self.assertEqual(determinar_color_semaforo(36.52, 60.87), 'AMBAR')
+        self.assertEqual(determinar_color_semaforo(36.51, 60.87), 'ROJO')
+
     def test_clasificacion_semaforo_uses_period_thresholds(self):
         self.assertEqual(
             determinar_color_semaforo(55.0, 50.0, umbral_verde=110.0, umbral_ambar=50.0),

@@ -2068,7 +2068,9 @@ class CompromisoAgenda(models.Model):
             return self.Estado.VENCIDO
         if self.estado == self.Estado.REPROGRAMADO:
             return self.Estado.REPROGRAMADO
-        if evidencias.exists():
+        # DEF-11: las evidencias solo adelantan a "En proceso" un compromiso recién
+        # ingresado; un estado asignado a mano (p. ej. Pendiente) se respeta.
+        if self.estado == self.Estado.INGRESADO and evidencias.exists():
             return self.Estado.EN_PROCESO
         return self.estado
 

@@ -1831,7 +1831,11 @@ class ActividadFotosField(forms.FileField):
 
         for uploaded_file in files:
             validar_archivo_evidencia(uploaded_file)
-        cleaned_files = [super().clean(file, initial) for file in files]
+        # DEF-08: ciclo explícito; `super()` sin argumentos dentro de una lista por
+        # comprensión falla en Python 3.11 (TypeError), que es la versión del servidor.
+        cleaned_files = []
+        for uploaded_file in files:
+            cleaned_files.append(super().clean(uploaded_file, initial))
         return cleaned_files
 
 

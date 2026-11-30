@@ -96,10 +96,13 @@ def determinar_color_semaforo(
     if meta_esperada_pct <= 0:
         return 'VERDE' if cumplimiento_pct >= 0 else 'ROJO'
 
-    ratio = (cumplimiento_pct / meta_esperada_pct) * 100.0
-    if ratio >= umbral_verde:
+    # Se compara con los mismos umbrales al día (redondeados a 2 decimales) que
+    # muestra la pantalla: con E = 60,87 % el umbral ámbar visible es 36,52 % y
+    # quien tiene exactamente 36,52 % debe quedar en ámbar, no en rojo (CP-14).
+    cumplimiento = round(cumplimiento_pct, 2)
+    if cumplimiento >= round(meta_esperada_pct * umbral_verde / 100.0, 2):
         return 'VERDE'
-    elif ratio >= umbral_ambar:
+    elif cumplimiento >= round(meta_esperada_pct * umbral_ambar / 100.0, 2):
         return 'AMBAR'
     else:
         return 'ROJO'

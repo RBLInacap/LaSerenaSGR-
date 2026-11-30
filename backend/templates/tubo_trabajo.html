@@ -791,6 +791,13 @@
   </div>
 </div>
 <script>
+  // DEF-10: las ventanas de la Planilla se generan dentro del ciclo de filas de la
+  // tabla (HTML inválido entre <tr>); el navegador las deja aplastadas bajo el fondo
+  // gris. Se mueven al cuerpo de la página para que se muestren completas.
+  document.querySelectorAll('table .modal').forEach((modal) => {
+    document.body.appendChild(modal);
+  });
+
   (() => {
     const delegacion = document.getElementById('nuevo-compromiso-delegacion');
     const actividad = document.getElementById('nuevo-compromiso-actividad');
