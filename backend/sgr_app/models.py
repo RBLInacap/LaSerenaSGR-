@@ -16,6 +16,7 @@ import secrets
 import string
 import time
 from datetime import date, timedelta
+from decimal import Decimal
 from django.db import IntegrityError, connections, models, router, transaction
 from django.db.models import F, Q
 from django.db.utils import OperationalError
@@ -23,6 +24,7 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from sgr_app.validators import (
+    normalizar_telefono_chileno,
     normalize_chilean_phone,
     normalize_chilean_rut,
     validate_chilean_phone,
@@ -1771,6 +1773,197 @@ class ItemMedicion(models.Model):
         return round((c * float(self.ponderador)) / 100.0, 2)
 
     calcularPonderado = calcular_ponderado
+
+
+class CatalogoMeta(models.Model):
+    """Catálogo de metas: qué se mide y cómo, sin cantidades ni ponderaciones.
+
+    Separa la definición de la meta de su asignación. La misma meta del
+    catálogo se asigna a muchos funcionarios en muchos trimestres
+    (`AsignacionMeta`), cada uno con su cantidad y su ponderación. No se borra:
+    se desactiva.
+    """
+
+    codigo = models.CharField(max_length=20, unique=True, verbose_name='Código')
+    nombre = models.CharField(max_length=150, verbose_name='Nombre de la meta')
+    descripcion = models.TextField(blank=True, default='', verbose_name='Descripción')
+    unidad_medida = models.CharField(max_length=50, default='Actividades', verbose_name='Unidad de medida')
+    modo_calculo = models.CharField(
+        max_length=20,
+        choices=ItemMedicion.ModoCalculo.choices,
+        default=ItemMedicion.ModoCalculo.ACTIVIDADES,
+        verbose_name='Forma de cálculo del avance',
+    )
+    area = models.ForeignKey(
+        Area, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='catalogo_metas', verbose_name='Área',
+    )
+    activo = models.BooleanField(default=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['codigo']
+        verbose_name = 'Meta del catálogo'
+        verbose_name_plural = 'Catálogo de metas'
+
+    def __str__(self):
+        return f'{self.codigo} - {self.nombre}'
+
+    @property
+    def es_porcentual(self):
+        return self.modo_calculo in MODOS_PORCENTUALES
+
+    def clean(self):
+        self.codigo = (self.codigo or '').strip().upper()
+        self.nombre = (self.nombre or '').strip()
+        if not self.codigo:
+            raise ValidationError({'codigo': 'Indica el código de la meta.'})
+        if not self.nombre:
+            raise ValidationError({'nombre': 'Indica el nombre de la meta.'})
+        if self.es_porcentual:
+            self.unidad_medida = '%'
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+
+class AsignacionMeta(models.Model):
+    """Meta asignada a un funcionario en un trimestre, con cantidad y ponderación propias.
+
+    Dos funcionarios del mismo cargo pueden tener cantidades o ponderaciones
+    distintas en el mismo trimestre. El cargo sirve como plantilla: el comando
+    `generar_asignaciones_meta` copia los ítems del cargo (`ItemMedicion`) a
+    cada funcionario y guarda en `item_origen` de qué ítem salió la asignación.
+
+    Reglas: una sola asignación por funcionario, trimestre y meta; cantidad
+    mayor que cero; ponderación entre 0 y 100, y la suma de las ponderaciones
+    activas de un funcionario en un trimestre no puede superar el 100 %. No se
+    borra: se desactiva.
+    """
+
+    funcionario = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, related_name='asignaciones_meta', verbose_name='Funcionario',
+    )
+    periodo = models.ForeignKey(
+        PeriodoMedicion, on_delete=models.PROTECT, related_name='asignaciones_meta', verbose_name='Trimestre',
+    )
+    meta = models.ForeignKey(
+        CatalogoMeta, on_delete=models.PROTECT, related_name='asignaciones', verbose_name='Meta',
+    )
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Cantidad comprometida')
+    ponderacion = models.DecimalField(max_digits=5, decimal_places=2, verbose_name='Ponderación (%)')
+    item_origen = models.ForeignKey(
+        ItemMedicion, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='asignaciones', verbose_name='Ítem del cargo de origen',
+    )
+    activo = models.BooleanField(default=True)
+    asignado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='asignaciones_meta_realizadas', verbose_name='Asignado por',
+    )
+    asignado_en = models.DateTimeField(default=timezone.now, verbose_name='Asignado el')
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['periodo', 'funcionario', 'meta']
+        verbose_name = 'Asignación de meta'
+        verbose_name_plural = 'Asignaciones de metas'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['funcionario', 'periodo', 'meta'], name='uniq_asignacion_meta_funcionario',
+            ),
+            models.CheckConstraint(condition=models.Q(cantidad__gt=0), name='asignacion_meta_cantidad_positiva'),
+            models.CheckConstraint(
+                condition=models.Q(ponderacion__gte=0, ponderacion__lte=100),
+                name='asignacion_meta_ponderacion_rango',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['periodo', 'funcionario'], name='asig_meta_periodo_func_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.funcionario} - {self.meta.nombre} ({self.periodo}): {self.cantidad} / {self.ponderacion}%'
+
+    @classmethod
+    def ponderacion_total(cls, funcionario, periodo, excluir_pk=None):
+        """Suma de las ponderaciones activas de un funcionario en un trimestre."""
+        asignaciones = cls.objects.filter(funcionario=funcionario, periodo=periodo, activo=True)
+        if excluir_pk:
+            asignaciones = asignaciones.exclude(pk=excluir_pk)
+        return asignaciones.aggregate(total=models.Sum('ponderacion'))['total'] or Decimal('0')
+
+    def clean(self):
+        # Acepta int o float desde formularios y scripts; se guarda como Decimal.
+        for campo in ('cantidad', 'ponderacion'):
+            valor = getattr(self, campo)
+            if valor is not None and not isinstance(valor, Decimal):
+                setattr(self, campo, Decimal(str(valor)))
+        errores = {}
+        if self.cantidad is not None and self.cantidad <= 0:
+            errores['cantidad'] = 'La cantidad comprometida debe ser mayor que cero.'
+        if self.ponderacion is not None and not (0 <= self.ponderacion <= 100):
+            errores['ponderacion'] = 'La ponderación debe estar entre 0 % y 100 %.'
+        if self.meta_id:
+            if self.activo and not self.meta.activo:
+                errores['meta'] = 'La meta está desactivada en el catálogo.'
+            if self.meta.es_porcentual and self.cantidad is not None and self.cantidad > 100:
+                errores['cantidad'] = 'En una meta porcentual la cantidad es un porcentaje entre 0 y 100.'
+        if self.periodo_id and self.periodo.cerrado:
+            errores['periodo'] = 'No se pueden asignar ni modificar metas de un período cerrado.'
+        if self.funcionario_id and self.activo and not self.funcionario.is_active:
+            errores['funcionario'] = 'No se pueden asignar metas a un funcionario desactivado.'
+        if errores:
+            raise ValidationError(errores)
+        if self.activo and self.funcionario_id and self.periodo_id and self.ponderacion is not None:
+            total = type(self).ponderacion_total(self.funcionario_id, self.periodo_id, excluir_pk=self.pk)
+            if total + self.ponderacion > 100:
+                raise ValidationError({
+                    'ponderacion': (
+                        'La suma de las ponderaciones activas del funcionario en el trimestre '
+                        f'no puede superar 100 % (ya suma {total} %).'
+                    ),
+                })
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def item_de_referencia(self):
+        """Ítem del cargo con que se cuentan las actividades de esta meta."""
+        if self.item_origen_id:
+            return self.item_origen
+        if not self.funcionario.cargo_id:
+            return None
+        return ItemMedicion.objects.filter(
+            cargo_id=self.funcionario.cargo_id, periodo_id=self.periodo_id, nombre_item=self.meta.nombre,
+        ).first()
+
+    def calcular_avance(self) -> float:
+        """Avance del funcionario en esta meta, con las mismas reglas de `ItemMedicion`."""
+        item = self.item_de_referencia()
+        if item is None:
+            return 0.0
+        return item.calcular_avance(funcionario=self.funcionario)
+
+    def calcular_cumplimiento(self) -> float:
+        """% de cumplimiento contra la cantidad propia del funcionario (no la del cargo)."""
+        cantidad = float(self.cantidad or 0)
+        if cantidad <= 0:
+            return 0.0
+        avance = self.calcular_avance()
+        hay_base = True
+        if self.meta.es_porcentual:
+            hay_base = CompromisoAgenda.objects.filter(
+                responsable=self.funcionario,
+                fecha_comprometida__range=(self.periodo.fecha_inicio, self.periodo.fecha_termino),
+            ).exists()
+        return round(calcular_cumplimiento_por_modo(self.meta.modo_calculo, avance, cantidad, hay_base), 2)
+
+    def calcular_ponderado(self) -> float:
+        """Cumplimiento ponderado = (% cumplimiento * ponderación propia) / 100."""
+        return round((self.calcular_cumplimiento() * float(self.ponderacion)) / 100.0, 2)
 
 
 class VersionConfiguracionPeriodoQuerySet(models.QuerySet):
@@ -4175,6 +4368,22 @@ class OrganizacionComunitaria(models.Model):
     def directiva_vencida(self):
         return bool(self.vigencia_directiva_hasta and self.vigencia_directiva_hasta < timezone.localdate())
 
+    def socios_registrados(self):
+        """Personas con membresía activa (el campo `socios_activos` es el número declarado)."""
+        return Persona.objects.filter(
+            membresias__organizacion=self, membresias__estado=MembresiaOrganizacion.Estado.ACTIVO,
+        ).distinct()
+
+    def directiva_vigente(self, fecha=None):
+        """Dirigencias vigentes en la fecha indicada (hoy si no se indica)."""
+        fecha = fecha or timezone.localdate()
+        return DirigenciaOrganizacion.objects.filter(
+            membresia__organizacion=self,
+            estado=DirigenciaOrganizacion.Estado.VIGENTE,
+            fecha_inicio__lte=fecha,
+            fecha_termino__gte=fecha,
+        ).select_related('membresia__persona', 'cargo_directivo').order_by('cargo_directivo__orden')
+
     @staticmethod
     def inferir_tipo(nombre):
         """Tipo probable según el nombre de la planilla (se puede corregir después)."""
@@ -4192,6 +4401,268 @@ class OrganizacionComunitaria(models.Model):
             if any(clave in texto for clave in claves):
                 return tipo
         return 'JUNTA_VECINOS'
+
+
+class Persona(models.Model):
+    """Vecino o vecina que participa en una organización comunitaria.
+
+    Se registra una sola vez (RUT único) y puede ser socio de varias
+    organizaciones. Sus datos son personales: solo se usan para la gestión
+    territorial. No se borra.
+    """
+
+    rut = models.CharField(max_length=12, unique=True, verbose_name='RUT')
+    nombre = models.CharField(max_length=150, verbose_name='Nombre completo')
+    telefono = models.CharField(max_length=16, blank=True, default='', verbose_name='Teléfono')
+    email = models.EmailField(blank=True, default='', verbose_name='Correo electrónico')
+    direccion = models.CharField(max_length=255, blank=True, default='', verbose_name='Dirección')
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nombre']
+        verbose_name = 'Persona'
+        verbose_name_plural = 'Personas'
+
+    def __str__(self):
+        return f'{self.nombre} ({self.rut})'
+
+    def clean(self):
+        self.rut = normalize_chilean_rut(self.rut)
+        self.nombre = ' '.join((self.nombre or '').split())
+        if not self.nombre:
+            raise ValidationError({'nombre': 'Indica el nombre de la persona.'})
+        self.telefono = normalizar_telefono_chileno(self.telefono)
+        self.email = (self.email or '').strip().lower()
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
+
+class MembresiaOrganizacion(models.Model):
+    """Una persona es socia de una organización comunitaria desde una fecha.
+
+    Reglas: una sola membresía activa por persona y organización (se garantiza
+    con `clave_vigente`, única en la base de datos porque MariaDB no admite
+    únicos condicionales), la fecha de salida no puede ser anterior a la de
+    ingreso y no se agregan socios a una organización cerrada. Al retirarse,
+    la membresía queda con estado RETIRADO y fecha de salida: no se borra.
+    """
+
+    class Estado(models.TextChoices):
+        ACTIVO = 'ACTIVO', 'Activo'
+        RETIRADO = 'RETIRADO', 'Retirado'
+
+    persona = models.ForeignKey(
+        Persona, on_delete=models.PROTECT, related_name='membresias', verbose_name='Persona',
+    )
+    organizacion = models.ForeignKey(
+        OrganizacionComunitaria, on_delete=models.PROTECT, related_name='membresias', verbose_name='Organización',
+    )
+    fecha_ingreso = models.DateField(default=timezone.localdate, verbose_name='Fecha de ingreso')
+    fecha_salida = models.DateField(null=True, blank=True, verbose_name='Fecha de salida')
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ACTIVO)
+    # «persona-organización» mientras la membresía está activa; NULL al retirarse.
+    clave_vigente = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='membresias_registradas',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['organizacion', 'persona']
+        verbose_name = 'Membresía en organización'
+        verbose_name_plural = 'Membresías en organizaciones'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['persona', 'organizacion', 'fecha_ingreso'], name='uniq_membresia_persona_org_ingreso',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fecha_salida__isnull=True) | models.Q(fecha_salida__gte=models.F('fecha_ingreso')),
+                name='membresia_fechas_validas',
+            ),
+            models.CheckConstraint(condition=models.Q(estado__in=['ACTIVO', 'RETIRADO']), name='membresia_estado_valido'),
+        ]
+
+    def __str__(self):
+        return f'{self.persona.nombre} en {self.organizacion} ({self.get_estado_display()})'
+
+    @property
+    def activa(self):
+        return self.estado == self.Estado.ACTIVO
+
+    def clean(self):
+        if self.fecha_salida and self.fecha_ingreso and self.fecha_salida < self.fecha_ingreso:
+            raise ValidationError({'fecha_salida': 'La fecha de salida no puede ser anterior a la de ingreso.'})
+        if self.activa and self.fecha_salida:
+            raise ValidationError({'fecha_salida': 'Una membresía activa no tiene fecha de salida.'})
+        if not self.activa and not self.fecha_salida:
+            raise ValidationError({'fecha_salida': 'Indica la fecha de salida del socio.'})
+        if (
+            self._state.adding
+            and self.organizacion_id
+            and self.organizacion.estado == OrganizacionComunitaria.Estado.CERRADA
+        ):
+            raise ValidationError({'organizacion': 'No se pueden agregar socios a una organización cerrada.'})
+        self.clave_vigente = f'{self.persona_id}-{self.organizacion_id}' if self.activa else None
+        if self.activa:
+            otra = type(self).objects.filter(clave_vigente=self.clave_vigente).exclude(pk=self.pk)
+            if otra.exists():
+                raise ValidationError('La persona ya es socia activa de esta organización.')
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = set(kwargs['update_fields']) | {'clave_vigente'}
+        super().save(*args, **kwargs)
+
+    def retirar(self, fecha=None, usuario=None):
+        """Retira al socio y termina sus cargos directivos vigentes en esa fecha."""
+        fecha = fecha or timezone.localdate()
+        with transaction.atomic():
+            for dirigencia in self.dirigencias.filter(estado=DirigenciaOrganizacion.Estado.VIGENTE):
+                dirigencia.terminar(fecha=fecha, motivo='Retiro del socio de la organización')
+            anterior = {'estado': self.estado, 'fecha_salida': None}
+            self.estado = self.Estado.RETIRADO
+            self.fecha_salida = fecha
+            self.save()
+            RegistroAuditoria.registrar_auditoria(
+                usuario, 'RETIRAR_SOCIO', 'MembresiaOrganizacion', self.pk,
+                valor_anterior=anterior, valor_nuevo={'estado': self.estado, 'fecha_salida': fecha.isoformat()},
+            )
+
+
+class CargoDirectivo(models.Model):
+    """Cargo de la directiva de una organización: presidente, secretario, tesorero, etc."""
+
+    nombre = models.CharField(max_length=50, unique=True)
+    orden = models.PositiveSmallIntegerField(default=0)
+    unico_por_organizacion = models.BooleanField(
+        default=True,
+        verbose_name='Una sola persona por organización',
+        help_text='Desmarcar para cargos que pueden ocupar varias personas a la vez (p. ej., director).',
+    )
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['orden', 'nombre']
+        verbose_name = 'Cargo directivo'
+        verbose_name_plural = 'Cargos directivos'
+
+    def __str__(self):
+        return self.nombre
+
+
+class DirigenciaOrganizacion(models.Model):
+    """Un socio ocupa un cargo de la directiva de su organización entre dos fechas.
+
+    Como apunta a la membresía, solo un socio puede ser dirigente de su
+    organización. Reglas: el período de la directiva termina después de
+    empezar; un cargo único (presidente, secretario, tesorero) lo ocupa una sola
+    persona a la vez en cada organización, y una persona ocupa un solo cargo a
+    la vez. Al terminar, queda con estado TERMINADA: no se borra.
+    """
+
+    class Estado(models.TextChoices):
+        VIGENTE = 'VIGENTE', 'Vigente'
+        TERMINADA = 'TERMINADA', 'Terminada'
+
+    membresia = models.ForeignKey(
+        MembresiaOrganizacion, on_delete=models.PROTECT, related_name='dirigencias', verbose_name='Socio',
+    )
+    cargo_directivo = models.ForeignKey(
+        CargoDirectivo, on_delete=models.PROTECT, related_name='dirigencias', verbose_name='Cargo directivo',
+    )
+    fecha_inicio = models.DateField(verbose_name='Inicio del período')
+    fecha_termino = models.DateField(verbose_name='Término del período')
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.VIGENTE)
+    motivo_termino = models.TextField(blank=True, default='')
+    # Claves que solo tienen valor mientras la dirigencia está vigente (únicas en
+    # la base de datos): una persona por cargo único y organización, y un cargo
+    # por persona.
+    clave_cargo_vigente = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    clave_socio_vigente = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    registrado_por = models.ForeignKey(
+        Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='dirigencias_registradas',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-fecha_inicio', 'cargo_directivo']
+        verbose_name = 'Dirigencia de organización'
+        verbose_name_plural = 'Dirigencias de organizaciones'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(fecha_termino__gt=models.F('fecha_inicio')),
+                name='dirigencia_fechas_validas',
+            ),
+            models.CheckConstraint(condition=models.Q(estado__in=['VIGENTE', 'TERMINADA']), name='dirigencia_estado_valido'),
+        ]
+        indexes = [
+            models.Index(fields=['estado', 'fecha_termino'], name='dirigencia_estado_termino_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.cargo_directivo} de {self.organizacion}: {self.membresia.persona.nombre}'
+
+    @property
+    def organizacion(self):
+        return self.membresia.organizacion
+
+    @property
+    def vigente(self):
+        return self.estado == self.Estado.VIGENTE
+
+    def clean(self):
+        if not (self.fecha_inicio and self.fecha_termino):
+            raise ValidationError('Indica el inicio y el término del período de la directiva.')
+        if self.fecha_termino <= self.fecha_inicio:
+            raise ValidationError({'fecha_termino': 'El término del período debe ser posterior al inicio.'})
+        if not (self.membresia_id and self.cargo_directivo_id):
+            return
+        membresia = self.membresia
+        if self.vigente:
+            if not membresia.activa:
+                raise ValidationError({'membresia': 'Solo un socio activo puede integrar la directiva.'})
+            if self.fecha_inicio and self.fecha_inicio < membresia.fecha_ingreso:
+                raise ValidationError({'fecha_inicio': 'El cargo no puede empezar antes de que la persona sea socia.'})
+            if self._state.adding and not self.cargo_directivo.activo:
+                raise ValidationError({'cargo_directivo': 'El cargo directivo está desactivado.'})
+
+        organizacion_id = membresia.organizacion_id
+        unico = self.cargo_directivo.unico_por_organizacion
+        self.clave_cargo_vigente = f'{organizacion_id}-{self.cargo_directivo_id}' if self.vigente and unico else None
+        self.clave_socio_vigente = str(self.membresia_id) if self.vigente else None
+
+        # Períodos que se superponen, también con dirigencias ya terminadas.
+        superpuestas = type(self).objects.filter(
+            fecha_inicio__lte=self.fecha_termino, fecha_termino__gte=self.fecha_inicio,
+        ).exclude(pk=self.pk)
+        if self.vigente:
+            superpuestas = superpuestas.filter(estado=self.Estado.VIGENTE)
+        if unico and superpuestas.filter(
+            membresia__organizacion_id=organizacion_id, cargo_directivo_id=self.cargo_directivo_id,
+        ).exists():
+            raise ValidationError(
+                f'La organización ya tiene {self.cargo_directivo.nombre.lower()} en esas fechas.'
+            )
+        if superpuestas.filter(membresia_id=self.membresia_id).exists():
+            raise ValidationError('La persona ya ocupa un cargo de la directiva en esas fechas.')
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        if kwargs.get('update_fields') is not None:
+            kwargs['update_fields'] = set(kwargs['update_fields']) | {'clave_cargo_vigente', 'clave_socio_vigente'}
+        super().save(*args, **kwargs)
+
+    def terminar(self, fecha=None, motivo=''):
+        """Termina la dirigencia antes de tiempo, conservando el registro."""
+        fecha = fecha or timezone.localdate()
+        self.estado = self.Estado.TERMINADA
+        if fecha < self.fecha_termino:
+            self.fecha_termino = max(fecha, self.fecha_inicio + timedelta(days=1))
+        self.motivo_termino = motivo
+        self.save()
 
 
 class RegistroTuboTrabajo(models.Model):
