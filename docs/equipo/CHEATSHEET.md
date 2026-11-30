@@ -10,8 +10,8 @@
 
 ```powershell
 # Clonar repositorio (Dev 2 y Dev 3)
-git clone https://github.com/daninson7985/La_serena.git
-cd La_serena
+git clone https://github.com/RBLInacap/LaSerenaSGR-.git
+cd LaSerenaSGR-
 
 # Crear entorno virtual
 python -m venv venv
@@ -36,8 +36,8 @@ git checkout main
 # 2. Actualizar código
 git pull origin main
 
-# 3. Crear rama de trabajo (reemplaza MLS-3 y descripcion)
-git checkout -b feature/MLS-3-gestion-empleados
+# 3. Crear rama de trabajo (reemplaza SGR-3 y descripcion)
+git checkout -b feature/SGR-3-gestion-empleados
 ```
 
 ### Desarrollar y Guardar
@@ -50,11 +50,11 @@ git status
 git add .
 
 # Commit con referencia a Jira (OBLIGATORIO incluir ID)
-git commit -m "MLS-3: Agrega modelo de Empleados"
+git commit -m "SGR-3: Agrega modelo de Empleados"
 
 # Hacer múltiples commits
-git commit -m "MLS-3: Implementar serializer"
-git commit -m "MLS-3: Crear endpoints REST"
+git commit -m "SGR-3: Implementar serializer"
+git commit -m "SGR-3: Crear endpoints REST"
 
 # Ver commits
 git log --oneline
@@ -64,13 +64,13 @@ git log --oneline
 
 ```powershell
 # Primera vez (crear rama remota)
-git push -u origin feature/MLS-3-gestion-empleados
+git push -u origin feature/SGR-3-gestion-empleados
 
 # Siguientes veces (actualizar rama remota)
-git push origin feature/MLS-3-gestion-empleados
+git push origin feature/SGR-3-gestion-empleados
 
 # Forzar push (solo si sabes qué haces)
-git push origin feature/MLS-3-gestion-empleados --force
+git push origin feature/SGR-3-gestion-empleados --force
 ```
 
 ### Después del Merge
@@ -83,10 +83,10 @@ git checkout main
 git pull origin main
 
 # Eliminar rama local (después del merge en GitHub)
-git branch -d feature/MLS-3-gestion-empleados
+git branch -d feature/SGR-3-gestion-empleados
 
 # Eliminar rama remota (si GitHub no lo hace automáticamente)
-git push origin --delete feature/MLS-3-gestion-empleados
+git push origin --delete feature/SGR-3-gestion-empleados
 
 # Ver todas las ramas
 git branch -a
@@ -96,7 +96,7 @@ git branch -a
 
 ```powershell
 # Si hiciste cambios en main por error, crea rama nueva
-git checkout -b feature/MLS-4-descripcion
+git checkout -b feature/SGR-4-descripcion
 # Ahora tu rama tiene esos cambios
 
 # Descartar cambios locales
@@ -326,10 +326,10 @@ pip install python-dotenv
 ### CORRECTO
 
 ```
-MLS-3: Agrega modelo de Empleados
-MLS-3: Implementar serializer REST
-MLS-5: Crear validaciones de RUT
-MLS-7: Agregar tests unitarios para CRUD
+SGR-3: Agrega modelo de Empleados
+SGR-3: Implementar serializer REST
+SGR-5: Crear validaciones de RUT
+SGR-7: Agregar tests unitarios para CRUD
 ```
 
 ### INCORRECTO
@@ -347,7 +347,7 @@ Agrega modelo (sin ID de Jira)
 ```
 TICKET-ID: Descripción clara en presente
 
-Ejemplo: MLS-3: Agrega modelo de Empleados
+Ejemplo: SGR-3: Agrega modelo de Empleados
          ↑     ↑ Espacio
          |     └─ Verbo en presente
          └─ ID de Jira (OBLIGATORIO)
@@ -420,12 +420,12 @@ La_serena/
 
 ```powershell
 # 1. JIRA: Mover ticket a "In Progress"
-# (Click en Jira - MLS-3)
+# (Click en Jira - SGR-3)
 
 # 2. LOCAL: Preparar rama
 git checkout main
 git pull origin main
-git checkout -b feature/MLS-3-gestion-empleados
+git checkout -b feature/SGR-3-gestion-empleados
 
 # 3. LOCAL: Desarrollar
 # (Editar archivos, crear modelos, etc.)
@@ -440,15 +440,15 @@ coverage run --source='.' manage.py test
 
 # 6. LOCAL: Commits regulares
 git add .
-git commit -m "MLS-3: Agrega modelo de Empleados"
-git commit -m "MLS-3: Implementa serializer y viewset"
+git commit -m "SGR-3: Agrega modelo de Empleados"
+git commit -m "SGR-3: Implementa serializer y viewset"
 
 # 7. GITHUB: Subir rama
-git push -u origin feature/MLS-3-gestion-empleados
+git push -u origin feature/SGR-3-gestion-empleados
 
 # 8. GITHUB: Crear Pull Request
 # Click "Compare & pull request"
-# Título: MLS-3: Agrega modelo de Empleados
+# Título: SGR-3: Agrega modelo de Empleados
 # Descripción: Explicar cambios
 # Asignar revisor
 
@@ -456,26 +456,26 @@ git push -u origin feature/MLS-3-gestion-empleados
 
 # 10. GITHUB: Merge Pull Request
 # Click "Merge pull request"
-# (Automáticamente en Jira: MLS-3 → Done)
+# (Automáticamente en Jira: SGR-3 → Done)
 
 # 11. LOCAL: Sincronizar y limpiar
 git checkout main
 git pull origin main
-git branch -d feature/MLS-3-gestion-empleados
+git branch -d feature/SGR-3-gestion-empleados
 ```
 
 ---
 
 ## Checklist Antes de Hacer Push
 
-- [ ] Incluye ID de Jira en cada commit: `MLS-XX:`
+- [ ] Incluye ID de Jira en cada commit: `SGR-XX:`
 - [ ] Tests ejecutados: `python manage.py test` (sin errores)
 - [ ] Cobertura >= 70%: `coverage report`
 - [ ] `requirements.txt` actualizado (si instalaste librerías)
 - [ ] Migraciones generadas: `python manage.py makemigrations`
 - [ ] Servidor funciona: `python manage.py runserver`
 - [ ] No hay archivos `.env` en git
-- [ ] Rama correcta: `git branch` (debe ser `feature/MLS-X-...`)
+- [ ] Rama correcta: `git branch` (debe ser `feature/SGR-X-...`)
 - [ ] Remote correcto: `git remote -v`
 
 ---
@@ -486,13 +486,13 @@ git branch -d feature/MLS-3-gestion-empleados
 
 ```powershell
 # 1. Crear rama nueva
-git checkout -b feature/MLS-3-descripcion
+git checkout -b feature/SGR-3-descripcion
 
 # 2. main está limpio
 git checkout main
 git reset HEAD~1  # Deshacer último commit en main
 
-# 3. Cambios están en feature/MLS-3-descripcion
+# 3. Cambios están en feature/SGR-3-descripcion
 # (Continúa el flujo normal)
 ```
 
@@ -517,19 +517,19 @@ git pull origin main
 
 # Si hay conflictos, editarlos manualmente y luego:
 git add .
-git commit -m "MLS-3: Resolver conflictos con main"
-git push origin feature/MLS-3-descripcion
+git commit -m "SGR-3: Resolver conflictos con main"
+git push origin feature/SGR-3-descripcion
 ```
 
 ### Necesito cambiar el mensaje del último commit
 
 ```powershell
 # Antes de hacer push
-git commit --amend -m "MLS-3: Nuevo mensaje"
+git commit --amend -m "SGR-3: Nuevo mensaje"
 
 # Después de hacer push (fuerza)
-git commit --amend -m "MLS-3: Nuevo mensaje"
-git push origin feature/MLS-3-descripcion --force
+git commit --amend -m "SGR-3: Nuevo mensaje"
+git push origin feature/SGR-3-descripcion --force
 ```
 
 ---
@@ -541,7 +541,7 @@ git push origin feature/MLS-3-descripcion --force
 | ¿Qué cambié? | Ver diferencias | `git diff` |
 | ¿Tengo cambios sin guardar? | Ver estado | `git status` |
 | ¿Necesito actualizar mi rama? | Traer cambios de main | `git pull origin main` |
-| ¿Hice commit en rama equivocada? | Crear rama nueva | `git checkout -b feature/MLS-X-...` |
+| ¿Hice commit en rama equivocada? | Crear rama nueva | `git checkout -b feature/SGR-X-...` |
 | ¿Quiero deshacer cambios? | Restaurar archivo | `git restore archivo.py` |
 | ¿Tests no pasan? | Ejecutar con verbose | `python manage.py test -v 2` |
 | ¿Necesito generar reporte HTML? | Coverage | `coverage html; start htmlcov/index.html` |

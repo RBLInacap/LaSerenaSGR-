@@ -6,7 +6,7 @@ Este documento detalla el proceso completo de crear un Pull Request (PR), revisa
 
 ## Escenario
 
-**Matías** ha terminado de desarrollar el ticket **MLS-3: CRUD de Empleados**, ha hecho commits con el ID de Jira, y ha ejecutado `git push origin feature/MLS-3-gestion-empleados`.
+**Matías** ha terminado de desarrollar el ticket **SGR-3: CRUD de Empleados**, ha hecho commits con el ID de Jira, y ha ejecutado `git push origin feature/SGR-3-gestion-empleados`.
 
 Ahora debe crear un PR para que tú (como administrador) revises y apruebes el código.
 
@@ -17,14 +17,14 @@ Ahora debe crear un PR para que tú (como administrador) revises y apruebes el c
 ### 1.1 Ir a GitHub
 Matías abre su navegador y va a:
 ```
-https://github.com/daninson7985/La_serena
+https://github.com/RBLInacap/LaSerenaSGR-
 ```
 
 ### 1.2 GitHub detecta el push reciente
 Verá un **banner verde** con el botón **"Compare & pull request"**:
 
 ```
-feature/MLS-3-gestion-empleados (hace 2 minutos)
+feature/SGR-3-gestion-empleados (hace 2 minutos)
 [Compare & pull request]  [Dismiss]
 ```
 
@@ -34,13 +34,13 @@ Matías hace clic en **"Compare & pull request"**
 
 La página muestra:
 - **Base:** `main` (rama destino)
-- **Compare:** `feature/MLS-3-gestion-empleados` (rama del desarrollador)
+- **Compare:** `feature/SGR-3-gestion-empleados` (rama del desarrollador)
 
 #### Título del PR
 Matías pone un título claro **comenzando con el ID de Jira**:
 
 ```
-MLS-3: Agrega modelo de empleados y validación de RUT único
+SGR-3: Agrega modelo de empleados y validación de RUT único
 ```
 
 #### Descripción (Opcional pero recomendado)
@@ -73,7 +73,7 @@ Implementa la funcionalidad completa del CRUD de empleados para la plataforma SG
    - DELETE /api/empleados/{id}/ (eliminar)
 
 ## Vinculado a
-Jira: MLS-3
+Jira: SGR-3
 ```
 
 ### 1.4 Asignar Revisor
@@ -84,7 +84,7 @@ En la barra lateral derecha, Matías busca la sección **"Reviewers"** (o "Assig
 2. Busca tu nombre (por ejemplo: "Dev 1" o tu usuario de GitHub)
 3. Te selecciona como revisor
 
-**Resultado:** Recibirás una notificación de GitHub: "daninson7985 requested your review on MLS-3: ..."
+**Resultado:** Recibirás una notificación de GitHub: "daninson7985 requested your review on SGR-3: ..."
 
 ### 1.5 Crear el PR
 Matías hace clic en el botón verde **"Create pull request"**
@@ -92,7 +92,7 @@ Matías hace clic en el botón verde **"Create pull request"**
 **Confirmación:**
 ```
  Pull request #5 created successfully
-Feature branch 'feature/MLS-3-gestion-empleados' into main
+Feature branch 'feature/SGR-3-gestion-empleados' into main
 ```
 
 ---
@@ -103,9 +103,9 @@ Recibes la notificación de que Matías solicitó tu revisión. Abres GitHub.
 
 ### 2.1 Entrar al Pull Request
 
-1. Vas a tu repositorio: https://github.com/daninson7985/La_serena
+1. Vas a tu repositorio: https://github.com/RBLInacap/LaSerenaSGR-
 2. Haces clic en la pestaña **"Pull requests"**
-3. Abres el PR **MLS-3: Agrega modelo de empleados...**
+3. Abres el PR **SGR-3: Agrega modelo de empleados...**
 
 ### 2.2 Revisar los cambios
 
@@ -222,8 +222,8 @@ Matías verá tu comentario, hará los cambios en su rama local, y ejecutará:
 
 ```powershell
 git add .
-git commit -m "MLS-3: Mejora validación de RUT con tests adicionales"
-git push origin feature/MLS-3-gestion-empleados
+git commit -m "SGR-3: Mejora validación de RUT con tests adicionales"
+git push origin feature/SGR-3-gestion-empleados
 ```
 
 El PR se actualiza automáticamente. Revisas de nuevo y si todo está bien, apruebas.
@@ -262,7 +262,7 @@ GitHub muestra:
 
 ```
  Pull request successfully merged and closed
-You can now safely delete the 'feature/MLS-3-gestion-empleados' branch.
+You can now safely delete the 'feature/SGR-3-gestion-empleados' branch.
 [Delete branch]
 ```
 
@@ -270,9 +270,9 @@ You can now safely delete the 'feature/MLS-3-gestion-empleados' branch.
 
 **Magia automática:**
 
-Gracias a que tu commits incluyen `MLS-3:` en el mensaje, GitHub y Jira están conectados. 
+Gracias a que tu commits incluyen `SGR-3:` en el mensaje, GitHub y Jira están conectados. 
 
-En tu tablero Jira, el ticket **MLS-3: CRUD de Empleados** cambia automáticamente:
+En tu tablero Jira, el ticket **SGR-3: CRUD de Empleados** cambia automáticamente:
 
 ```
  Columna anterior: In Progress
@@ -280,9 +280,9 @@ En tu tablero Jira, el ticket **MLS-3: CRUD de Empleados** cambia automáticamen
 
 El ticket tiene un comentario automático:
 "Commit(s) incluido en main:
-- MLS-3: Agrega modelo de empleados y validación de RUT único
-- MLS-3: Implementa serializer y viewset para CRUD
-- MLS-3: Agrega pillow a dependencias"
+- SGR-3: Agrega modelo de empleados y validación de RUT único
+- SGR-3: Implementa serializer y viewset para CRUD
+- SGR-3: Agrega pillow a dependencias"
 ```
 
 El equipo en Jira ve que tu trabajo está completado y listo en producción.
@@ -312,7 +312,7 @@ git pull origin main
 
 **Salida esperada:**
 ```
-From github.com:daninson7985/La_serena
+From github.com:RBLInacap/LaSerenaSGR-
    4238c16..72b59d8  main       -> origin/main
 Updating 4238c16..72b59d8
 Fast-forward
@@ -328,15 +328,15 @@ Fast-forward
 
 ### 4.2 Eliminar la rama de trabajo
 
-La rama `feature/MLS-3-gestion-empleados` ya no se necesita. Es seguro eliminarla localmente:
+La rama `feature/SGR-3-gestion-empleados` ya no se necesita. Es seguro eliminarla localmente:
 
 ```powershell
-git branch -d feature/MLS-3-gestion-empleados
+git branch -d feature/SGR-3-gestion-empleados
 ```
 
 **Salida esperada:**
 ```
-Deleted branch feature/MLS-3-gestion-empleados (was 4abc123).
+Deleted branch feature/SGR-3-gestion-empleados (was 4abc123).
 ```
 
 ### 4.3 Verificar ramas activas
@@ -361,7 +361,7 @@ Solo `main` debe estar visible. Las ramas de trabajo ya fueron eliminadas.
 
 | Persona | Acción | Comando/Donde |
 |---------|--------|---------------|
-| **Matías (Desarrollador)** | Termina desarrollo en rama | `git push origin feature/MLS-3-...` |
+| **Matías (Desarrollador)** | Termina desarrollo en rama | `git push origin feature/SGR-3-...` |
 | **Matías** | Crea PR en GitHub | Click "Compare & pull request" |
 | **Matías** | Asigna revisor | GitHub → Reviewers → Selecciona Dev 1 |
 | **Dev 1 (Tú)** | Recibe notificación | Email/GitHub notifications |
@@ -370,7 +370,7 @@ Solo `main` debe estar visible. Las ramas de trabajo ya fueron eliminadas.
 | **Dev 1** | Hace merge | Click "Merge pull request" |
 | **Jira** | Ticket actualiza automáticamente | Estado cambia a "Done" |
 | **Matías** | Sincroniza su main | `git checkout main; git pull` |
-| **Matías** | Limpia rama antigua | `git branch -d feature/MLS-3-...` |
+| **Matías** | Limpia rama antigua | `git branch -d feature/SGR-3-...` |
 | **Equipo** | Todos actualizan main | `git pull origin main` |
 
 ---
@@ -389,7 +389,7 @@ git rebase origin/main
 # Resolver conflictos manualmente
 git add .
 git rebase --continue
-git push origin feature/MLS-3-gestion-empleados --force
+git push origin feature/SGR-3-gestion-empleados --force
 ```
 
 ### Error: "Cannot delete branch while on it"
@@ -399,7 +399,7 @@ git push origin feature/MLS-3-gestion-empleados --force
 **Solución:**
 ```powershell
 git checkout main
-git branch -d feature/MLS-3-gestion-empleados
+git branch -d feature/SGR-3-gestion-empleados
 ```
 
 ### Error: "Branch not found"
@@ -425,7 +425,7 @@ Después de completar todo el ciclo:
 - [ ] Merge ejecutado en GitHub
 - [ ] Ticket en Jira cambió a "Done"
 - [ ] Todos en el equipo ejecutaron `git pull origin main`
-- [ ] Rama local eliminada con `git branch -d feature/MLS-X-...`
+- [ ] Rama local eliminada con `git branch -d feature/SGR-X-...`
 - [ ] Código listo para la siguiente tarea
 
 ---

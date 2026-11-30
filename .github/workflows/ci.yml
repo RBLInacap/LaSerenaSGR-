@@ -9,6 +9,37 @@ permissions:
   contents: read
 
 jobs:
+  # Brecha 9: cada cambio entra por pull request, desde una rama por historia de
+  # usuario y con la clave de Jira en cada commit (docs/equipo/PROTECCION_MAIN.md).
+  convenciones:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Rama por historia de usuario (feature/SGR-…)
+        env:
+          RAMA: ${{ github.head_ref }}
+        run: |
+          if ! printf '%s' "$RAMA" | grep -Eq '^(feature|fix|hotfix|docs)/SGR-[A-Za-z0-9._-]+$'; then
+            echo "::error::La rama '$RAMA' no sigue el formato feature/SGR-<n>-descripcion (o fix/, hotfix/, docs/)."
+            exit 1
+          fi
+
+      - name: Clave de Jira en cada commit
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sin_clave=$(git log --no-merges --format='%h %s' "$BASE..$HEAD" | grep -Ev 'SGR' || true)
+          if [ -n "$sin_clave" ]; then
+            echo "::error::Estos commits no mencionan la clave de Jira (SGR-<n>):"
+            echo "$sin_clave"
+            exit 1
+          fi
+
   calidad-y-seguridad:
     runs-on: ubuntu-latest
     strategy:

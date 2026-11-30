@@ -16,12 +16,12 @@ Sigue estos pasos para configurar tu entorno local:
 
 ### Paso 1: Clonar el repositorio
 ```powershell
-git clone https://github.com/daninson7985/La_serena.git
+git clone https://github.com/RBLInacap/LaSerenaSGR-.git
 ```
 
 ### Paso 2: Acceder a la carpeta del proyecto
 ```powershell
-cd La_serena
+cd LaSerenaSGR-
 ```
 
 ### Paso 3: Crear y activar el entorno virtual
@@ -34,12 +34,13 @@ python -m venv venv
 
 ### Paso 4: Instalar las dependencias del proyecto
 ```powershell
-pip install -r requirements.txt
+pip install -r backend/requirements-dev.txt
 ```
 
 ### Paso 5: Ejecutar las migraciones iniciales
-Esto crea la base de datos local con la estructura necesaria:
+Esto crea la base de datos local con la estructura necesaria (`manage.py` está en `backend/`):
 ```powershell
+cd backend
 python manage.py migrate
 ```
 
@@ -63,6 +64,8 @@ Starting development server at http://127.0.0.1:8000/
 ### ️ REGLA DE ORO
 **NADIE programa directamente en la rama `main`.** La rama `main` solo contiene código probado y funcional.
 
+`main` está protegida: todo cambio entra por pull request, con la revisión de otro integrante y el CI en verde. La configuración está en [PROTECCION_MAIN.md](PROTECCION_MAIN.md).
+
 ### Ciclo de trabajo para cada tarea
 
 Cada vez que tomes una nueva tarea, sigue estos pasos **en orden estricto**:
@@ -80,30 +83,30 @@ git pull origin main
 ```
 
 #### 3️⃣ Crear tu rama de trabajo
-Crea una rama nueva con el formato: `feature/SCRUM-XX-descripcion`
+Crea una rama nueva con el formato: `feature/SGR-XX-descripcion`
 
 ```powershell
-git checkout -b feature/SCRUM-7-catalogo-productos
+git checkout -b feature/SGR-7-catalogo-productos
 ```
 
 **Nomenclatura:**
 - `feature/` para nuevas funcionalidades
-- `SCRUM-XX` es el ID de tu ticket en Jira
+- `SGR-XX` es el ID de tu ticket en Jira
 - Descripción corta en minúsculas con guiones
 
 #### 4️⃣ Trabajar y hacer commits
 Desarrolla tu código y realiza commits regulares:
 ```powershell
 git add .
-git commit -m "SCRUM-7: Implementar listado de productos"
-git commit -m "SCRUM-7: Agregar filtros al catálogo"
+git commit -m "SGR-7: Implementar listado de productos"
+git commit -m "SGR-7: Agregar filtros al catálogo"
 ```
 
-**Importante:** Siempre incluye el ID de Jira (ej. `SCRUM-7:`) al inicio del mensaje de commit. Esto vincula automáticamente tu trabajo a la tarjeta de Jira.
+**Importante:** Siempre incluye el ID de Jira (ej. `SGR-7:`) al inicio del mensaje de commit. Esto vincula automáticamente tu trabajo a la tarjeta de Jira.
 
 #### 5️⃣ Subir tu rama a GitHub
 ```powershell
-git push origin feature/SCRUM-7-catalogo-productos
+git push origin feature/SGR-7-catalogo-productos
 ```
 
 La primera vez que hagas `push`, GitHub puede pedirte que autorices la conexión en tu navegador.
@@ -114,11 +117,11 @@ La primera vez que hagas `push`, GitHub puede pedirte que autorices la conexión
 
 Sigue estas convenciones para mantener el histórico limpio y legible:
 
-- **Formato:** `SCRUM-XX: Descripción clara y concisa`
+- **Formato:** `SGR-XX: Descripción clara y concisa`
 - **Ejemplos válidos:**
-  - `SCRUM-7: Crear modelo de Productos`
-  - `SCRUM-7: Agregar serializer para API de productos`
-  - `SCRUM-7: Implementar vista de listado de productos`
+  - `SGR-7: Crear modelo de Productos`
+  - `SGR-7: Agregar serializer para API de productos`
+  - `SGR-7: Implementar vista de listado de productos`
 
 - **Ejemplos inválidos:**
   - `cambios` 
@@ -129,11 +132,11 @@ Sigue estas convenciones para mantener el histórico limpio y legible:
 
 ## Flujo completo de ejemplo
 
-Imaginemos que tomas el ticket **MLS-3: CRUD de Empleados**
+Imaginemos que tomas el ticket **SGR-3: CRUD de Empleados**
 
 ### 1️⃣ En Jira
 - Entras al tablero Jira
-- Seleccionas el ticket **MLS-3: CRUD de Empleados** desde el Backlog
+- Seleccionas el ticket **SGR-3: CRUD de Empleados** desde el Backlog
 - Lo arrastras a la columna **"In Progress"** para notificar al equipo
 
 ### 2️⃣ Actualizar rama main
@@ -144,7 +147,7 @@ git pull origin main
 
 ### 3️⃣ Crear rama de trabajo
 ```powershell
-git checkout -b feature/MLS-3-gestion-empleados
+git checkout -b feature/SGR-3-gestion-empleados
 ```
 
 ### 4️⃣ Desarrollar la funcionalidad
@@ -171,20 +174,20 @@ Cada cambio importante merece su propio commit:
 
 ```powershell
 git add .
-git commit -m "MLS-3: Agrega modelo de empleados y validación de RUT único"
+git commit -m "SGR-3: Agrega modelo de empleados y validación de RUT único"
 
 # ... más desarrollo ...
 
 git add .
-git commit -m "MLS-3: Implementa serializer y endpoints de CRUD para empleados"
+git commit -m "SGR-3: Implementa serializer y endpoints de CRUD para empleados"
 
 git add .
-git commit -m "MLS-3: Agrega validaciones de datos y manejo de errores"
+git commit -m "SGR-3: Agrega validaciones de datos y manejo de errores"
 ```
 
 ### 6️⃣ Subir rama a GitHub
 ```powershell
-git push origin feature/MLS-3-gestion-empleados
+git push origin feature/SGR-3-gestion-empleados
 ```
 
  **Nota:** La primera vez, GitHub puede pedirte autorización en el navegador.
@@ -194,7 +197,7 @@ git push origin feature/MLS-3-gestion-empleados
 - Crea un Pull Request desde tu rama hacia `main`
 - Agrega descripción clara del trabajo realizado
 - Asigna revisores del equipo
-- En Jira, el ticket se vinculará automáticamente gracias a la clave MLS-3
+- En Jira, el ticket se vinculará automáticamente gracias a la clave SGR-3
 
 ---
 
@@ -207,7 +210,7 @@ git push origin feature/MLS-3-gestion-empleados
 ### Problema: "fatal: not a git repository"
 **Solución:** Asegúrate de estar en la carpeta del proyecto:
 ```powershell
-cd La_serena
+cd LaSerenaSGR-
 ```
 
 ### Problema: El servidor no inicia
@@ -221,7 +224,7 @@ cd La_serena
 ```powershell
 git checkout main
 git pull origin main
-git checkout -b feature/SCRUM-XX-...
+git checkout -b feature/SGR-XX-...
 ```
 
 ### Problema: "Permission denied" al hacer push

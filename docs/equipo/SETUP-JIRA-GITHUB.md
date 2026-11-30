@@ -47,7 +47,7 @@ Tipo: Scrum
 
 **Resultado esperado:**
 - Clave: **MLS**
-- Los tickets se denominarán: MLS-1, MLS-2, MLS-3, etc.
+- Los tickets se denominarán: SGR-1, SGR-2, SGR-3, etc.
 
 ### 1.4 Configurar el Tablero
 
@@ -113,7 +113,7 @@ Initialize:        NO inicialices (lo haremos nosotros)
 
 **Resultado esperado:**
 ```
-https://github.com/daninson7985/La_serena
+https://github.com/RBLInacap/LaSerenaSGR-
 ```
 
 ### 3.3 Agregar Colaboradores
@@ -146,7 +146,7 @@ Una vez autorizado:
 
 1. En Jira, ve a **Project Settings** → **GitHub Repositories**
 2. Haz clic en **"Connect GitHub Repository"**
-3. Selecciona tu repositorio: `daninson7985/La_serena`
+3. Selecciona tu repositorio: `RBLInacap/LaSerenaSGR-`
 4. Haz clic en **"Connect"**
 
 **Verificación:**
@@ -157,19 +157,19 @@ Una vez autorizado:
 
 Una vez conectado:
 
-1. Crea un commit con formato: `MLS-1: mensaje`
-2. En Jira, ve al ticket MLS-1
+1. Crea un commit con formato: `SGR-1: mensaje`
+2. En Jira, ve al ticket SGR-1
 3. Deberías ver la actividad del commit en el ticket automáticamente
 
 **Ejemplo:**
 ```powershell
-git commit -m "MLS-1: Configuración inicial del proyecto"
+git commit -m "SGR-1: Configuración inicial del proyecto"
 git push origin main
 ```
 
-En Jira → MLS-1, aparecerá:
+En Jira → SGR-1, aparecerá:
 ```
- Commit: "MLS-1: Configuración inicial del proyecto"
+ Commit: "SGR-1: Configuración inicial del proyecto"
 ```
 
 ---
@@ -182,20 +182,20 @@ En Jira, crea épicas para agrupar tareas:
 
 ```
 ÉPICA 1: Autenticación y Gestión de Usuarios
-  ├── MLS-1: Configuración inicial del proyecto
-  ├── MLS-2: Modelo de Usuario
-  ├── MLS-3: CRUD de Empleados
-  └── MLS-4: Sistema de Roles y Permisos
+  ├── SGR-1: Configuración inicial del proyecto
+  ├── SGR-2: Modelo de Usuario
+  ├── SGR-3: CRUD de Empleados
+  └── SGR-4: Sistema de Roles y Permisos
 
 ÉPICA 2: Registro de Actividades
-  ├── MLS-5: Modelo de Actividades
-  ├── MLS-6: API de Actividades
-  └── MLS-7: Validaciones y Auditoría
+  ├── SGR-5: Modelo de Actividades
+  ├── SGR-6: API de Actividades
+  └── SGR-7: Validaciones y Auditoría
 
 ÉPICA 3: Reportes y Dashboards
-  ├── MLS-8: Modelo de Reportes
-  ├── MLS-9: Vistas de Dashboard
-  └── MLS-10: Exportar a PDF
+  ├── SGR-8: Modelo de Reportes
+  ├── SGR-9: Vistas de Dashboard
+  └── SGR-10: Exportar a PDF
 ```
 
 ### 5.2 Crear Tickets en el Backlog
@@ -214,7 +214,7 @@ Para cada ticket:
 **Ejemplo de ticket:**
 ```
 Type: Story
-Title: MLS-3: CRUD de Empleados
+Title: SGR-3: CRUD de Empleados
 
 Descripción:
 Como administrador del sistema
@@ -241,7 +241,7 @@ Assignee: Matías
 ```powershell
 # En tu máquina local
 mkdir La_serena
-cd La_serena
+cd LaSerenaSGR-
 python -m venv venv
 .\venv\Scripts\activate
 pip install django
@@ -252,20 +252,20 @@ django-admin startproject config .
 git init
 git branch -M main
 git add .
-git commit -m "MLS-1: Configuración inicial del proyecto Django"
+git commit -m "SGR-1: Configuración inicial del proyecto Django"
 
 # Vincular con GitHub
-git remote add origin https://github.com/daninson7985/La_serena.git
+git remote add origin https://github.com/RBLInacap/LaSerenaSGR-.git
 git push -u origin main
 ```
 
 ### 6.2 Verificar Integración
 
 En Jira:
-1. Ve al ticket **MLS-1**
+1. Ve al ticket **SGR-1**
 2. Deberías ver:
    ```
-    Commit: "MLS-1: Configuración inicial del proyecto Django"
+    Commit: "SGR-1: Configuración inicial del proyecto Django"
    ```
 
 Si lo ves, ¡la integración funciona! 
@@ -307,8 +307,8 @@ Plataforma web para la gestión de recursos municipales, actividades y monitoreo
 
 1. Clonar el repositorio:
    ```bash
-   git clone https://github.com/daninson7985/La_serena.git
-   cd La_serena
+   git clone https://github.com/RBLInacap/LaSerenaSGR-.git
+   cd LaSerenaSGR-
    ```
 
 2. Crear entorno virtual:
@@ -348,7 +348,7 @@ Plataforma web para la gestión de recursos municipales, actividades y monitoreo
 ## Jira y GitHub
 
 - **Proyecto Jira:** [MLS en Jira](https://tu-jira-instance.atlassian.net)
-- **Repositorio:** https://github.com/daninson7985/La_serena
+- **Repositorio:** https://github.com/RBLInacap/LaSerenaSGR-
 
 ## Equipo
 
