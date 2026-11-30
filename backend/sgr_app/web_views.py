@@ -1352,7 +1352,6 @@ def web_alertas_operativas(request):
                 'titulo': f'Evidencia {evidencia.codigo_verificador} pendiente de validación',
                 'motivo': (
                     evidencia.actividad.actividad_solicitud
-                    or evidencia.actividad.solicitud_problema
                     or 'Actividad sin descripción.'
                 ),
                 'responsable': funcionario.get_full_name() or funcionario.username,
@@ -1995,7 +1994,6 @@ def _guardar_fotos(actividad, fotos, subido_por):
             actividad=actividad,
             subido_por=subido_por,
             estado=Evidencia.Estado.PENDIENTE,
-            fecha_evidencia=timezone.localdate(),
             **campos_archivo_evidencia(foto, subido_por),
         ))
     return evidencias
@@ -2342,9 +2340,7 @@ def web_registrar_actividad_personal(request):
                 fecha_actividad=data['fecha_actividad'],
                 contacto_nombre=str(solicitante),
                 contacto_telefono=data['contacto_telefono'],
-                solicitud_problema=data['solicitud_problema'].strip(),
                 actividad_solicitud=data['solicitud_problema'].strip(),
-                accion=data['accion_ejecutada'].strip(),
                 accion_ejecutada=data['accion_ejecutada'].strip(),
                 direccion=data['direccion'].strip(),
                 latitud=data['latitud'],
@@ -2360,12 +2356,10 @@ def web_registrar_actividad_personal(request):
                     territorio=data['compromiso_territorio'],
                     delegacion=delegacion,
                     responsable=funcionario,
-                    fecha_compromiso=data['compromiso_fecha'],
                     fecha_comprometida=data['compromiso_fecha'],
                     area_apoyo=data['compromiso_area_apoyo'],
                     descripcion=data['compromiso_descripcion'].strip(),
                     observacion='Compromiso generado desde el registro de actividad.',
-                    observaciones='Compromiso generado desde el registro de actividad.',
                     estado=CompromisoAgenda.Estado.EN_PROCESO,
                     actividad=actividad,
                     creado_por=request.user,
@@ -3301,7 +3295,6 @@ def web_crear_compromiso(request):
                 territorio=territorio,
                 delegacion_id=delegacion_id,
                 responsable_id=responsable_id,
-                fecha_compromiso=fecha_comp,
                 fecha_comprometida=fecha_comp,
                 area_apoyo=area_apoyo,
                 descripcion=descripcion,
@@ -3819,9 +3812,7 @@ def web_terreno(request):
                     latitud=latitud,
                     longitud=longitud,
                     actividad_solicitud=f'Actividad en terreno: {direccion}',
-                    solicitud_problema=f'Actividad en terreno: {direccion}',
                     accion_ejecutada=accion,
-                    accion=accion,
                 )
                 evidencias = _guardar_fotos(actividad, fotos, request.user)
                 RegistroAuditoria.objects.create(
@@ -3960,7 +3951,6 @@ def web_casos_sociales(request):
                                 territorio=datos['compromiso_territorio'],
                                 delegacion=caso.delegacion,
                                 responsable=user,
-                                fecha_compromiso=datos['compromiso_fecha'],
                                 fecha_comprometida=datos['compromiso_fecha'],
                                 area_apoyo=datos['compromiso_area_apoyo'],
                                 descripcion=(

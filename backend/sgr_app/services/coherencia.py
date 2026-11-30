@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from django.apps import apps
 from django.db import models
 from django.db.models import Count, Exists, F, OuterRef, Q, Sum
-from django.db.models.functions import Lower, TruncDate
+from django.db.models.functions import Lower
 
 CRITICO = 'CRITICO'
 ADVERTENCIA = 'ADVERTENCIA'
@@ -127,11 +127,6 @@ def _chequeos_negocio():
         ('periodo.umbrales_invertidos', ADVERTENCIA, 'Períodos con umbral ámbar mayor o igual al verde',
          PeriodoMedicion.objects.filter(umbral_semaforo_ambar__gte=F('umbral_semaforo_verde')),
          'El umbral ámbar debe ser menor que el verde.'),
-        ('periodo.umbral_legado_divergente', INFO,
-         'Períodos cuyo umbral heredado (umbral_verde/ambar) no coincide con el vigente',
-         PeriodoMedicion.objects.exclude(umbral_verde=F('umbral_semaforo_verde', ))
-         | PeriodoMedicion.objects.exclude(umbral_ambar=F('umbral_semaforo_ambar')),
-         'Se sincronizan al guardar el período; unificar columnas (fase 3).'),
         ('item.meta_no_positiva', CRITICO, 'Ítems con meta menor o igual a cero (división por cero en el cálculo)',
          ItemMedicion.objects.filter(meta_cuantitativa__lte=0), 'Definir una meta mayor que cero.'),
         ('item.ponderador_fuera_de_rango', ADVERTENCIA, 'Ítems con ponderador menor que 0 o mayor que 100',
@@ -163,10 +158,6 @@ def _chequeos_negocio():
         # Compromisos
         ('compromiso.estado_invalido', CRITICO, 'Compromisos con un estado fuera de la lista válida',
          CompromisoAgenda.objects.exclude(estado__in=estados_compromiso), 'Corregir el estado.'),
-        ('compromiso.fechas_divergentes', ADVERTENCIA,
-         'Compromisos donde fecha_compromiso y fecha_comprometida no coinciden',
-         CompromisoAgenda.objects.exclude(fecha_compromiso=F('fecha_comprometida')),
-         'fecha_comprometida es la vigente para plazos; unificar (fase 3).'),
         ('compromiso.realizado_sin_fecha', ADVERTENCIA,
          'Compromisos realizados sin fecha de realización (no se puede medir el plazo)',
          CompromisoAgenda.objects.filter(estado__in=realizados, fecha_realizacion__isnull=True),
@@ -212,35 +203,7 @@ def _chequeos_negocio():
         ('ajuste.autoaprobado', ADVERTENCIA, 'Ajustes aprobados por el propio funcionario beneficiado',
          AjusteIncentivo.objects.filter(aprobado_por_id=F('funcionario_id')), 'Revisar la decisión.'),
 
-        # Columnas duplicadas heredadas (ver docs/COLUMNAS_DUPLICADAS.md). Desde la
-        # fase 1 el modelo las sincroniza al guardar; esto detecta datos anteriores.
-        ('duplicada.actividad_solicitud_divergente', ADVERTENCIA,
-         'Actividades donde actividad_solicitud y solicitud_problema tienen textos distintos',
-         Actividad.objects.exclude(actividad_solicitud='').exclude(solicitud_problema='')
-         .exclude(actividad_solicitud=F('solicitud_problema')),
-         'actividad_solicitud es la vigente; se iguala al volver a guardar la actividad.'),
-        ('duplicada.actividad_accion_divergente', ADVERTENCIA,
-         'Actividades donde accion_ejecutada y accion tienen textos distintos',
-         Actividad.objects.exclude(accion_ejecutada='').exclude(accion='')
-         .exclude(accion_ejecutada=F('accion')),
-         'accion_ejecutada es la vigente; se iguala al volver a guardar la actividad.'),
-        ('duplicada.actividad_texto_solo_heredado', INFO,
-         'Actividades con la solicitud o la acción guardada solo en la columna heredada',
-         Actividad.objects.filter(
-             (Q(actividad_solicitud='') & ~Q(solicitud_problema=''))
-             | (Q(accion_ejecutada='') & ~Q(accion=''))
-         ),
-         'Se completa la columna vigente al volver a guardar la actividad (fase 2).'),
-        ('duplicada.compromiso_observaciones_divergentes', INFO,
-         'Compromisos donde observaciones (heredada) difiere de observacion',
-         CompromisoAgenda.todos.exclude(observaciones__isnull=True).exclude(observaciones='')
-         .exclude(observaciones=F('observacion')),
-         'observacion es la vigente; se iguala al volver a guardar el compromiso.'),
-        ('duplicada.evidencia_fecha_carga_divergente', INFO,
-         'Evidencias cuya fecha_evidencia no coincide con el día de fecha_subida',
-         Evidencia.todas.annotate(dia_subida=TruncDate('fecha_subida'))
-         .exclude(fecha_evidencia=F('dia_subida')),
-         'fecha_subida es la vigente (fase 2).'),
+        # Columnas duplicadas que se conservan (ver docs/COLUMNAS_DUPLICADAS.md).
         ('duplicada.evidencia_foto_solo_heredada', INFO,
          'Evidencias con la foto solo en la columna heredada archivo',
          Evidencia.todas.exclude(archivo='').exclude(archivo__isnull=True)

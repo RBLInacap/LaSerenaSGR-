@@ -84,7 +84,7 @@ class VerificadorCoherenciaTests(TestCase):
             delegacion=self.delegacion, responsable=self.funcionario, solicitante='V',
         )
         CompromisoAgenda.objects.filter(pk=compromiso.pk).update(
-            estado='REALIZADO', fecha_comprometida=hoy, fecha_compromiso=hoy - timedelta(days=5),
+            estado='REALIZADO', fecha_comprometida=hoy,
         )
         Evidencia.objects.create(actividad=self.actividad, estado=Evidencia.Estado.APROBADA)
         Evidencia.objects.filter(actividad=self.actividad).update(
@@ -94,7 +94,7 @@ class VerificadorCoherenciaTests(TestCase):
 
         hallazgos = codigos(verificar_coherencia())
 
-        for codigo in ('compromiso.fechas_divergentes', 'compromiso.realizado_sin_fecha',
+        for codigo in ('compromiso.realizado_sin_fecha',
                        'evidencia.autovalidada', 'item.ponderacion_no_suma_100'):
             with self.subTest(codigo=codigo):
                 self.assertEqual(hallazgos[codigo].severidad, ADVERTENCIA)

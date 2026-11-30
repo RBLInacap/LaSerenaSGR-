@@ -66,7 +66,18 @@ class PermisosRelacionalesTests(TestCase):
         self.assertTrue(rol.tienePermiso('aprobar_evidencia'))
 
         Permiso.objects.filter(codigo='APROBAR_EVIDENCIA').update(activo=False)
+        usuario.refresh_from_db()  # cada petición carga al usuario de nuevo
         self.assertFalse(usuario.tiene_permiso('APROBAR_EVIDENCIA'))
+
+    def test_los_permisos_de_roles_se_consultan_una_vez_por_usuario(self):
+        rol = Rol.objects.create(nombre_rol='Validador', permisos=['APROBAR_EVIDENCIA'])
+        usuario = Usuario.objects.create_user(username='p.cache', password=PASSWORD, rol=Usuario.Rol.FUNCIONARIO)
+        usuario.roles.add(rol)
+        usuario = Usuario.objects.get(pk=usuario.pk)
+        with self.assertNumQueries(2):
+            for _ in range(50):
+                usuario.tiene_permiso('APROBAR_EVIDENCIA')
+                usuario.tiene_permiso('GESTIONAR_COORDINACION')
 
     def test_formulario_y_api_usan_la_tabla_de_permisos(self):
         Permiso.objects.create(codigo='NUEVO_PERMISO', descripcion='Permiso nuevo')

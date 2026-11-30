@@ -180,14 +180,11 @@ class Command(BaseCommand):
                 fecha_comprometida=f_comp,
                 defaults={
                     "descripcion": desc, "estado": est, "area_apoyo": "Operaciones",
-                    "fecha_compromiso": f_comp, "fecha_realizacion": fecha_realizacion,
+                    "fecha_realizacion": fecha_realizacion,
                 },
             )
             # Corrige registros sembrados por versiones anteriores del comando.
             campos = []
-            if compromiso.fecha_compromiso != f_comp:
-                compromiso.fecha_compromiso = f_comp
-                campos.append("fecha_compromiso")
             if compromiso.estado == CompromisoAgenda.Estado.REALIZADO and not compromiso.fecha_realizacion:
                 compromiso.fecha_realizacion = fecha_realizacion
                 campos.append("fecha_realizacion")

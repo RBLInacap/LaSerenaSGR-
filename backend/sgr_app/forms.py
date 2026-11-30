@@ -269,14 +269,12 @@ class CompromisoAgendaForm(forms.ModelForm):
         self.fields['actividad'].label_from_instance = (
             lambda actividad: (
                 f'#{actividad.pk} · {actividad.fecha_actividad:%d/%m/%Y} · '
-                f'{actividad.actividad_solicitud or actividad.solicitud_problema or "Actividad"}'
+                f'{actividad.actividad_solicitud or "Actividad"}'
             )
         )
 
         if self.instance.pk:
-            self.initial['fecha_comprometida'] = (
-                self.instance.fecha_comprometida or self.instance.fecha_compromiso
-            )
+            self.initial['fecha_comprometida'] = self.instance.fecha_comprometida
             if self.instance.delegacion_id:
                 self.fields['delegacion'].queryset = (
                     Delegacion.objects.filter(activo=True)
@@ -415,9 +413,7 @@ class CompromisoAgendaForm(forms.ModelForm):
 
     def save(self, commit=True):
         compromiso = super().save(commit=False)
-        compromiso.fecha_compromiso = self.cleaned_data['fecha_comprometida']
         compromiso.fecha_comprometida = self.cleaned_data['fecha_comprometida']
-        compromiso.observaciones = compromiso.observacion
         if commit:
             compromiso.save()
             self.save_m2m()

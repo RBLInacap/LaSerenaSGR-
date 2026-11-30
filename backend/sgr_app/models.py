@@ -43,6 +43,29 @@ def _vacio(valor):
     return valor is None or (isinstance(valor, str) and not valor.strip())
 
 
+def alias_heredado(vigente):
+    """Brecha 5 (fase 3): nombre de una columna heredada que ya se eliminó.
+
+    Se conserva para no romper código, importaciones ni la API que usan el nombre
+    antiguo. Al leer devuelve la columna vigente. Al asignar aplica la misma regla
+    que la sincronización anterior: el valor solo completa la vigente si está
+    vacía (antes, un valor escrito solo en la heredada se reemplazaba al guardar).
+    """
+    def leer(self):
+        return getattr(self, vigente)
+
+    def asignar(self, valor):
+        if _vacio(getattr(self, vigente)) and not _vacio(valor):
+            setattr(self, vigente, valor)
+
+    return property(leer, asignar)
+
+
+def alias_solo_lectura(vigente):
+    """Brecha 5 (fase 3): alias de lectura de una columna heredada eliminada."""
+    return property(lambda self: getattr(self, vigente))
+
+
 def sincronizar_columnas_duplicadas(instancia, pares, kwargs_save):
     """Copia cada columna vigente sobre su duplicada heredada antes de guardar.
 
@@ -681,18 +704,36 @@ class Usuario(AbstractUser):
             return True
         if not self.pk:
             return False
-        roles = self.roles.filter(estado=True)
-        for nombre in roles.values_list('nombre_rol', flat=True):
-            nombre = nombre.upper()
-            if nombre == 'ADMINISTRADOR' or codigo_permiso in PERMISOS_PREDETERMINADOS_POR_ROL.get(nombre, ()):
-                return True
-        # Brecha 3: una sola consulta sobre RolPermiso para todos los roles.
-        return RolPermiso.objects.filter(
-            rol__in=roles,
-            vigente=True,
-            permiso__activo=True,
-            permiso__codigo=codigo_permiso,
-        ).exists()
+        permisos = self._permisos_de_roles()
+        return '*' in permisos or codigo_permiso in permisos
+
+    def _permisos_de_roles(self):
+        """Permisos que dan los roles adicionales vigentes ('*' = administrador).
+
+        Se calcula una vez por instancia (1 o 2 consultas): una pantalla puede
+        revisar permisos miles de veces por petición. Cambiar los roles del
+        usuario (m2m_changed) o sus permisos (RolPermiso) invalida este cálculo.
+        """
+        if getattr(self, '_cache_permisos_roles', None) is None:
+            roles = list(self.roles.filter(estado=True).values_list('pk', 'nombre_rol'))
+            permisos = set()
+            for _, nombre in roles:
+                nombre = nombre.upper()
+                if nombre == 'ADMINISTRADOR':
+                    permisos.add('*')
+                permisos.update(PERMISOS_PREDETERMINADOS_POR_ROL.get(nombre, ()))
+            if roles:
+                permisos.update(
+                    RolPermiso.objects.filter(
+                        rol_id__in=[pk for pk, _ in roles], vigente=True, permiso__activo=True,
+                    ).values_list('permiso__codigo', flat=True)
+                )
+            self._cache_permisos_roles = permisos
+        return self._cache_permisos_roles
+
+    def refresh_from_db(self, *args, **kwargs):
+        self._cache_permisos_roles = None
+        super().refresh_from_db(*args, **kwargs)
 
     def es_admin(self) -> bool:
         """Verifica si el funcionario cuenta con privilegios administrativos."""
@@ -795,9 +836,7 @@ class Usuario(AbstractUser):
             funcionario=self,
             delegacion=self.delegacion or Delegacion.objects.first(),
             fecha_actividad=fecha_solicitud,
-            solicitud_problema=solicitud_problema,
             actividad_solicitud=solicitud_problema or "Actividad en terreno",
-            accion=accion,
             accion_ejecutada=accion or "Gestión realizada",
             item=item,
             item_medicion=item,
@@ -1091,8 +1130,6 @@ class PeriodoMedicion(models.Model):
     dias_computables = models.IntegerField(default=92, verbose_name='Días Computables')
     cerrado = models.BooleanField(default=False, verbose_name='Período Cerrado')
     estado = models.BooleanField(default=True, verbose_name="Activo")
-    umbral_verde = models.FloatField(default=80.0, verbose_name='Umbral Verde (%)')
-    umbral_ambar = models.FloatField(default=50.0, verbose_name='Umbral Ámbar (%)')
     umbral_semaforo_verde = models.FloatField(
         default=100.0,
         verbose_name='Semáforo verde: avance del objetivo (%)',
@@ -1132,9 +1169,11 @@ class PeriodoMedicion(models.Model):
         if self.tope_cumplimiento <= 0 or self.umbral_colectivo < 0:
             raise ValidationError("El tope debe ser positivo y el umbral colectivo no puede ser negativo.")
 
+    # Brecha 5: `umbral_verde`/`umbral_ambar` se eliminaron (migración 0068).
+    umbral_verde = alias_solo_lectura('umbral_semaforo_verde')
+    umbral_ambar = alias_solo_lectura('umbral_semaforo_ambar')
+
     def save(self, *args, **kwargs):
-        self.umbral_verde = self.umbral_semaforo_verde
-        self.umbral_ambar = self.umbral_semaforo_ambar
         original = None
         if self.pk and not self._state.adding:
             original = type(self).objects.filter(pk=self.pk).first()
@@ -1175,8 +1214,6 @@ class PeriodoMedicion(models.Model):
         update_fields = kwargs.get('update_fields')
         if update_fields:
             kwargs['update_fields'] = set(update_fields) | {
-                'umbral_verde',
-                'umbral_ambar',
                 'version_cierre',
                 'cerrado_en',
             }
@@ -1824,9 +1861,7 @@ class Actividad(models.Model):
     tipo_actividad_area = models.CharField(max_length=100, blank=True, default='')
     solicitante = models.ForeignKey(Solicitante, on_delete=models.SET_NULL, null=True, blank=True, related_name='actividades', verbose_name="Solicitante / Beneficiario")
 
-    solicitud_problema = models.TextField(blank=True, default='', verbose_name="Solicitud o Problema Detectado")
     actividad_solicitud = models.CharField(max_length=255, blank=True, default='', help_text="Problema atendido o solicitud")
-    accion = models.TextField(blank=True, default='', verbose_name="Acción / Gestión Realizada")
     accion_ejecutada = models.TextField(blank=True, default='', help_text="Acción desarrollada")
     direccion = models.CharField(max_length=255, blank=True, null=True, help_text="Dirección o sector de la intervención")
     contacto_nombre = models.CharField(max_length=150, blank=True, null=True, help_text="Nombre de referencia anonimizado")
@@ -1851,11 +1886,14 @@ class Actividad(models.Model):
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
 
+    # Brecha 5: `solicitud_problema` y `accion` se eliminaron (migración 0068).
+    solicitud_problema = alias_heredado('actividad_solicitud')
+    accion = alias_heredado('accion_ejecutada')
+
     # (vigente, duplicada heredada, ¿completar la vigente si está vacía?).
-    # El ítem heredado no completa al vigente: cambiaría los indicadores.
+    # `item` se conserva: guarda datos propios de cargas antiguas y no completa
+    # al vigente porque cambiaría los indicadores.
     COLUMNAS_DUPLICADAS = (
-        ('actividad_solicitud', 'solicitud_problema', True),
-        ('accion_ejecutada', 'accion', True),
         ('item_medicion', 'item', False),
     )
 
@@ -1967,7 +2005,7 @@ class Actividad(models.Model):
 
     @property
     def solicitudProblema(self):
-        return self.actividad_solicitud or self.solicitud_problema
+        return self.actividad_solicitud
 
     def asociar_solicitante(self, solicitante_obj):
         """Asignar formalmente el vecino, institución o beneficiario."""
@@ -2004,12 +2042,10 @@ class Actividad(models.Model):
             territorio=str(territorio) if not hasattr(territorio, 'nombre') else territorio.nombre,
             delegacion=deleg,
             responsable=self.funcionario,
-            fecha_compromiso=fecha_comp,
             fecha_comprometida=fecha_comp,
             area_apoyo=area_apoyo,
             estado='PENDIENTE',
             observacion=obs,
-            observaciones=obs,
             creado_por=self.funcionario
         )
         self.compromiso_agenda = comp
@@ -2097,7 +2133,6 @@ class CompromisoAgenda(models.Model):
     delegacion = models.ForeignKey(Delegacion, on_delete=models.PROTECT, related_name='compromisos')
     responsable = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='compromisos_asignados')
     fecha_registro = models.DateTimeField(auto_now_add=True)
-    fecha_compromiso = models.DateField(default=timezone.localdate, verbose_name="Fecha Comprometida")
     fecha_comprometida = models.DateField(default=timezone.localdate)
     area_apoyo = models.CharField(max_length=150, default='Operaciones', verbose_name="Área / Unidad de Apoyo")
     # Brecha 6: claves foráneas a los catálogos. Los textos `territorio`,
@@ -2118,7 +2153,6 @@ class CompromisoAgenda(models.Model):
     descripcion = models.TextField(blank=True, default='')
     estado = models.CharField(max_length=30, choices=Estado.choices, default=Estado.PENDIENTE, verbose_name="Estado")
     observacion = models.TextField(blank=True, null=True, verbose_name="Observaciones / Avances")
-    observaciones = models.TextField(blank=True, null=True)
     actividad = models.ForeignKey(Actividad, on_delete=models.PROTECT, null=True, blank=True, related_name='compromisos', verbose_name="Actividad Origen")
     creado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, related_name='compromisos_creados')
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -2140,11 +2174,23 @@ class CompromisoAgenda(models.Model):
     objects = CompromisoVigenteManager()
     todos = models.Manager()
 
-    # (vigente, duplicada heredada, ¿completar la vigente si está vacía?).
-    COLUMNAS_DUPLICADAS = (
-        ('fecha_comprometida', 'fecha_compromiso', False),
-        ('observacion', 'observaciones', True),
-    )
+    # Brecha 5: `fecha_compromiso` y `observaciones` se eliminaron (migración 0068).
+    observaciones = alias_heredado('observacion')
+
+    @property
+    def fecha_compromiso(self):
+        return self.fecha_comprometida
+
+    @fecha_compromiso.setter
+    def fecha_compromiso(self, valor):
+        # Misma regla que antes: el nombre heredado solo fija la fecha de un alta
+        # que no indicó `fecha_comprometida` (que por defecto es hoy).
+        if (
+            valor
+            and self._state.adding
+            and self.fecha_comprometida == timezone.localdate()
+        ):
+            self.fecha_comprometida = valor
 
     class Meta:
         verbose_name = "Compromiso"
@@ -2164,18 +2210,8 @@ class CompromisoAgenda(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        # Las dos fechas tienen "hoy" por defecto. Si un alta solo indicó la
-        # fecha con el nombre heredado, se respeta esa fecha como la vigente.
-        if (
-            self._state.adding
-            and self.fecha_compromiso != self.fecha_comprometida
-            and self.fecha_comprometida == timezone.localdate()
-        ):
-            self.fecha_comprometida = self.fecha_compromiso
         self._vincular_catalogos(kwargs)
-        sobrescritos = sincronizar_columnas_duplicadas(self, self.COLUMNAS_DUPLICADAS, kwargs)
         super().save(*args, **kwargs)
-        auditar_columnas_sobrescritas(self, sobrescritos)
 
     # ------------------------------------------------------------------
     # Brecha 6: vínculo con Territorio, AreaApoyo y Solicitante
@@ -2376,12 +2412,10 @@ class CompromisoAgenda(models.Model):
             else None
         )
         self.observacion = observacion
-        self.observaciones = observacion
         self.save(update_fields=[
             'estado',
             'fecha_realizacion',
             'observacion',
-            'observaciones',
             'actualizado_en',
         ])
         ObservacionCompromiso.objects.create(
@@ -2462,7 +2496,6 @@ class CompromisoAgenda(models.Model):
 
     @fechaCompromiso.setter
     def fechaCompromiso(self, val):
-        self.fecha_compromiso = val
         self.fecha_comprometida = val
 
     @property
@@ -2482,7 +2515,6 @@ class CompromisoAgenda(models.Model):
         self.estado = nuevo_estado
         if observacion_nueva:
             self.observacion = f"{self.observacion or ''}\n[{date.today()}]: {observacion_nueva}"
-            self.observaciones = self.observacion
         self.save()
 
     actualizarEstado = actualizar_estado
@@ -2503,12 +2535,10 @@ class CompromisoAgenda(models.Model):
 
     def reprogramarFecha(self, nueva_fecha: date, motivo: str):
         fecha_anterior = self.fecha_comprometida
-        self.fecha_compromiso = nueva_fecha
         self.fecha_comprometida = nueva_fecha
         self.estado = self.Estado.REPROGRAMADO
         nota = f"\n[Reprogramado el {date.today()}]: Fecha anterior ({fecha_anterior}) -> Nueva fecha ({nueva_fecha}). Motivo: {motivo}"
         self.observacion = (self.observacion or "") + nota
-        self.observaciones = self.observacion
         self.save()
 
     def marcarCompletado(self):
@@ -2626,7 +2656,6 @@ class Evidencia(models.Model):
     # evidencias propias en la migración 0047.
     archivo_foto = models.ImageField(upload_to=ruta_archivo_evidencia, blank=True, null=True)
     url_foto_simulada = models.URLField(max_length=500, blank=True, null=True)
-    fecha_evidencia = models.DateField(default=timezone.localdate, blank=True, verbose_name="Fecha de Carga")
     metadatos = models.JSONField(blank=True, null=True, verbose_name="Metadatos (GPS, formato, peso)")
     subido_por = models.ForeignKey(
         Usuario,
@@ -2773,9 +2802,13 @@ class Evidencia(models.Model):
 
     generarCodigoVerificador = generar_codigo_verificador
 
+    # Brecha 5: `fecha_evidencia` se eliminó (migración 0068); era el día local de
+    # `fecha_subida`.
     @property
-    def fechaEvidencia(self):
-        return self.fecha_evidencia
+    def fecha_evidencia(self):
+        return timezone.localdate(self.fecha_subida) if self.fecha_subida else timezone.localdate()
+
+    fechaEvidencia = fecha_evidencia
 
     @property
     def estadoValidacion(self):
@@ -2795,7 +2828,6 @@ class Evidencia(models.Model):
             self.url_foto_simulada = archivo_subido
         if metadatos_dict:
             self.metadatos = metadatos_dict
-        self.fecha_evidencia = date.today()
         self.save()
 
     cargarArchivo = cargar_archivo

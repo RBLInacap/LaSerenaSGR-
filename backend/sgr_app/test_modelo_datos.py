@@ -109,7 +109,7 @@ class AvanceItemMedicionTests(TestCase):
 
 
 class UnificarColumnasDuplicadasTests(TestCase):
-    """Fase 2 de docs/COLUMNAS_DUPLICADAS.md."""
+    """Fase 2 de docs/COLUMNAS_DUPLICADAS.md, con las columnas que se conservan tras la fase 3."""
 
     @classmethod
     def setUpTestData(cls):
@@ -123,27 +123,19 @@ class UnificarColumnasDuplicadasTests(TestCase):
             fecha_inicio=cls.hoy - timedelta(days=5),
             fecha_termino=cls.hoy + timedelta(days=5),
         )
+        cls.item = ItemMedicion.objects.create(
+            cargo=Cargo.objects.create(nombre='Cargo Fase 2'), periodo=cls.periodo,
+            nombre_item='Ítem Fase 2', meta_cuantitativa=1, ponderador=100,
+        )
 
     def setUp(self):
         # Datos anteriores a la fase 1: se fuerzan divergencias saltándose save().
         self.actividad = Actividad.objects.create(
-            funcionario=self.funcionario, delegacion=self.delegacion,
-            actividad_solicitud='Solicitud vigente', accion_ejecutada='',
+            funcionario=self.funcionario, delegacion=self.delegacion, item_medicion=self.item,
         )
-        Actividad.objects.filter(pk=self.actividad.pk).update(
-            solicitud_problema='Solicitud antigua', accion='Acción solo heredada',
-        )
-        self.compromiso = CompromisoAgenda.objects.create(
-            delegacion=self.delegacion, responsable=self.funcionario,
-            solicitante='Vecino', fecha_comprometida=self.hoy,
-        )
-        CompromisoAgenda.todos.filter(pk=self.compromiso.pk).update(
-            fecha_compromiso=self.hoy - timedelta(days=3),
-        )
-        PeriodoMedicion.objects.filter(pk=self.periodo.pk).update(umbral_verde=1.0)
+        Actividad.objects.filter(pk=self.actividad.pk).update(item=None)
         self.evidencia = Evidencia.objects.create(actividad=self.actividad)
         Evidencia.todas.filter(pk=self.evidencia.pk).update(
-            fecha_evidencia=self.hoy + timedelta(days=1),
             archivo='evidencias/2026/01/antigua.jpg',
             archivo_foto='',
         )
@@ -164,7 +156,7 @@ class UnificarColumnasDuplicadasTests(TestCase):
 
         self.assertIn('SIMULACIÓN', salida)
         self.actividad.refresh_from_db()
-        self.assertEqual(self.actividad.solicitud_problema, 'Solicitud antigua')
+        self.assertIsNone(self.actividad.item_id)
         self.assertFalse(
             RegistroAuditoria.objects.filter(accion='UNIFICAR_COLUMNA_DUPLICADA').exists()
         )
@@ -175,25 +167,18 @@ class UnificarColumnasDuplicadasTests(TestCase):
         self._ejecutar('--aplicar')
 
         self.actividad.refresh_from_db()
-        self.assertEqual(self.actividad.solicitud_problema, 'Solicitud vigente')
-        self.assertEqual(self.actividad.accion_ejecutada, 'Acción solo heredada')
-        self.compromiso.refresh_from_db()
-        self.assertEqual(self.compromiso.fecha_compromiso, self.hoy)
-        self.periodo.refresh_from_db()
-        self.assertEqual(self.periodo.umbral_verde, self.periodo.umbral_semaforo_verde)
+        self.assertEqual(self.actividad.item_id, self.item.pk)
         evidencia = Evidencia.todas.get(pk=self.evidencia.pk)
         self.assertEqual(evidencia.archivo_foto.name, 'evidencias/2026/01/antigua.jpg')
         self.assertEqual(evidencia.archivo.name, 'evidencias/2026/01/antigua.jpg')
-        self.assertEqual(evidencia.fecha_evidencia, timezone.localdate(evidencia.fecha_subida))
 
         auditoria = RegistroAuditoria.objects.get(
             accion='UNIFICAR_COLUMNA_DUPLICADA', entidad='Actividad',
             identificador=str(self.actividad.pk),
         )
-        self.assertEqual(auditoria.valor_anterior['solicitud_problema'], 'Solicitud antigua')
-        self.assertEqual(auditoria.valor_nuevo['accion_ejecutada'], 'Acción solo heredada')
+        self.assertEqual(auditoria.valor_nuevo['item'], str(self.item.pk))
         self.assertEqual(
-            RegistroAuditoria.objects.filter(accion='UNIFICAR_COLUMNA_DUPLICADA').count(), 4,
+            RegistroAuditoria.objects.filter(accion='UNIFICAR_COLUMNA_DUPLICADA').count(), 2,
         )
 
     def test_es_idempotente(self):
@@ -204,7 +189,7 @@ class UnificarColumnasDuplicadasTests(TestCase):
 
         self.assertIn('Total: 0 registro(s)', salida)
         self.assertEqual(
-            RegistroAuditoria.objects.filter(accion='UNIFICAR_COLUMNA_DUPLICADA').count(), 4,
+            RegistroAuditoria.objects.filter(accion='UNIFICAR_COLUMNA_DUPLICADA').count(), 2,
         )
 
 

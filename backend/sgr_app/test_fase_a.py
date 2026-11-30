@@ -213,15 +213,15 @@ class ConcurrenciaTests(TestCase):
         etag = client.get(url)['ETag']
         self.assertEqual(etag, f'"{huella(actividad)}"')
 
-        Actividad.objects.filter(pk=actividad.pk).update(accion='editado por otra persona')
+        Actividad.objects.filter(pk=actividad.pk).update(accion_ejecutada='editado por otra persona')
         response = client.patch(
-            url, {'accion': 'mi cambio'}, content_type='application/json', HTTP_IF_MATCH=etag,
+            url, {'accion_ejecutada': 'mi cambio'}, content_type='application/json', HTTP_IF_MATCH=etag,
         )
 
         self.assertEqual(response.status_code, 412)
         self.assertEqual(response.json()['detail'], MENSAJE_CONFLICTO)
         actividad.refresh_from_db()
-        self.assertEqual(actividad.accion, 'editado por otra persona')
+        self.assertEqual(actividad.accion_ejecutada, 'editado por otra persona')
 
 
 class PaginacionTests(TestCase):

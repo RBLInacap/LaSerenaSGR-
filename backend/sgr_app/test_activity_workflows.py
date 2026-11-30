@@ -1707,8 +1707,6 @@ class ActivityWorkflowTests(TestCase):
     def test_period_evaluator_uses_the_dashboard_thresholds(self):
         self.periodo.umbral_semaforo_verde = 110
         self.periodo.umbral_semaforo_ambar = 50
-        self.periodo.umbral_verde = 80
-        self.periodo.umbral_ambar = 40
 
         with patch.object(
             self.periodo,
@@ -2118,8 +2116,7 @@ class ActivityWorkflowTests(TestCase):
         compromiso.sincronizar_estado_evidencias()
         self.assertEqual(compromiso.estado_tablero, CompromisoAgenda.Estado.REALIZADO)
 
-        compromiso.fecha_compromiso = self.today - timedelta(days=1)
-        compromiso.fecha_comprometida = compromiso.fecha_compromiso
+        compromiso.fecha_comprometida = self.today - timedelta(days=1)
         compromiso.estado = CompromisoAgenda.Estado.EN_PROCESO
         compromiso.save()
         evidencia.estado = Evidencia.Estado.PENDIENTE
@@ -4495,8 +4492,8 @@ class ConcurrentActivityPersistenceTests(TransactionTestCase):
         self.assertEqual(len(set(activity_ids)), 2)
         activities = list(
             Actividad.objects.filter(pk__in=activity_ids)
-            .order_by('solicitud_problema')
-            .values_list('solicitud_problema', flat=True)
+            .order_by('actividad_solicitud')
+            .values_list('actividad_solicitud', flat=True)
         )
         self.assertEqual(activities, ['Registro 1', 'Registro 2'])
 

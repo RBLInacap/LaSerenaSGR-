@@ -228,6 +228,10 @@ class UsuarioSerializer(OcultarCamposSensiblesMixin, serializers.ModelSerializer
 
 
 class PeriodoMedicionSerializer(serializers.ModelSerializer):
+    # Brecha 5: nombres heredados de solo lectura (las columnas se eliminaron).
+    umbral_verde = serializers.FloatField(source='umbral_semaforo_verde', read_only=True)
+    umbral_ambar = serializers.FloatField(source='umbral_semaforo_ambar', read_only=True)
+
     class Meta:
         model = PeriodoMedicion
         fields = [
@@ -340,6 +344,7 @@ class CompromisoAgendaSerializer(serializers.ModelSerializer):
     area_apoyo = serializers.CharField(required=True, allow_blank=False)
     fecha_compromiso = serializers.DateField(required=False)
     fecha_comprometida = serializers.DateField(required=False)
+    observaciones = serializers.CharField(source='observacion', read_only=True, allow_null=True)
     delegacion_nombre = serializers.ReadOnlyField(source='delegacion.nombre')
     delegacion_codigo = serializers.ReadOnlyField(source='delegacion.codigo')
     responsable_nombre = serializers.CharField(source='responsable.get_full_name', read_only=True)
@@ -354,7 +359,8 @@ class CompromisoAgendaSerializer(serializers.ModelSerializer):
             'responsable', 'actividad', 'creado_por',
         ]
         # El autor y el estado los define el servidor, no quien llama a la API.
-        # `observaciones` es la copia heredada de `observacion`: solo lectura.
+        # `observaciones` y `fecha_compromiso` son nombres heredados (brecha 5):
+        # se siguen entregando por compatibilidad y reflejan las columnas vigentes.
         read_only_fields = ('estado', 'fecha_realizacion', 'creado_por', 'observaciones')
 
     def validate(self, attrs):
@@ -422,24 +428,20 @@ class CompromisoAgendaSerializer(serializers.ModelSerializer):
                 })
         return attrs
 
+    @staticmethod
+    def _fecha_vigente(validated_data):
+        # La API acepta el nombre heredado `fecha_compromiso`; se guarda en la vigente.
+        heredada = validated_data.pop('fecha_compromiso', None)
+        fecha = validated_data.get('fecha_comprometida') or heredada
+        if fecha:
+            validated_data['fecha_comprometida'] = fecha
+        return validated_data
+
     def create(self, validated_data):
-        fecha = validated_data.get(
-            'fecha_comprometida',
-            validated_data.get('fecha_compromiso'),
-        )
-        validated_data['fecha_compromiso'] = fecha
-        validated_data['fecha_comprometida'] = fecha
-        return super().create(validated_data)
+        return super().create(self._fecha_vigente(validated_data))
 
     def update(self, instance, validated_data):
-        fecha = validated_data.get(
-            'fecha_comprometida',
-            validated_data.get('fecha_compromiso'),
-        )
-        if fecha:
-            validated_data['fecha_compromiso'] = fecha
-            validated_data['fecha_comprometida'] = fecha
-        return super().update(instance, validated_data)
+        return super().update(instance, self._fecha_vigente(validated_data))
 
 class ActividadSerializer(OcultarCamposSensiblesMixin, serializers.ModelSerializer):
     """Registro de actividad (transacción principal del negocio).

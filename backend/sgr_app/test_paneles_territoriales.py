@@ -59,7 +59,6 @@ class PanelesTerritorialesTests(TestCase):
         )
         cambios = {
             'fecha_comprometida': cls.hoy + timedelta(days=dias_plazo),
-            'fecha_compromiso': cls.hoy + timedelta(days=dias_plazo),
         }
         if realizado_dias is not None:
             cambios.update(
