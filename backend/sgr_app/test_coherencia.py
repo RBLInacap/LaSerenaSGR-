@@ -6,6 +6,7 @@ from io import StringIO
 
 from django.core import mail
 from django.core.management import call_command
+from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -45,17 +46,24 @@ class VerificadorCoherenciaTests(TestCase):
         Usuario.objects.create_user(username='coh.dup', email='COH.FUNC@example.com', password='x')
         PeriodoMedicion.objects.filter(pk=self.periodo.pk).update(fecha_inicio=date(2027, 1, 1))
         ItemMedicion.objects.update(meta_cuantitativa=0)
-        CompromisoAgenda.objects.create(
-            delegacion=self.delegacion, responsable=self.funcionario, solicitante='V', estado='INVENTADO',
-        )
 
         hallazgos = codigos(verificar_coherencia())
 
-        for codigo in ('usuario.email_duplicado', 'periodo.fechas_invertidas', 'item.meta_no_positiva',
-                       'compromiso.estado_invalido'):
+        for codigo in ('usuario.email_duplicado', 'periodo.fechas_invertidas', 'item.meta_no_positiva'):
             with self.subTest(codigo=codigo):
                 self.assertEqual(hallazgos[codigo].severidad, CRITICO)
         self.assertEqual(hallazgos['usuario.email_duplicado'].cantidad, 2)
+
+    def test_la_base_rechaza_estados_fuera_de_la_lista(self):
+        # Brecha 7: un estado inválido ya no llega a la base (CHECK), así que la
+        # regla `compromiso.estado_invalido` queda solo como resguardo.
+        for modelo, datos in (
+            (CompromisoAgenda, {'delegacion': self.delegacion, 'responsable': self.funcionario,
+                                'solicitante': 'V', 'estado': 'INVENTADO'}),
+            (Evidencia, {'actividad': self.actividad, 'estado': 'INVENTADO'}),
+        ):
+            with self.subTest(modelo=modelo.__name__), self.assertRaises(IntegrityError), transaction.atomic():
+                modelo.objects.create(**datos)
 
     def test_detecta_clave_huerfana(self):
         # SQLite verifica las claves foráneas al confirmar; dentro de la prueba se puede simular el caso.
@@ -101,8 +109,9 @@ class VerificadorCoherenciaTests(TestCase):
 
     def test_no_modifica_datos(self):
         CompromisoAgenda.objects.create(
-            delegacion=self.delegacion, responsable=self.funcionario, solicitante='V', estado='INVENTADO',
+            delegacion=self.delegacion, responsable=self.funcionario, solicitante='V',
         )
+        CompromisoAgenda.objects.update(estado='REALIZADO')
         antes = list(CompromisoAgenda.objects.values())
 
         verificar_coherencia()
@@ -132,9 +141,8 @@ class ComandoVerificarCoherenciaTests(TestCase):
         self.assertTrue(EjecucionTarea.objects.get(nombre='verificar_coherencia').exito)
 
     def test_critico_sale_con_uno_y_alerta(self):
-        CompromisoAgenda.objects.create(
-            delegacion=self.delegacion, responsable=self.usuario, solicitante='V', estado='INVENTADO',
-        )
+        Usuario.objects.create_user(username='cmd.uno', email='repetido@example.com', password='x')
+        Usuario.objects.create_user(username='cmd.dos', email='REPETIDO@example.com', password='x')
         codigo, salida = self._ejecutar('--alertar')
         self.assertEqual(codigo, 1)
         self.assertIn('[CRITICO]', salida)

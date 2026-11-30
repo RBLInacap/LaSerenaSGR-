@@ -24,6 +24,7 @@ from sgr_app.models import (
     Evidencia,
     ItemMedicion,
     PeriodoMedicion,
+    Permiso,
     PERMISOS_ROL,
     Rol,
     Solicitante,
@@ -1601,6 +1602,10 @@ class RolForm(MantenedorModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Brecha 3: las opciones salen de la tabla de permisos, no de una lista fija.
+        self.fields['permisos'].choices = list(
+            Permiso.objects.filter(activo=True).values_list('codigo', 'descripcion')
+        )
         if self.instance.pk:
             self.initial['permisos'] = self.instance.permisos
 

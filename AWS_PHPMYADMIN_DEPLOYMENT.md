@@ -398,6 +398,15 @@ server {
         alias /srv/sgr/app/backend/staticfiles/;
     }
 
+    # Archivos subidos: solo vía Django (sesión + permiso) con X-Accel-Redirect.
+    # No hay "location /media/" pública (deploy/nginx/sgr_media.conf).
+    location /media-protegida/ {
+        internal;
+        alias /srv/sgr/app/backend/media/;
+        add_header Cache-Control "private, max-age=0, no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host $host;
@@ -422,7 +431,7 @@ Abre `https://IP_ELASTICA` en el navegador, acepta la advertencia del certificad
 
 La documentación de la API para integraciones queda en `https://IP_ELASTICA/api/v1/docs/` (requiere sesión).
 
-No crees una ubicación pública para `/media/`: las evidencias están en S3 y se sirven con URL firmada.
+No crees una ubicación pública para `/media/`. Con S3, las evidencias se sirven con URL firmada. Sin S3 (archivos en el disco), agrega `MEDIA_X_ACCEL_PREFIX=/media-protegida/` al `.env`: Django revisa la sesión y el permiso sobre el registro dueño de cada archivo y Nginx lo entrega desde la ubicación `internal` de arriba. Prueba sin sesión: `https://IP_ELASTICA/media/<ruta>` debe redirigir al login y `https://IP_ELASTICA/media-protegida/<ruta>` debe responder 404.
 
 ## 9. phpMyAdmin (solo por túnel SSH)
 

@@ -9,7 +9,7 @@ from sgr_app.models import (
     ItemMedicion, CompromisoAgenda, Actividad, Evidencia, CasoSocial, AtencionSocial, RegistroAuditoria,
     Area, Solicitante, TipoAtencionSocial, SubatencionSocial,
     OrganizacionComunitaria, RegistroTuboTrabajo, CartaSeguimiento,
-    Rol, TipoActividad, ConceptoAjuste, AjusteIncentivo,
+    Rol, TipoActividad, ConceptoAjuste, AjusteIncentivo, Permiso,
 )
 from sgr_app.validators import (
     normalizar_telefono_chileno,
@@ -888,9 +888,26 @@ class CartaSeguimientoSerializer(serializers.ModelSerializer):
 
 
 class RolSerializer(serializers.ModelSerializer):
+    # Brecha 3: la API sigue entregando la lista de códigos, que ahora sale de RolPermiso.
+    permisos = serializers.ListField(
+        child=serializers.CharField(max_length=40), required=False,
+    )
+
     class Meta:
         model = Rol
         fields = ['id', 'nombre_rol', 'descripcion', 'estado', 'permisos']
+
+    def validate_permisos(self, codigos):
+        codigos = sorted({codigo.strip().upper() for codigo in codigos if codigo.strip()})
+        vigentes = set(
+            Permiso.objects.filter(codigo__in=codigos, activo=True).values_list('codigo', flat=True)
+        )
+        desconocidos = [codigo for codigo in codigos if codigo not in vigentes]
+        if desconocidos:
+            raise serializers.ValidationError(
+                f'Permiso inexistente o no vigente: {", ".join(desconocidos)}.'
+            )
+        return codigos
 
 
 class TipoActividadSerializer(serializers.ModelSerializer):

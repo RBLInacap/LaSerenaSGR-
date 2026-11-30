@@ -319,7 +319,7 @@ def calcular_metricas_funcionario(funcionario: Usuario, periodo: PeriodoMedicion
         AjusteIncentivo.objects.filter(
             funcionario=funcionario,
             periodo=periodo,
-            estado__in=('APROBADO', 'APLICADO', 'INCENTIVO', 'PENALIZACION'),
+            estado=AjusteIncentivo.Estado.APROBADO,
         ).select_related('registrado_por', 'aprobado_por').order_by('fecha_registro', 'pk')
         if periodo.pk
         else AjusteIncentivo.objects.none()

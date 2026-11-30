@@ -17,6 +17,7 @@ import string
 import time
 from datetime import date, timedelta
 from django.db import IntegrityError, connections, models, router, transaction
+from django.db.models import F, Q
 from django.db.utils import OperationalError
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
@@ -100,6 +101,18 @@ def auditar_columnas_sobrescritas(instancia, sobrescritos):
     )
 
 
+def check_estado(tabla, valores, campo='estado'):
+    """Brecha 7: restricción CHECK que limita una columna de estado a su lista cerrada.
+
+    La lista se repite a propósito junto a los `choices` del modelo (Meta no ve
+    las clases internas); `test_restricciones_bd` verifica que ambas coincidan.
+    """
+    return models.CheckConstraint(
+        condition=models.Q(**{f'{campo}__in': list(valores)}),
+        name=f'{tabla}_{campo}_valido',
+    )
+
+
 def generar_codigo_evidencia(prefijo="SGR"):
     """
     Genera un código alfanumérico único para evidencias (Regla RN-010 y Criterio CA-05).
@@ -153,6 +166,45 @@ PERMISOS_PREDETERMINADOS_POR_ROL = {
 # =============================================================================
 # 7. CLASE ROL
 # =============================================================================
+class Permiso(models.Model):
+    """Brecha 3: catálogo de permisos. Antes eran texto libre en una lista JSON del rol;
+    ahora la base de datos impide asignar un permiso que no existe."""
+    codigo = models.CharField(max_length=40, unique=True, verbose_name='Código')
+    descripcion = models.CharField(max_length=150, verbose_name='Descripción')
+    activo = models.BooleanField(default=True, verbose_name='Vigente')
+
+    class Meta:
+        ordering = ['codigo']
+        verbose_name = 'Permiso'
+        verbose_name_plural = 'Permisos'
+
+    def __str__(self):
+        return self.descripcion or self.codigo
+
+
+class RolPermiso(models.Model):
+    """Brecha 3: permisos de cada rol, una fila por par (rol, permiso).
+
+    Sin borrado físico: quitar un permiso marca la fila como no vigente con su
+    fecha; volver a darlo la reactiva.
+    """
+    rol = models.ForeignKey('Rol', on_delete=models.PROTECT, related_name='asignaciones_permiso')
+    permiso = models.ForeignKey(Permiso, on_delete=models.PROTECT, related_name='asignaciones_rol')
+    vigente = models.BooleanField(default=True)
+    asignado_en = models.DateTimeField(default=timezone.now)
+    revocado_en = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = 'Permiso de rol'
+        verbose_name_plural = 'Permisos de roles'
+        constraints = [
+            models.UniqueConstraint(fields=['rol', 'permiso'], name='uniq_rol_permiso'),
+        ]
+
+    def __str__(self):
+        return f'{self.rol} → {self.permiso.codigo}'
+
+
 class Rol(models.Model):
     """
     Entidad de Roles y Privilegios en el modelo de dominio UML (Clase Rol).
@@ -160,7 +212,6 @@ class Rol(models.Model):
     nombre_rol = models.CharField(max_length=50, unique=True, verbose_name="Nombre del Rol")
     descripcion = models.TextField(blank=True, null=True, verbose_name="Descripción de Permisos")
     estado = models.BooleanField(default=True, verbose_name="Estado Activo")
-    permisos = models.JSONField(default=list, blank=True, verbose_name="Permisos")
 
     class Meta:
         verbose_name = "Rol"
@@ -169,13 +220,79 @@ class Rol(models.Model):
     def __str__(self):
         return self.nombre_rol
 
+    # Brecha 3: los permisos viven en RolPermiso. `permisos` mantiene la interfaz
+    # anterior (lista de códigos) para formularios, API y auditoría: al asignarla,
+    # las filas se sincronizan cuando se guarda el rol.
+    @property
+    def permisos(self):
+        pendientes = getattr(self, '_permisos_pendientes', None)
+        if pendientes is not None:
+            return list(pendientes)
+        if not self.pk:
+            return []
+        precargadas = getattr(self, '_prefetched_objects_cache', {}).get('asignaciones_permiso')
+        if precargadas is not None:
+            return sorted(
+                a.permiso.codigo for a in precargadas if a.vigente and a.permiso.activo
+            )
+        return list(
+            self.asignaciones_permiso.filter(vigente=True, permiso__activo=True)
+            .order_by('permiso__codigo')
+            .values_list('permiso__codigo', flat=True)
+        )
+
+    @permisos.setter
+    def permisos(self, codigos):
+        self._permisos_pendientes = sorted({
+            str(codigo).strip().upper() for codigo in (codigos or ()) if str(codigo).strip()
+        })
+
+    def _validar_permisos_pendientes(self):
+        pendientes = getattr(self, '_permisos_pendientes', None)
+        if not pendientes:
+            return {}
+        existentes = {
+            permiso.codigo: permiso
+            for permiso in Permiso.objects.filter(codigo__in=pendientes, activo=True)
+        }
+        desconocidos = [codigo for codigo in pendientes if codigo not in existentes]
+        if desconocidos:
+            raise ValidationError({
+                'permisos': f'Permiso inexistente o no vigente: {", ".join(desconocidos)}.',
+            })
+        return existentes
+
+    def save(self, *args, **kwargs):
+        pendientes = getattr(self, '_permisos_pendientes', None)
+        permisos = self._validar_permisos_pendientes()
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if pendientes is not None:
+                self._sincronizar_permisos(pendientes, permisos)
+        self._permisos_pendientes = None
+
+    def _sincronizar_permisos(self, codigos, permisos):
+        ahora = timezone.now()
+        self.asignaciones_permiso.filter(vigente=True).exclude(
+            permiso__codigo__in=codigos,
+        ).update(vigente=False, revocado_en=ahora)
+        for codigo in codigos:
+            asignacion, creada = RolPermiso.objects.get_or_create(
+                rol=self, permiso=permisos[codigo], defaults={'asignado_en': ahora},
+            )
+            if not creada and not asignacion.vigente:
+                asignacion.vigente = True
+                asignacion.asignado_en = ahora
+                asignacion.revocado_en = None
+                asignacion.save(update_fields=['vigente', 'asignado_en', 'revocado_en'])
+
     @property
     def permisos_efectivos(self):
         if self.nombre_rol.upper() == 'ADMINISTRADOR':
             return tuple(codigo for codigo, _ in PERMISOS_ROL)
         return tuple(sorted(
             set(PERMISOS_PREDETERMINADOS_POR_ROL.get(self.nombre_rol.upper(), ()))
-            | set(self.permisos or ())
+            | set(self.permisos)
         ))
 
     @property
@@ -202,11 +319,10 @@ class Rol(models.Model):
         nombre_rol = self.nombre_rol.upper()
         if nombre_rol == "ADMINISTRADOR":
             return True
-        permisos_asignados = set(
-            PERMISOS_PREDETERMINADOS_POR_ROL.get(nombre_rol, ())
-        )
-        permisos_asignados.update(self.permisos or ())
-        return codigo_permiso.upper() in permisos_asignados
+        codigo_permiso = codigo_permiso.upper()
+        if codigo_permiso in PERMISOS_PREDETERMINADOS_POR_ROL.get(nombre_rol, ()):
+            return True
+        return codigo_permiso in self.permisos
 
 
 # =============================================================================
@@ -563,12 +679,20 @@ class Usuario(AbstractUser):
             return True
         if codigo_permiso in PERMISOS_PREDETERMINADOS_POR_ROL.get(self.rol, ()):
             return True
-        if self.pk:
-            return any(
-                rol.tienePermiso(codigo_permiso)
-                for rol in self.roles.filter(estado=True)
-            )
-        return False
+        if not self.pk:
+            return False
+        roles = self.roles.filter(estado=True)
+        for nombre in roles.values_list('nombre_rol', flat=True):
+            nombre = nombre.upper()
+            if nombre == 'ADMINISTRADOR' or codigo_permiso in PERMISOS_PREDETERMINADOS_POR_ROL.get(nombre, ()):
+                return True
+        # Brecha 3: una sola consulta sobre RolPermiso para todos los roles.
+        return RolPermiso.objects.filter(
+            rol__in=roles,
+            vigente=True,
+            permiso__activo=True,
+            permiso__codigo=codigo_permiso,
+        ).exists()
 
     def es_admin(self) -> bool:
         """Verifica si el funcionario cuenta con privilegios administrativos."""
@@ -1739,6 +1863,11 @@ class Actividad(models.Model):
         verbose_name = "Actividad"
         verbose_name_plural = "Actividades"
         ordering = ['-fecha_registro']
+        # Brecha 4: búsquedas frecuentes (ficha personal, informes por delegación).
+        indexes = [
+            models.Index(fields=['funcionario', 'fecha_actividad'], name='act_funcionario_fecha_idx'),
+            models.Index(fields=['delegacion', 'fecha_actividad'], name='act_delegacion_fecha_idx'),
+        ]
 
     def __str__(self):
         return f"Actividad #{self.id} - {self.funcionario.username} ({self.fecha_actividad})"
@@ -1971,6 +2100,21 @@ class CompromisoAgenda(models.Model):
     fecha_compromiso = models.DateField(default=timezone.localdate, verbose_name="Fecha Comprometida")
     fecha_comprometida = models.DateField(default=timezone.localdate)
     area_apoyo = models.CharField(max_length=150, default='Operaciones', verbose_name="Área / Unidad de Apoyo")
+    # Brecha 6: claves foráneas a los catálogos. Los textos `territorio`,
+    # `area_apoyo` y `solicitante` se conservan como histórico (el nombre que
+    # tenía el catálogo al registrar), y el vínculo se resuelve al guardar.
+    territorio_catalogo = models.ForeignKey(
+        Territorio, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='compromisos', verbose_name='Territorio (catálogo)',
+    )
+    area_apoyo_catalogo = models.ForeignKey(
+        AreaApoyo, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='compromisos', verbose_name='Área de apoyo (catálogo)',
+    )
+    solicitante_registrado = models.ForeignKey(
+        Solicitante, on_delete=models.PROTECT, null=True, blank=True,
+        related_name='compromisos', verbose_name='Solicitante (registro)',
+    )
     descripcion = models.TextField(blank=True, default='')
     estado = models.CharField(max_length=30, choices=Estado.choices, default=Estado.PENDIENTE, verbose_name="Estado")
     observacion = models.TextField(blank=True, null=True, verbose_name="Observaciones / Avances")
@@ -2007,6 +2151,17 @@ class CompromisoAgenda(models.Model):
         verbose_name_plural = "Compromisos"
         ordering = ['fecha_comprometida']
         base_manager_name = 'todos'
+        # Brecha 4: tablero y alertas por estado y fecha; tubo de cada responsable.
+        indexes = [
+            models.Index(fields=['estado', 'fecha_comprometida'], name='comp_estado_fecha_idx'),
+            models.Index(fields=['responsable', 'estado'], name='comp_responsable_estado_idx'),
+        ]
+        # Brecha 7: el estado también se valida en la base de datos.
+        constraints = [
+            check_estado('compromisoagenda', [
+                'INGRESADO', 'PENDIENTE', 'EN_PROCESO', 'VENCIDO', 'REPROGRAMADO', 'REALIZADO',
+            ]),
+        ]
 
     def save(self, *args, **kwargs):
         # Las dos fechas tienen "hoy" por defecto. Si un alta solo indicó la
@@ -2017,9 +2172,81 @@ class CompromisoAgenda(models.Model):
             and self.fecha_comprometida == timezone.localdate()
         ):
             self.fecha_comprometida = self.fecha_compromiso
+        self._vincular_catalogos(kwargs)
         sobrescritos = sincronizar_columnas_duplicadas(self, self.COLUMNAS_DUPLICADAS, kwargs)
         super().save(*args, **kwargs)
         auditar_columnas_sobrescritas(self, sobrescritos)
+
+    # ------------------------------------------------------------------
+    # Brecha 6: vínculo con Territorio, AreaApoyo y Solicitante
+    # ------------------------------------------------------------------
+    def _buscar_territorio(self, nombre):
+        coincidencias = Territorio.objects.filter(nombre__iexact=nombre)
+        propio = (
+            coincidencias.filter(Q(delegacion_id=self.delegacion_id) | Q(delegacion__isnull=True))
+            .order_by(F('delegacion_id').asc(nulls_last=True), 'pk')
+            .first()
+        )
+        if propio:
+            return propio
+        # Algunos formularios ofrecen territorios de cualquier delegación: solo
+        # se vincula si el nombre no es ambiguo.
+        otros = list(coincidencias[:2])
+        return otros[0] if len(otros) == 1 else None
+
+    @staticmethod
+    def _buscar_area_apoyo(nombre):
+        return AreaApoyo.objects.filter(nombre__iexact=nombre).order_by('pk').first()
+
+    def _vincular_catalogos(self, kwargs):
+        """Resuelve las claves foráneas desde los textos sin reescribir el histórico.
+
+        - Con vínculo y sin texto: el texto se completa con el nombre del catálogo.
+        - Si el texto no cambió, el vínculo se conserva aunque el catálogo se haya
+          renombrado después (el texto es la foto del momento del registro).
+        - Si el texto cambió, el vínculo se vuelve a resolver por nombre.
+        """
+        update_fields = kwargs.get('update_fields')
+
+        def toca(*campos):
+            return update_fields is None or any(campo in update_fields for campo in campos)
+
+        anterior = None
+        if self.pk and not self._state.adding and toca('territorio', 'area_apoyo'):
+            anterior = type(self).todos.filter(pk=self.pk).values('territorio', 'area_apoyo').first()
+
+        modificados = set()
+        pares = (
+            ('territorio', 'territorio_catalogo', self._buscar_territorio),
+            ('area_apoyo', 'area_apoyo_catalogo', self._buscar_area_apoyo),
+        )
+        for campo_texto, campo_fk, buscar in pares:
+            if not toca(campo_texto, campo_fk):
+                continue
+            texto = (getattr(self, campo_texto) or '').strip()
+            vinculado = getattr(self, campo_fk) if getattr(self, f'{campo_fk}_id') else None
+            if vinculado and not texto:
+                setattr(self, campo_texto, vinculado.nombre)
+                modificados.add(campo_texto)
+                continue
+            texto_cambio = anterior is None or anterior[campo_texto] != getattr(self, campo_texto)
+            if vinculado and (not texto_cambio or vinculado.nombre.lower() == texto.lower()):
+                continue
+            nuevo = buscar(texto) if texto else None
+            if (nuevo.pk if nuevo else None) != (vinculado.pk if vinculado else None):
+                setattr(self, campo_fk, nuevo)
+                modificados.add(campo_fk)
+
+        if not self.solicitante_registrado_id and self.actividad_id and toca('actividad', 'solicitante_registrado'):
+            solicitante_id = (
+                Actividad.objects.filter(pk=self.actividad_id).values_list('solicitante_id', flat=True).first()
+            )
+            if solicitante_id:
+                self.solicitante_registrado_id = solicitante_id
+                modificados.add('solicitante_registrado')
+
+        if update_fields is not None and modificados:
+            kwargs['update_fields'] = set(update_fields) | modificados
 
     def anular(self, usuario, motivo):
         motivo = (motivo or '').strip()
@@ -2435,6 +2662,13 @@ class Evidencia(models.Model):
         base_manager_name = 'todas'
         verbose_name = "Evidencia"
         verbose_name_plural = "Evidencias"
+        # Brecha 4: bandeja de validación (pendientes por fecha de carga).
+        indexes = [
+            models.Index(fields=['estado', 'fecha_subida'], name='evid_estado_fecha_idx'),
+        ]
+        constraints = [
+            check_estado('evidencia', ['PENDIENTE', 'APROBADA', 'RECHAZADA', 'CORRECCION']),
+        ]
 
     @property
     def get_foto_url(self):
@@ -2943,7 +3177,15 @@ class AjusteIncentivo(models.Model):
         verbose_name='Responsable del Registro',
     )
     periodo = models.ForeignKey(PeriodoMedicion, on_delete=models.PROTECT, null=True, blank=True, related_name='ajustes', verbose_name='Período Evaluativo')
-    estado = models.CharField(max_length=20, default='PENDIENTE')
+
+    # Brecha 7: lista cerrada. Los estados heredados APLICADO, INCENTIVO y
+    # PENALIZACION significaban "aprobado"; la migración 0065 los convirtió.
+    class Estado(models.TextChoices):
+        PENDIENTE = 'PENDIENTE', 'Pendiente'
+        APROBADO = 'APROBADO', 'Aprobado'
+        RECHAZADO = 'RECHAZADO', 'Rechazado'
+
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     aprobado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, related_name='ajustes_aprobados')
     fecha_aprobacion = models.DateTimeField(null=True, blank=True)
     # Observación de quien aprueba o rechaza (CU-20). Antes se pegaba al final
@@ -2974,6 +3216,9 @@ class AjusteIncentivo(models.Model):
     class Meta:
         verbose_name = 'Ajuste de Incentivo / Penalización'
         verbose_name_plural = 'Ajustes de Incentivos / Penalizaciones'
+        constraints = [
+            check_estado('ajusteincentivo', ['PENDIENTE', 'APROBADO', 'RECHAZADO']),
+        ]
 
     def __str__(self):
         return f"{self.tipo} ({self.valor_porcentaje}%) - Funcionario: {self.funcionario}"
@@ -3057,7 +3302,7 @@ class AjusteIncentivo(models.Model):
         if self.es_negativo:
             impacto = -impacto
         if cumplimiento_base is not None:
-            if self.estado not in ["APROBADO", "APLICADO", "INCENTIVO", "PENALIZACION"]:
+            if self.estado != self.Estado.APROBADO:
                 return round(cumplimiento_base, 2)
             resultado = max(0.0, cumplimiento_base + impacto)
             if self.periodo and hasattr(self.periodo, 'tope_cumplimiento'):
@@ -3883,6 +4128,9 @@ class OrganizacionComunitaria(models.Model):
         verbose_name = "Organización comunitaria"
         verbose_name_plural = "Organizaciones comunitarias"
         ordering = ['nombre']
+        constraints = [
+            check_estado('organizacioncomunitaria', ['VIGENTE', 'INACTIVA', 'CERRADA']),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -4131,6 +4379,9 @@ class IncidenteSeguridad(models.Model):
         ordering = ['-detectado_en', '-pk']
         verbose_name = 'Incidente de seguridad'
         verbose_name_plural = 'Incidentes de seguridad'
+        constraints = [
+            check_estado('incidenteseguridad', ['ABIERTO', 'CONTENIDO', 'CERRADO']),
+        ]
 
     def __str__(self):
         return f'{self.codigo} - {self.titulo}'
@@ -4247,6 +4498,9 @@ class ConsultaInterna(models.Model):
         ordering = ['-creada_en', '-pk']
         verbose_name = 'Consulta interna'
         verbose_name_plural = 'Consultas internas'
+        constraints = [
+            check_estado('consultainterna', ['ABIERTA', 'RESUELTA']),
+        ]
 
     def __str__(self):
         return f'Consulta #{self.pk}: {self.asunto}'
@@ -4472,6 +4726,7 @@ class InscripcionRegalo(models.Model):
         verbose_name_plural = 'Inscripciones de regalos'
         constraints = [
             models.UniqueConstraint(fields=['campana', 'rut_vigente'], name='uniq_regalo_rut_por_campana'),
+            check_estado('inscripcionregalo', ['INSCRITO', 'ENTREGADO', 'ANULADO']),
         ]
 
     def __str__(self):

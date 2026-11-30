@@ -261,6 +261,12 @@ else:
     MEDIA_URL = '/media/'
     MEDIA_ROOT = BASE_DIR / 'media'
 
+# Brecha 8: sin S3, /media/ lo atiende sgr_app.media_views (sesión + permiso del
+# registro dueño del archivo). En producción, Django responde con X-Accel-Redirect
+# hacia esta ubicación `internal` de Nginx, que nunca es pública
+# (deploy/nginx/sgr_media.conf). Vacío = Django entrega el archivo (desarrollo).
+MEDIA_X_ACCEL_PREFIX = env('MEDIA_X_ACCEL_PREFIX', default='').strip()
+
 AUTH_USER_MODEL = 'sgr_app.Usuario'
 
 CORS_ALLOW_ALL_ORIGINS = False

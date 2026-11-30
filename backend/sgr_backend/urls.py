@@ -20,7 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required, login_required
 from sgr_app import (
-    cartas_views, descriptor_views, dos_factores, gestion_territorial_views, regalos_views, incidentes_views, mantenedores, salud_views, web_views,
+    cartas_views, descriptor_views, dos_factores, gestion_territorial_views, regalos_views, incidentes_views, mantenedores, media_views, salud_views, web_views,
 )
 
 urlpatterns = [
@@ -196,7 +196,14 @@ if settings.DEBUG:
     for pattern in static_patterns:
         pattern.callback = login_not_required(pattern.callback)
     urlpatterns += static_patterns
-    media_patterns = static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
-    for pattern in media_patterns:
-        pattern.callback = login_required(pattern.callback)
-    urlpatterns += media_patterns
+
+# Brecha 8: archivos en disco (sin S3) solo con sesión y permiso sobre el registro,
+# también en producción. Con S3 los entrega el bucket privado con URL firmada.
+if settings.MEDIA_URL.startswith('/'):
+    urlpatterns += [
+        path(
+            f'{settings.MEDIA_URL.strip("/")}/<path:ruta>',
+            media_views.servir_archivo,
+            name='servir_archivo',
+        ),
+    ]

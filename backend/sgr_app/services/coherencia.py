@@ -81,8 +81,7 @@ def _chequeos_negocio():
     estados_compromiso = list(CompromisoAgenda.Estado.values)
     estados_evidencia = list(Evidencia.Estado.values)
     tipos_positivos, tipos_negativos = ('INCENTIVO', 'BONIFICACION'), ('PENALIZACION', 'DESCUENTO')
-    estados_ajuste = ('PENDIENTE', 'APROBADO', 'RECHAZADO')
-    estados_ajuste_heredados = ('APLICADO', 'INCENTIVO', 'PENALIZACION')
+    estados_ajuste = list(AjusteIncentivo.Estado.values)
 
     periodo_superpuesto = PeriodoMedicion.objects.filter(
         pk__lt=OuterRef('pk'), fecha_inicio__lte=OuterRef('fecha_termino'), fecha_termino__gte=OuterRef('fecha_inicio'),
@@ -199,11 +198,8 @@ def _chequeos_negocio():
 
         # Ajustes de incentivo
         ('ajuste.estado_desconocido', ADVERTENCIA, 'Ajustes con un estado no reconocido',
-         AjusteIncentivo.objects.exclude(estado__in=estados_ajuste + estados_ajuste_heredados),
+         AjusteIncentivo.objects.exclude(estado__in=estados_ajuste),
          'Usar PENDIENTE, APROBADO o RECHAZADO.'),
-        ('ajuste.estado_heredado', INFO, 'Ajustes con estados heredados (APLICADO, INCENTIVO, PENALIZACION)',
-         AjusteIncentivo.objects.filter(estado__in=estados_ajuste_heredados),
-         'Migrar a APROBADO; el estado no debe mezclarse con el tipo (fase 3).'),
         ('ajuste.tipo_contradice_concepto', ADVERTENCIA,
          'Ajustes cuyo tipo (incentivo/penalización) contradice la naturaleza del concepto',
          AjusteIncentivo.objects.filter(
