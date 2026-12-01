@@ -1,0 +1,14 @@
+[Unit]
+Description=SGR - prueba trimestral de restauración del respaldo externo (RNF-010, R5)
+After=network-online.target mariadb.service
+Wants=network-online.target
+OnFailure=sgr-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=sgr
+Group=sgr
+WorkingDirectory=/srv/sgr/app/backend
+EnvironmentFile=/etc/sgr.env
+ExecStart=/srv/sgr/venv/bin/python manage.py probar_restauracion
+TimeoutStartSec=3600

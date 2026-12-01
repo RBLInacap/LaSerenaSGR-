@@ -109,6 +109,17 @@ Todas las respuestas son JSON. Los errores incluyen `detail` (mensaje legible) y
 | `429 Too Many Requests` | Bloqueo por intentos fallidos o exceso de peticiones | `{"detail": "...", "code": "throttled"}` |
 | `500 Internal Server Error` | Error no controlado; el detalle queda solo en el log | `{"detail": "Error interno del servidor...", "code": "error_interno"}` |
 
+## Paginación de actividades
+
+`GET /api/v1/actividades/` (y `/api/actividades/`) entrega como máximo **100 actividades por página**. El cuerpo sigue siendo una lista JSON, como antes; los datos de la paginación van en encabezados:
+
+| Encabezado | Contenido |
+|---|---|
+| `X-Total-Count` | Total de actividades del filtro |
+| `Link` | Enlaces a la página siguiente (`rel="next"`) y anterior (`rel="prev"`) |
+
+Parámetros: `?page=2` y `?por_pagina=50` (máximo 500). Los filtros (`delegacion`, `funcionario`, `fecha_desde`, `fecha_hasta`) se combinan con la paginación. Antes la respuesta traía todas las actividades de una vez (5,5 MB con 4.801 actividades); ahora la primera página tarda alrededor de 0,1 s (R7 de la Actividad 5).
+
 ## Medidas de seguridad aplicadas
 
 Estas son las recomendaciones de desarrollo seguro aplicadas a la API, agrupadas por aspecto. Sirven de base para la sección "Recomendaciones obtenidas mediante IA" del informe.

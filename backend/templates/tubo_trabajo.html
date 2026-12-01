@@ -223,183 +223,6 @@
                     {% endif %}
                   </td>
                 </tr>
-
-                {% if c.puede_gestionar and c.estado_tablero != 'REALIZADO' %}
-                <!-- Cambio de etapa del compromiso, en ventana para que la fila no crezca -->
-                <div class="modal fade" id="modalEstadoFila{{ c.id }}" tabindex="-1" aria-labelledby="lblEstadoFila{{ c.id }}" aria-hidden="true">
-                  <div class="modal-dialog modal-dialog-centered text-start">
-                    <form method="POST" action="{% url 'web_cambiar_estado_compromiso' c.id %}" class="modal-content">
-                      {% csrf_token %}
-                      <div class="modal-header">
-                        <h2 class="h5 modal-title" id="lblEstadoFila{{ c.id }}">Cambiar estado del compromiso #{{ c.id }}</h2>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                      </div>
-                      <div class="modal-body">
-                        <label class="form-label fw-semibold" for="estadoFila{{ c.id }}">Nuevo estado</label>
-                        <select name="estado" id="estadoFila{{ c.id }}" class="form-select mb-3" required>
-                          <option value="" selected disabled>Elige un estado</option>
-                          <option value="PENDIENTE">Pendiente</option>
-                          <option value="EN_PROCESO">En proceso</option>
-                          <option value="REPROGRAMADO">Reprogramar</option>
-                          <option value="REALIZADO">Realizado (requiere evidencia aprobada)</option>
-                        </select>
-                        <label class="form-label fw-semibold" for="observacionFila{{ c.id }}">Observación</label>
-                        <textarea name="observacion" id="observacionFila{{ c.id }}" class="form-control mb-3" rows="3" maxlength="2000" required></textarea>
-                        <div class="form-check mb-2">
-                          <input class="form-check-input" type="checkbox" name="avisar_vecino" id="avisarVecino{{ c.id }}">
-                          <label class="form-check-label" for="avisarVecino{{ c.id }}">Avisar al vecino</label>
-                        </div>
-                        <label class="form-label small" for="medioAviso{{ c.id }}">Medio del aviso</label>
-                        <select name="medio_aviso" id="medioAviso{{ c.id }}" class="form-select form-select-sm">
-                          <option value="TELEFONO">Por teléfono</option>
-                          <option value="CORREO">Por correo (si está registrado)</option>
-                          <option value="PRESENCIAL">En forma presencial</option>
-                          <option value="OTRO">Otro medio</option>
-                        </select>
-                        <p class="small text-secondary mt-3 mb-0">El cambio queda registrado en la auditoría.</p>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-danger">Guardar cambio</button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-                {% endif %}
-
-                {% if c.puede_comentar %}
-                <!-- Historial y comentarios del compromiso (RF-035 / HU-24) -->
-                <div class="modal fade" id="modalComentarFila{{ c.id }}" tabindex="-1" aria-labelledby="lblComentarFila{{ c.id }}" aria-hidden="true">
-                  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable text-start">
-                    <div class="modal-content">
-                      <form method="POST" action="{% url 'web_comentar_compromiso' c.id %}">
-                        {% csrf_token %}
-                        <div class="modal-header">
-                          <h2 class="h5 modal-title" id="lblComentarFila{{ c.id }}">Comentarios del compromiso #{{ c.id }}</h2>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                        </div>
-                        <div class="modal-body">
-                          <ol class="list-unstyled small mb-3">
-                            {% for obs in c.historial_observaciones.all %}
-                              <li class="border-start border-3 ps-2 mb-2">
-                                <div class="fw-semibold">{{ obs.autor.get_full_name|default:obs.autor.username|default:"Sistema" }} · {{ obs.creada_en|date:"d/m/Y H:i" }}</div>
-                                <div class="text-secondary">{{ obs.texto }}</div>
-                              </li>
-                            {% empty %}
-                              <li class="text-secondary">Aún no hay comentarios ni observaciones.</li>
-                            {% endfor %}
-                          </ol>
-                          <label for="comentarioFila{{ c.id }}" class="form-label">Nuevo comentario</label>
-                          <textarea id="comentarioFila{{ c.id }}" name="comentario" class="form-control" rows="3" maxlength="2000" required></textarea>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-                          <button type="submit" class="btn btn-danger">Agregar comentario</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                </div>
-                {% endif %}
-
-                {% if c.puede_anular %}
-                <!-- Modal Anular Compromiso para cada fila -->
-                <div class="modal fade" id="modalAnularFila{{ c.id }}" tabindex="-1" aria-labelledby="lblAnularFila{{ c.id }}" aria-hidden="true">
-                  <div class="modal-dialog modal-dialog-centered text-start">
-                    <div class="modal-content">
-                      <form method="POST" action="{% url 'web_anular_compromiso' c.id %}">
-                        {% csrf_token %}
-                        <div class="modal-header">
-                          <h2 class="h5 modal-title" id="lblAnularFila{{ c.id }}">Anular compromiso #{{ c.id }}</h2>
-                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                        </div>
-                        <div class="modal-body">
-                          <label for="motivoAnularFila{{ c.id }}" class="form-label">Motivo</label>
-                          <textarea id="motivoAnularFila{{ c.id }}" name="motivo" class="form-control" rows="3" maxlength="2000" required data-autofocus></textarea>
-                          <small class="text-secondary">{{ c.solicitante }} · El compromiso se conservará en el historial, pero dejará de mostrarse y de sumar al avance.</small>
-                        </div>
-                        <div class="modal-footer">
-                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                          <button type="submit" class="btn btn-danger">Confirmar anulación</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                </div>
-                {% endif %}
-
-                <!-- Modal Editar Compromiso para cada fila -->
-                <div class="modal fade" id="modalEditarCompromiso{{ c.id }}" tabindex="-1" aria-labelledby="lblEditarFila{{ c.id }}">
-                  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-                    <div class="modal-content bg-white text-dark border shadow">
-                      <div class="modal-header border-bottom">
-                        <h2 class="h6 modal-title fw-bold text-danger" id="lblEditarFila{{ c.id }}">Editar Compromiso #{{ c.id }}</h2>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                      </div>
-                      <form method="POST" action="{% url 'web_editar_compromiso' c.id %}" enctype="multipart/form-data">
-                        {% csrf_token %}
-                        <div class="modal-body small">
-                          <div class="mb-3">
-                            <label for="editar-fila-solicitante-{{ c.id }}" class="form-label text-secondary fw-bold">Solicitante</label>
-                            <input id="editar-fila-solicitante-{{ c.id }}" type="text" name="solicitante" value="{{ c.solicitante }}" class="form-control" required>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-territorio-{{ c.id }}" class="form-label text-secondary fw-bold">Territorio / Sector</label>
-                            <select id="editar-fila-territorio-{{ c.id }}" name="territorio" class="form-select" required>
-                              {% if c.territorio not in territorios %}<option value="{{ c.territorio }}" selected>{{ c.territorio }}</option>{% endif %}
-                              {% for territorio in territorios %}<option value="{{ territorio }}" {% if c.territorio == territorio %}selected{% endif %}>{{ territorio }}</option>{% endfor %}
-                            </select>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-fecha-comprometida-{{ c.id }}" class="form-label text-secondary fw-bold">Fecha Comprometida (período activo)</label>
-                            <input id="editar-fila-fecha-comprometida-{{ c.id }}" type="date" name="fecha_comprometida" value="{{ c.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-actividad-{{ c.id }}" class="form-label text-secondary fw-bold">Actividad asociada</label>
-                            <select id="editar-fila-actividad-{{ c.id }}" name="actividad" class="form-select">
-                              <option value="">Sin actividad asociada</option>
-                              {% if c.actividad %}
-                                <option value="{{ c.actividad.id }}" selected>#{{ c.actividad.id }} · {{ c.actividad.fecha_actividad|date:'d/m/Y' }} · {{ c.actividad.actividad_solicitud|truncatechars:45 }}</option>
-                              {% endif %}
-                              {% for actividad in actividades_sin_compromiso %}
-                                {% if actividad.id != c.actividad_id %}
-                                  <option value="{{ actividad.id }}">#{{ actividad.id }} · {{ actividad.fecha_actividad|date:'d/m/Y' }} · {{ actividad.actividad_solicitud|truncatechars:45 }}</option>
-                                {% endif %}
-                              {% endfor %}
-                            </select>
-                          </div>
-                          <div class="mb-3">
-                            <label class="form-label text-secondary fw-bold" for="areaApoyoEditar{{ c.id }}">Área de apoyo</label>
-                            <select id="areaApoyoEditar{{ c.id }}" name="area_apoyo" class="form-select" required>
-                              {% if c.area_apoyo not in areas_apoyo %}<option value="{{ c.area_apoyo }}" selected>{{ c.area_apoyo }}</option>{% endif %}
-                              {% for area in areas_apoyo %}<option value="{{ area }}" {% if c.area_apoyo == area %}selected{% endif %}>{{ area }}</option>{% endfor %}
-                            </select>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-descripcion-{{ c.id }}" class="form-label text-secondary fw-bold">Descripción / Problema</label>
-                            <textarea id="editar-fila-descripcion-{{ c.id }}" name="descripcion" rows="2" class="form-control" required>{{ c.descripcion }}</textarea>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-observaciones-{{ c.id }}" class="form-label text-secondary fw-bold">Avance u Observaciones</label>
-                            <textarea id="editar-fila-observaciones-{{ c.id }}" name="observaciones" rows="2" class="form-control">{{ c.observacion|default:'' }}</textarea>
-                          </div>
-                          <div class="mb-3">
-                            <label for="editar-fila-fotos-{{ c.id }}" class="form-label text-secondary fw-bold">Agregar o cambiar fotografías</label>
-                            <input id="editar-fila-fotos-{{ c.id }}" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
-                            <div class="form-check mt-2">
-                              <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotosTabla{{ c.id }}">
-                              <label class="form-check-label" for="reemplazarFotosTabla{{ c.id }}">Reemplazar las fotografías actuales (se conservan en el historial)</label>
-                            </div>
-                          </div>
-                        </div>
-                        <div class="modal-footer border-top">
-                          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                          <button type="submit" class="btn btn-danger btn-sm fw-bold">Actualizar</button>
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-                </div>
               {% empty %}
                 <tr>
                   <td colspan="14" class="text-center py-4 text-secondary">
@@ -410,6 +233,186 @@
             </tbody>
           </table>
         </div>
+        {% comment %}
+          DEF-10: las ventanas de cada fila se generan fuera de la tabla. Dentro de
+          <tbody>, entre filas <tr>, el HTML es inválido: el navegador separa el <form>
+          de su contenido y la ventana aparece vacía y aplastada.
+        {% endcomment %}
+        {% for c in todos_los_compromisos %}
+        {% if c.puede_gestionar and c.estado_tablero != 'REALIZADO' %}
+        <!-- Cambio de etapa del compromiso, en ventana para que la fila no crezca -->
+        <div class="modal fade" id="modalEstadoFila{{ c.id }}" tabindex="-1" aria-labelledby="lblEstadoFila{{ c.id }}" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered text-start">
+            <form method="POST" action="{% url 'web_cambiar_estado_compromiso' c.id %}" class="modal-content">
+              {% csrf_token %}
+              <div class="modal-header">
+                <h2 class="h5 modal-title" id="lblEstadoFila{{ c.id }}">Cambiar estado del compromiso #{{ c.id }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+              </div>
+              <div class="modal-body">
+                <label class="form-label fw-semibold" for="estadoFila{{ c.id }}">Nuevo estado</label>
+                <select name="estado" id="estadoFila{{ c.id }}" class="form-select mb-3" required>
+                  <option value="" selected disabled>Elige un estado</option>
+                  <option value="PENDIENTE">Pendiente</option>
+                  <option value="EN_PROCESO">En proceso</option>
+                  <option value="REPROGRAMADO">Reprogramar</option>
+                  <option value="REALIZADO">Realizado (requiere evidencia aprobada)</option>
+                </select>
+                <label class="form-label fw-semibold" for="observacionFila{{ c.id }}">Observación</label>
+                <textarea name="observacion" id="observacionFila{{ c.id }}" class="form-control mb-3" rows="3" maxlength="2000" required></textarea>
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" name="avisar_vecino" id="avisarVecino{{ c.id }}">
+                  <label class="form-check-label" for="avisarVecino{{ c.id }}">Avisar al vecino</label>
+                </div>
+                <label class="form-label small" for="medioAviso{{ c.id }}">Medio del aviso</label>
+                <select name="medio_aviso" id="medioAviso{{ c.id }}" class="form-select form-select-sm">
+                  <option value="TELEFONO">Por teléfono</option>
+                  <option value="CORREO">Por correo (si está registrado)</option>
+                  <option value="PRESENCIAL">En forma presencial</option>
+                  <option value="OTRO">Otro medio</option>
+                </select>
+                <p class="small text-secondary mt-3 mb-0">El cambio queda registrado en la auditoría.</p>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Guardar cambio</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+        {% if c.puede_comentar %}
+        <!-- Historial y comentarios del compromiso (RF-035 / HU-24) -->
+        <div class="modal fade" id="modalComentarFila{{ c.id }}" tabindex="-1" aria-labelledby="lblComentarFila{{ c.id }}" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable text-start">
+            <div class="modal-content">
+              <form method="POST" action="{% url 'web_comentar_compromiso' c.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                  <h2 class="h5 modal-title" id="lblComentarFila{{ c.id }}">Comentarios del compromiso #{{ c.id }}</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                  <ol class="list-unstyled small mb-3">
+                    {% for obs in c.historial_observaciones.all %}
+                      <li class="border-start border-3 ps-2 mb-2">
+                        <div class="fw-semibold">{{ obs.autor.get_full_name|default:obs.autor.username|default:"Sistema" }} · {{ obs.creada_en|date:"d/m/Y H:i" }}</div>
+                        <div class="text-secondary">{{ obs.texto }}</div>
+                      </li>
+                    {% empty %}
+                      <li class="text-secondary">Aún no hay comentarios ni observaciones.</li>
+                    {% endfor %}
+                  </ol>
+                  <label for="comentarioFila{{ c.id }}" class="form-label">Nuevo comentario</label>
+                  <textarea id="comentarioFila{{ c.id }}" name="comentario" class="form-control" rows="3" maxlength="2000" required></textarea>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                  <button type="submit" class="btn btn-danger">Agregar comentario</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        {% if c.puede_anular %}
+        <!-- Modal Anular Compromiso para cada fila -->
+        <div class="modal fade" id="modalAnularFila{{ c.id }}" tabindex="-1" aria-labelledby="lblAnularFila{{ c.id }}" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered text-start">
+            <div class="modal-content">
+              <form method="POST" action="{% url 'web_anular_compromiso' c.id %}">
+                {% csrf_token %}
+                <div class="modal-header">
+                  <h2 class="h5 modal-title" id="lblAnularFila{{ c.id }}">Anular compromiso #{{ c.id }}</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                  <label for="motivoAnularFila{{ c.id }}" class="form-label">Motivo</label>
+                  <textarea id="motivoAnularFila{{ c.id }}" name="motivo" class="form-control" rows="3" maxlength="2000" required data-autofocus></textarea>
+                  <small class="text-secondary">{{ c.solicitante }} · El compromiso se conservará en el historial, pero dejará de mostrarse y de sumar al avance.</small>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                  <button type="submit" class="btn btn-danger">Confirmar anulación</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+        <!-- Modal Editar Compromiso para cada fila -->
+        <div class="modal fade" id="modalEditarCompromiso{{ c.id }}" tabindex="-1" aria-labelledby="lblEditarFila{{ c.id }}">
+          <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content bg-white text-dark border shadow">
+              <div class="modal-header border-bottom">
+                <h2 class="h6 modal-title fw-bold text-danger" id="lblEditarFila{{ c.id }}">Editar Compromiso #{{ c.id }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+              </div>
+              <form method="POST" action="{% url 'web_editar_compromiso' c.id %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="modal-body small">
+                  <div class="mb-3">
+                    <label for="editar-fila-solicitante-{{ c.id }}" class="form-label text-secondary fw-bold">Solicitante</label>
+                    <input id="editar-fila-solicitante-{{ c.id }}" type="text" name="solicitante" value="{{ c.solicitante }}" class="form-control" required>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-territorio-{{ c.id }}" class="form-label text-secondary fw-bold">Territorio / Sector</label>
+                    <select id="editar-fila-territorio-{{ c.id }}" name="territorio" class="form-select" required>
+                      {% if c.territorio not in territorios %}<option value="{{ c.territorio }}" selected>{{ c.territorio }}</option>{% endif %}
+                      {% for territorio in territorios %}<option value="{{ territorio }}" {% if c.territorio == territorio %}selected{% endif %}>{{ territorio }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-fecha-comprometida-{{ c.id }}" class="form-label text-secondary fw-bold">Fecha Comprometida (período activo)</label>
+                    <input id="editar-fila-fecha-comprometida-{{ c.id }}" type="date" name="fecha_comprometida" value="{{ c.fecha_comprometida|date:'Y-m-d' }}" min="{{ fecha_min_periodo|date:'Y-m-d' }}" max="{{ fecha_max_periodo|date:'Y-m-d' }}" class="form-control" required>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-actividad-{{ c.id }}" class="form-label text-secondary fw-bold">Actividad asociada</label>
+                    <select id="editar-fila-actividad-{{ c.id }}" name="actividad" class="form-select">
+                      <option value="">Sin actividad asociada</option>
+                      {% if c.actividad %}
+                        <option value="{{ c.actividad.id }}" selected>#{{ c.actividad.id }} · {{ c.actividad.fecha_actividad|date:'d/m/Y' }} · {{ c.actividad.actividad_solicitud|truncatechars:45 }}</option>
+                      {% endif %}
+                      {% for actividad in actividades_sin_compromiso %}
+                        {% if actividad.id != c.actividad_id %}
+                          <option value="{{ actividad.id }}">#{{ actividad.id }} · {{ actividad.fecha_actividad|date:'d/m/Y' }} · {{ actividad.actividad_solicitud|truncatechars:45 }}</option>
+                        {% endif %}
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label text-secondary fw-bold" for="areaApoyoEditar{{ c.id }}">Área de apoyo</label>
+                    <select id="areaApoyoEditar{{ c.id }}" name="area_apoyo" class="form-select" required>
+                      {% if c.area_apoyo not in areas_apoyo %}<option value="{{ c.area_apoyo }}" selected>{{ c.area_apoyo }}</option>{% endif %}
+                      {% for area in areas_apoyo %}<option value="{{ area }}" {% if c.area_apoyo == area %}selected{% endif %}>{{ area }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-descripcion-{{ c.id }}" class="form-label text-secondary fw-bold">Descripción / Problema</label>
+                    <textarea id="editar-fila-descripcion-{{ c.id }}" name="descripcion" rows="2" class="form-control" required>{{ c.descripcion }}</textarea>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-observaciones-{{ c.id }}" class="form-label text-secondary fw-bold">Avance u Observaciones</label>
+                    <textarea id="editar-fila-observaciones-{{ c.id }}" name="observaciones" rows="2" class="form-control">{{ c.observacion|default:'' }}</textarea>
+                  </div>
+                  <div class="mb-3">
+                    <label for="editar-fila-fotos-{{ c.id }}" class="form-label text-secondary fw-bold">Agregar o cambiar fotografías</label>
+                    <input id="editar-fila-fotos-{{ c.id }}" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
+                    <div class="form-check mt-2">
+                      <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotosTabla{{ c.id }}">
+                      <label class="form-check-label" for="reemplazarFotosTabla{{ c.id }}">Reemplazar las fotografías actuales (se conservan en el historial)</label>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer border-top">
+                  <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                  <button type="submit" class="btn btn-danger btn-sm fw-bold">Actualizar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
       </div>
     </div>
 
@@ -791,10 +794,10 @@
   </div>
 </div>
 <script>
-  // DEF-10: las ventanas de la Planilla se generan dentro del ciclo de filas de la
-  // tabla (HTML inválido entre <tr>); el navegador las deja aplastadas bajo el fondo
-  // gris. Se mueven al cuerpo de la página para que se muestren completas.
-  document.querySelectorAll('table .modal').forEach((modal) => {
+  // DEF-10: las ventanas de la Planilla ya se generan fuera de la tabla. Además se
+  // mueven al cuerpo de la página para que ningún contenedor de la pestaña (con
+  // desplazamiento o animación) las recorte o las deje bajo el fondo gris.
+  document.querySelectorAll('#tab-planilla .modal').forEach((modal) => {
     document.body.appendChild(modal);
   });
 

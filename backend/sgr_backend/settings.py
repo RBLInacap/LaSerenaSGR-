@@ -266,6 +266,10 @@ else:
 # hacia esta ubicación `internal` de Nginx, que nunca es pública
 # (deploy/nginx/sgr_media.conf). Vacío = Django entrega el archivo (desarrollo).
 MEDIA_X_ACCEL_PREFIX = env('MEDIA_X_ACCEL_PREFIX', default='').strip()
+# Los archivos subidos solo los leen la aplicación y Nginx (por grupo), no
+# cualquier usuario del servidor (deploy/desplegar.sh deja el grupo nginx).
+FILE_UPLOAD_PERMISSIONS = 0o640
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o2750
 
 AUTH_USER_MODEL = 'sgr_app.Usuario'
 
@@ -413,9 +417,14 @@ TRUSTED_PROXY_COUNT = env('TRUSTED_PROXY_COUNT', default=0, cast=int)
 # Bloqueo temporal ante intentos fallidos de inicio de sesión y 2FA.
 LOGIN_MAX_FAILED_ATTEMPTS = env('LOGIN_MAX_FAILED_ATTEMPTS', default=5, cast=int)
 LOGIN_MAX_FAILED_ATTEMPTS_PER_IP = env('LOGIN_MAX_FAILED_ATTEMPTS_PER_IP', default=30, cast=int)
-# Roles que deben activar verificación en dos pasos (RNF-004), p. ej.
-# "ADMINISTRADOR,COORDINADOR,DELEGADO". Vacío = opcional para todos.
-TWO_FACTOR_REQUIRED_ROLES = env('TWO_FACTOR_REQUIRED_ROLES', default='', cast=Csv())
+# Roles que deben activar verificación en dos pasos (RNF-004). R8 (Actividad 5):
+# por defecto la exigen los perfiles con jefatura. Vacío en el .env = opcional
+# para todos. En las pruebas automáticas es opcional salvo que la prueba la active.
+TWO_FACTOR_REQUIRED_ROLES = env(
+    'TWO_FACTOR_REQUIRED_ROLES',
+    default='' if TESTING else 'ADMINISTRADOR,COORDINADOR,DELEGADO',
+    cast=Csv(),
+)
 TWO_FACTOR_MAX_FAILED_ATTEMPTS = env('TWO_FACTOR_MAX_FAILED_ATTEMPTS', default=5, cast=int)
 LOGIN_LOCKOUT_MINUTES = env('LOGIN_LOCKOUT_MINUTES', default=15, cast=int)
 if TRUSTED_PROXY_COUNT < 0 or min(

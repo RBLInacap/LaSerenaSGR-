@@ -21,7 +21,7 @@ El CI (`.github/workflows/ci.yml`) revisa en cada pull request el nombre de la r
   - Required approvals: **1**
   - [x] Dismiss stale pull request approvals when new commits are pushed
   - [x] Require approval of the most recent reviewable push (quien sube el último cambio no puede aprobarlo)
-- [x] Require status checks to pass: **convenciones**, **calidad-y-seguridad (3.11)**, **calidad-y-seguridad (3.12)**
+- [x] Require status checks to pass: **convenciones**, **calidad-y-seguridad (3.11)**, **calidad-y-seguridad (3.12)**, **interfaz**
   - [x] Require branches to be up to date before merging
 - [x] Require conversation resolution before merging
 - [x] Do not allow bypassing the above settings (incluye administradores)
@@ -36,7 +36,7 @@ gh api -X PUT repos/RBLInacap/LaSerenaSGR-/branches/main/protection \
 {
   "required_status_checks": {
     "strict": true,
-    "contexts": ["convenciones", "calidad-y-seguridad (3.11)", "calidad-y-seguridad (3.12)"]
+    "contexts": ["convenciones", "calidad-y-seguridad (3.11)", "calidad-y-seguridad (3.12)", "interfaz"]
   },
   "enforce_admins": true,
   "required_pull_request_reviews": {

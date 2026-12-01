@@ -189,5 +189,7 @@
       </div>
     {% endfor %}
   </div>
+  {% if total_evidencias %}<p class="text-center small text-secondary mt-3 mb-0">{{ total_evidencias }} evidencia{{ total_evidencias|pluralize }} en este filtro.</p>{% endif %}
+  {% include "mantenedores/pagination.html" %}
 </div>
 {% endblock %}

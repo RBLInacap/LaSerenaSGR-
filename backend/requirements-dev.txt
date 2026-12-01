@@ -3,3 +3,5 @@
 coverage==7.17.3
 pip-audit==2.10.1
 bandit==1.9.4
+# Pruebas de interfaz en navegador (R6); los navegadores: python -m playwright install chromium
+playwright==1.49.1

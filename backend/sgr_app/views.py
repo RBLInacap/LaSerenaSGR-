@@ -42,6 +42,7 @@ from sgr_app.web_views import (
     puede_anular_actividades,
 )
 from sgr_app.services import seguridad_acceso
+from sgr_app.paginacion import PaginacionPorEncabezados
 from sgr_app.serializers import (
     UsuarioSerializer, DelegacionSerializer, CargoSerializer,
     PeriodoMedicionSerializer, CatalogoServicioSerializer,
@@ -840,6 +841,8 @@ class ActividadViewSet(BajaLogicaMixin, ConcurrenciaAPIMixin, viewsets.ModelView
     """
     queryset = Actividad.objects.all()
     serializer_class = ActividadSerializer
+    # R7 (Actividad 5): 100 por página; el total y los enlaces van en encabezados.
+    pagination_class = PaginacionPorEncabezados
 
     def get_queryset(self):
         qs = Actividad.objects.all().select_related('funcionario', 'delegacion', 'item_medicion', 'compromiso_agenda').prefetch_related(

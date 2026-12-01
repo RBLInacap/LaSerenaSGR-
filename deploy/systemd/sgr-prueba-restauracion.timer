@@ -1,0 +1,11 @@
+[Unit]
+Description=SGR - prueba de restauración el día 5 de cada trimestre, 04:00
+
+[Timer]
+OnCalendar=*-01,04,07,10-05 04:00:00
+# Si la instancia estaba apagada, la prueba se ejecuta al encender.
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

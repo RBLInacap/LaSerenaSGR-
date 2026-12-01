@@ -586,6 +586,14 @@ sudo systemctl restart sgr
 
 El comando verifica el SHA-256 del respaldo antes de restaurar e informa el tiempo empleado. Registra la fecha, el respaldo usado, el tiempo total desde que empezaste (incluida la creación de la instancia) y el resultado en el registro de pruebas del equipo. Las evidencias no requieren restauración: permanecen en S3 con versionado.
 
+**Prueba automática (R5 de la Actividad 5).** El temporizador `sgr-prueba-restauracion.timer` la ejecuta el día 5 de cada trimestre: descarga el último respaldo de la copia externa (S3), verifica su SHA-256, lo restaura en una base **temporal** (`<DB_NAME>_prueba_restauracion`, nunca en producción), compara tablas y registros, registra el RTO en las tareas y alerta por correo si falla. Para ejecutarla a mano:
+
+```bash
+sudo mariadb -e "GRANT ALL PRIVILEGES ON \`sgr_db_prueba_restauracion\`.* TO 'sgr_user'@'localhost';"   # una sola vez
+run_django probar_restauracion            # usa la copia en S3 (falla si BACKUP_S3_BUCKET no está configurado)
+run_django probar_restauracion --local    # solo la copia local
+```
+
 Si alguna vez restauras en producción: detén la aplicación (`sudo systemctl stop sgr`), haz primero un respaldo del estado actual y luego restaura.
 
 ### 10.2 Retención de registros (Ley 21.663)
@@ -627,6 +635,20 @@ En el SGR (menú **Incidentes**, solo Administrador; el Coordinador puede consul
 
 ## 11. Actualizar el sistema con cambios de GitHub
 
+**Forma recomendada (R1 de la Actividad 5):** el script versionado hace todo el despliegue y termina con la lista de verificación del servidor. Se puede repetir sin riesgo:
+
+```bash
+sudo bash /srv/sgr/app/deploy/desplegar.sh
+```
+
+Hace, en orden: respaldo previo; actualización a `main` (se detiene si hay código editado a mano en el servidor); dependencias; variables del `.env` (`TRUSTED_PROXY_COUNT=1`, `MEDIA_X_ACCEL_PREFIX`, 2FA obligatoria para jefaturas, antivirus; se detiene si `ALERTAS_EMAIL` está vacío); `migrate`, `collectstatic` y `check --deploy`; reinicio automático de `sgr`, `nginx` y `mariadb`; temporizadores (respaldo con el comando del proyecto y prueba trimestral de restauración); Nginx con límite de 20 MB y `/media/` protegido; reinicio de servicios. Al final ejecuta `deploy/verificar_servidor.sh`, que repite los casos CP-07, 16, 20, 22, 24 y 25 y termina en error si algo falla. Esa verificación se puede correr sola en cualquier momento:
+
+```bash
+sudo bash /srv/sgr/app/deploy/verificar_servidor.sh sgr-laserena-2026.duckdns.org
+```
+
+**Forma manual** (equivalente, sin la verificación):
+
 ```bash
 cd /srv/sgr/app
 git pull
@@ -640,6 +662,8 @@ sudo systemctl restart sgr
 Antes de `migrate`, ejecuta `run_django respaldar_base_datos` (sección 10.1).
 
 Si la instancia ya tenía datos de una versión anterior a la migración `0044`, ejecuta una vez `run_django unificar_columnas_duplicadas` (simulación) y luego `run_django unificar_columnas_duplicadas --aplicar` para alinear las columnas duplicadas heredadas. Cada cambio queda en la auditoría.
+
+**Correo único por cuenta (R3, DEF-02).** Si varias cuentas comparten un correo, `run_django separar_correos_repetidos` muestra los alias que asignaría (`correo+usuario@dominio`, llegan a la misma bandeja) y `run_django separar_correos_repetidos --aplicar` los asigna y los deja en la auditoría. Luego `run_django verificar_coherencia` no debe informar hallazgos críticos.
 
 Si actualizas desde una versión sin JWT, agrega antes a `/etc/sgr.env` las variables `JWT_*` y `API_*` de la sección 5. `migrate` crea las tablas de la lista negra de tokens.
 

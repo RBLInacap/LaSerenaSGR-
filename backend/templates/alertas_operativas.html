@@ -35,7 +35,7 @@
         <tbody>
           {% for alerta in alertas %}
             <tr {% if alerta.revision %}class="text-secondary"{% endif %}>
-              <td><span class="badge text-bg-{{ alerta.nivel }}">{{ alerta.tipo|title }}</span></td>
+              <td><span class="badge text-bg-{{ alerta.nivel }}">{{ alerta.tipo_etiqueta }}</span></td>
               <td class="fw-semibold">{{ alerta.titulo }}</td>
               <td>{{ alerta.motivo }}</td>
               <td>{{ alerta.responsable }}</td>

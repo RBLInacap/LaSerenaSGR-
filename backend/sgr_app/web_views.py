@@ -62,7 +62,7 @@ from sgr_app.models import (
     Actividad, AtencionSocial, ComentarioActividad, Evidencia, CompromisoAgenda, CasoSocial, Solicitante,
     RegistroAuditoria, ObservacionCompromiso, CatalogoServicio,
     PasswordResetCode, TipoActividad, TipoAtencionSocial, SubatencionSocial,
-    AlertaRevisada,
+    AlertaRevisada, ReglaAlerta,
 )
 from sgr_app.services.alertas import (
     REGLAS_POR_DEFECTO,
@@ -1251,9 +1251,12 @@ def web_semaforo(request):
 @login_required(login_url='web_login')
 def web_alertas_operativas(request):
     periodos = PeriodoMedicion.objects.order_by('-fecha_inicio', '-pk')
-    periodo_id = request.GET.get('periodo')
-    if periodo_id:
-        periodo = get_object_or_404(periodos, pk=periodo_id)
+    periodo_id = (request.GET.get('periodo') or '').strip()
+    if periodo_id == 'todos':
+        # Los enlaces del tubo usan "todos": sin filtro de período (antes era un error 500).
+        periodo = None
+    elif periodo_id:
+        periodo = get_object_or_404(periodos, pk=int(periodo_id) if periodo_id.isdecimal() else 0)
     else:
         periodo = get_periodo_activo()
 
@@ -1483,8 +1486,11 @@ def web_alertas_operativas(request):
             clave__in=[alerta['clave'] for alerta in alertas],
         ).select_related('revisada_por')
     }
+    # R9 (Actividad 5): la etiqueta legible del tipo, no el código interno.
+    etiquetas_tipo = dict(ReglaAlerta.Tipo.choices)
     for alerta in alertas:
         alerta['revision'] = revisadas.get(alerta['clave'])
+        alerta['tipo_etiqueta'] = etiquetas_tipo.get(alerta['tipo'], alerta['tipo'].replace('_', ' ').capitalize())
     solo_pendientes = request.GET.get('ver') == 'pendientes'
     if solo_pendientes:
         alertas = [alerta for alerta in alertas if not alerta['revision']]
@@ -2654,6 +2660,9 @@ def web_comentar_compromiso(request, compromiso_id):
     return redirect(f"{reverse('web_tubo')}#compromiso-{compromiso.pk}")
 
 
+EVIDENCIAS_POR_PAGINA = 48
+
+
 def web_verificacion(request):
     if not request.user.is_authenticated:
         return redirect('web_login')
@@ -2689,8 +2698,14 @@ def web_verificacion(request):
     if estado_filtro and estado_filtro != 'TODOS':
         evidencias = evidencias.filter(estado=estado_filtro)
 
+    # R7 (Actividad 5): la bandeja se pagina; antes dibujaba todas las evidencias
+    # del filtro (más de mil con el volumen de la prueba de rendimiento).
+    pagina = Paginator(evidencias, EVIDENCIAS_POR_PAGINA).get_page(request.GET.get('page'))
     return render(request, 'verificacion_check.html', {
-        'evidencias': evidencias,
+        'evidencias': pagina.object_list,
+        'page_obj': pagina,
+        'is_paginated': pagina.has_other_pages(),
+        'total_evidencias': pagina.paginator.count,
         'delegaciones': delegaciones,
         'delegacion_filtro': int(delegacion_filtro) if delegacion_filtro else None,
         'estado_filtro': estado_filtro,
