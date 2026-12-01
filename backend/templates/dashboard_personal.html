@@ -239,6 +239,11 @@
   {% include "partials/puntaje_equipo.html" with equipo=equipo mostrar_nombres=False funcionario_id=funcionario.pk %}
 
   <!-- Segunda Tabla: Historial de Actividades y Evidencias Registradas (Todo en Uno) -->
+  {# Al volver de registrar una actividad o agregar fotos se llega a su fila (#actividad-N). #}
+  <style>
+    #historial-actividades tr:target > td { background-color: #fff4d6; }
+    #historial-actividades tr:target { scroll-margin-top: 1rem; }
+  </style>
   <div id="historial-actividades" class="card shadow-sm border-0 overflow-hidden">
     <div class="card-header bg-light p-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
       <div>

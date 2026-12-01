@@ -85,7 +85,9 @@
   </form>
 
   <!-- Pestañas de Visualización -->
-  <div class="sticky-top bg-body py-1 mb-1" style="top: 62px; z-index: 1020;">
+  {# La cabecera del sitio no es fija: si las pestañas fueran "sticky" quedarían
+     flotando sobre la planilla al desplazarse. Se quedan arriba, sobre el contenido. #}
+  <div class="py-1 mb-1">
     <ul class="nav nav-pills bg-white p-2 rounded-3 shadow-sm border gap-2" id="tuboTabs" role="tablist">
       <li class="nav-item" role="presentation">
         <button class="nav-link active fw-bold py-2 px-3 small" id="planilla-tab" data-bs-toggle="pill" data-bs-target="#tab-planilla" type="button" role="tab">

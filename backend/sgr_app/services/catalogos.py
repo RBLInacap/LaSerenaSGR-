@@ -6,7 +6,7 @@ valor aunque el elemento del catálogo se haya desactivado o renombrado.
 """
 from django.db.models import F, Q
 
-from sgr_app.models import AreaApoyo, Territorio
+from sgr_app.models import AreaApoyo, Territorio, TipoAtencionSocial
 
 
 def _con_valor_actual(opciones, incluir):
@@ -33,6 +33,20 @@ def opciones_territorio(delegacion_id=None, incluir=None, todas=False):
         if nombre not in nombres:
             nombres.append(nombre)
     return _con_valor_actual(nombres, incluir)
+
+
+def tipos_atencion_social(area_id=None):
+    """Tipos de atención social vigentes para el área del funcionario.
+
+    Si el área no tiene tipos propios (por ejemplo, un administrador o un
+    funcionario de otra unidad que gestiona un caso), se ofrecen todos los tipos
+    vigentes: antes la lista quedaba vacía y el formulario de la etapa no se
+    podía completar.
+    """
+    tipos = TipoAtencionSocial.objects.filter(activo=True, area__estado=True)
+    if area_id and tipos.filter(area_id=area_id).exists():
+        tipos = tipos.filter(area_id=area_id)
+    return tipos.select_related('area').order_by('nombre')
 
 
 def opciones_area_apoyo(incluir=None):

@@ -951,9 +951,13 @@ class ActivityWorkflowTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, f'/personal/?id={self.funcionario.pk}')
-        confirmation = self.client.get(response.url)
         actividad = Actividad.objects.get(funcionario=self.funcionario)
+        # Vuelve a la ficha del funcionario, en el período de la actividad y en su fila.
+        self.assertEqual(
+            response.url,
+            f'/personal/?id={self.funcionario.pk}&periodo={self.periodo.pk}#actividad-{actividad.pk}',
+        )
+        confirmation = self.client.get(response.url)
         self.assertContains(
             confirmation,
             f'Actividad #{actividad.pk} registrada correctamente.',

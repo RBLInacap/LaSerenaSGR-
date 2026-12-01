@@ -29,21 +29,48 @@
 
         <div class="card p-3 shadow-sm border bg-white">
           <label for="actividad-existente" class="form-label fw-bold text-dark">Actividad asociada</label>
-          <select id="actividad-existente" name="actividad_id" class="form-select" onchange="seleccionarActividadExistente(this)">
+          <select id="actividad-existente" name="actividad_id" class="form-select">
             <option value="">Crear nueva actividad</option>
             {% for actividad in actividades_existentes %}
               <option value="{{ actividad.id }}"
-                      data-direccion="{{ actividad.direccion|default:''|escape }}"
+                      data-codigo="{{ actividad.codigo_registro|default:'' }}"
+                      data-fecha="{{ actividad.fecha_actividad|date:'d/m/Y' }}"
+                      data-funcionario="{{ actividad.funcionario.get_full_name|default:actividad.funcionario.username }}"
+                      data-solicitud="{{ actividad.actividad_solicitud|default:actividad.solicitud_problema|default:'' }}"
+                      data-direccion="{{ actividad.direccion|default:'' }}"
                       data-lat="{{ actividad.latitud|default:'' }}"
                       data-lng="{{ actividad.longitud|default:'' }}"
-                      data-accion="{{ actividad.accion_ejecutada|default:actividad.accion|default:''|escape }}"
-                      data-item-name="{% if actividad.item_medicion_id %}{{ actividad.item_medicion.nombre_item|escape }}{% elif actividad.item_id %}{{ actividad.item.nombre_item|escape }}{% endif %}"
+                      data-accion="{{ actividad.accion_ejecutada|default:actividad.accion|default:'' }}"
+                      data-contacto="{{ actividad.contacto_nombre|default:'' }}"
+                      data-telefono="{{ actividad.contacto_telefono|default:'' }}"
+                      data-item-name="{% if actividad.item_medicion_id %}{{ actividad.item_medicion.nombre_item }}{% elif actividad.item_id %}{{ actividad.item.nombre_item }}{% endif %}"
                       data-item-id="{% if actividad.item_medicion_id %}{{ actividad.item_medicion_id }}{% elif actividad.item_id %}{{ actividad.item_id }}{% endif %}">
-                #{{ actividad.id }} · {{ actividad.fecha_actividad|date:"d/m/Y" }} · {{ actividad.actividad_solicitud|default:actividad.solicitud_problema|truncatechars:70 }}
+                #{{ actividad.id }} · {{ actividad.fecha_actividad|date:"d/m/Y" }} · {{ actividad.actividad_solicitud|default:actividad.solicitud_problema|truncatechars:60 }}{% if actividad.contacto_nombre %} · {{ actividad.contacto_nombre|truncatechars:30 }}{% endif %}{% if not request.user.es_funcionario %} · {{ actividad.funcionario.get_full_name|default:actividad.funcionario.username }}{% endif %}
               </option>
             {% endfor %}
           </select>
-          <small id="activity-link-help" class="text-secondary mt-1">Al elegir una actividad existente, sus datos se mostrarán como referencia y solo se adjuntarán fotos.</small>
+          <small id="activity-link-help" class="text-secondary mt-1">Para registrar una atención nueva deja «Crear nueva actividad». Si eliges una actividad ya registrada, solo se le agregan fotos: sus datos no se modifican desde aquí.</small>
+        </div>
+
+        <!-- Resumen (solo lectura) de la actividad existente a la que se agregan fotos -->
+        <div class="card p-3 shadow-sm border bg-white d-none" id="actividad-resumen" aria-live="polite">
+          <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+            <i class="bi bi-link-45deg fs-4 text-danger" aria-hidden="true"></i>
+            <div>
+              <h2 class="h6 fw-bold text-dark mb-0">Actividad seleccionada: <span id="resumen-codigo"></span></h2>
+              <small class="text-secondary">Solo se agregarán las fotografías del paso 3. Para cambiar estos datos, registra una actividad nueva.</small>
+            </div>
+          </div>
+          <dl class="row small mb-0">
+            <dt class="col-sm-4 text-secondary">Fecha</dt><dd class="col-sm-8" id="resumen-fecha"></dd>
+            <dt class="col-sm-4 text-secondary">Funcionario</dt><dd class="col-sm-8" id="resumen-funcionario"></dd>
+            <dt class="col-sm-4 text-secondary">Ítem</dt><dd class="col-sm-8" id="resumen-item"></dd>
+            <dt class="col-sm-4 text-secondary">Problema o solicitud</dt><dd class="col-sm-8" id="resumen-solicitud"></dd>
+            <dt class="col-sm-4 text-secondary">Acción ejecutada</dt><dd class="col-sm-8" id="resumen-accion"></dd>
+            <dt class="col-sm-4 text-secondary">Dirección</dt><dd class="col-sm-8" id="resumen-direccion"></dd>
+            <dt class="col-sm-4 text-secondary">Usuario atendido</dt><dd class="col-sm-8" id="resumen-contacto"></dd>
+            <dt class="col-sm-4 text-secondary">Teléfono</dt><dd class="col-sm-8 mb-0" id="resumen-telefono"></dd>
+          </dl>
         </div>
 
         <!-- SECCIÓN 1: TAREA O ÍTEM DE MEDICIÓN -->
@@ -57,9 +84,6 @@
           </div>
 
           <div class="d-flex flex-column gap-2" id="grupo-items">
-            <div id="selected-activity-item-reference" class="alert alert-info py-2 mb-0 small d-none">
-              Ítem asociado a la actividad: <strong id="selected-activity-item-name"></strong>
-            </div>
             {% for it in items_medicion %}
               <label class="btn btn-outline-light text-start p-3 d-flex justify-content-between align-items-center item-btn border text-dark" style="cursor: pointer; transition: all 0.2s ease;">
                 <div>
@@ -204,10 +228,6 @@
       updateCoords(e.latlng.lat, e.latlng.lng);
       programarBusquedaDireccionCercana(e.latlng.lat, e.latlng.lng);
     });
-    const activitySelect = document.getElementById('actividad-existente');
-    if (activitySelect && activitySelect.value) {
-      seleccionarActividadExistente(activitySelect);
-    }
   }
 
   let geocodeTimeout = null;
@@ -370,71 +390,50 @@
   function seleccionarActividadExistente(select) {
     const option = select.options[select.selectedIndex];
     const existing = Boolean(select.value);
-    const locationSection = document.getElementById('activity-location-section');
     window.clearTimeout(reverseGeocodeTimeout);
     reverseGeocodeRequestId++;
     autoFilledAddress = '';
-    const itemRadios = document.querySelectorAll('input[name="item_medicion"]');
-    itemRadios.forEach(radio => {
-      radio.checked = existing && radio.value === option.dataset.itemId;
-      radio.disabled = existing;
-    });
-    if (!existing && itemRadios.length) {
-      itemRadios[0].checked = true;
-    }
-    const selectedItem = document.querySelector('input[name="item_medicion"]:checked');
-    if (selectedItem) {
-      seleccionarItem(selectedItem);
-    } else {
-      document.querySelectorAll('.item-btn').forEach(button => {
-        button.classList.remove('active', 'border-danger', 'bg-danger-subtle');
+
+    // Con una actividad existente solo se agregan fotos: los pasos 1 y 2 se ocultan
+    // completos (antes quedaban algunos campos bloqueados y otros editables, y el
+    // mapa movía un punto que no se guardaba). Los campos ocultos se deshabilitan
+    // para que no bloqueen el envío ni se envíen.
+    ['activity-task-section', 'activity-location-section'].forEach(id => {
+      const section = document.getElementById(id);
+      section.classList.toggle('d-none', existing);
+      section.querySelectorAll('input, textarea, select, button').forEach(control => {
+        control.disabled = existing;
       });
-    }
-    const itemReference = document.getElementById('selected-activity-item-reference');
-    const itemReferenceName = document.getElementById('selected-activity-item-name');
-    itemReference.classList.toggle('d-none', !existing || Boolean(selectedItem));
-    itemReferenceName.textContent = existing
-      ? option.dataset.itemName || 'Actividad general sin ítem medible'
-      : '';
+    });
 
-    const address = document.getElementById('inp-direccion');
-    const contactPhone = document.getElementById('inp-contacto-telefono');
-    address.readOnly = existing;
-    document.getElementById('inp-detalle').readOnly = existing;
-    contactPhone.disabled = existing;
-    contactPhone.required = !existing;
-    locationSection.querySelectorAll('button').forEach(button => { button.disabled = existing; });
-    if (marker && marker.dragging) marker.dragging.enable();
+    const resumen = document.getElementById('actividad-resumen');
+    resumen.classList.toggle('d-none', !existing);
+    const datos = existing ? option.dataset : {};
+    const escribir = (id, valor, vacio) => {
+      const elemento = document.getElementById(id);
+      elemento.textContent = valor || vacio;
+      elemento.classList.toggle('text-secondary', !valor);
+    };
+    escribir('resumen-codigo', existing ? `#${select.value}${datos.codigo ? ' · ' + datos.codigo : ''}` : '', '');
+    escribir('resumen-fecha', datos.fecha, '—');
+    escribir('resumen-funcionario', datos.funcionario, '—');
+    escribir('resumen-item', datos.itemName, 'Actividad general sin ítem medible');
+    escribir('resumen-solicitud', datos.solicitud, '—');
+    escribir('resumen-accion', datos.accion, 'Sin detalle registrado');
+    escribir('resumen-direccion', datos.direccion, 'Sin dirección registrada');
+    escribir('resumen-contacto', datos.contacto, 'Sin nombre registrado');
+    escribir('resumen-telefono', datos.telefono, 'Sin teléfono registrado');
 
-    if (existing) {
-      address.value = option.dataset.direccion || '';
-      document.getElementById('inp-detalle').value = option.dataset.accion || '';
-      const lat = Number(option.dataset.lat);
-      const lng = Number(option.dataset.lng);
-      if (Number.isFinite(lat) && Number.isFinite(lng) && lat && lng) {
-        updateCoords(lat, lng);
-        if (map && marker) {
-          marker.setLatLng([lat, lng]);
-          map.setView([lat, lng], 16);
-        }
-      } else {
-        currentLat = -29.9027;
-        currentLng = -71.2519;
-        document.getElementById('gps-latitud').value = '';
-        document.getElementById('gps-longitud').value = '';
-        document.getElementById('gps-coords-badge').textContent = 'Coordenadas no registradas';
-        if (map && marker) {
-          marker.setLatLng([currentLat, currentLng]);
-          map.setView([currentLat, currentLng], 14);
-        }
+    if (!existing) {
+      const checkedRadio = document.querySelector('input[name="item_medicion"]:checked')
+        || document.querySelector('input[name="item_medicion"]');
+      if (checkedRadio) {
+        checkedRadio.checked = true;
+        seleccionarItem(checkedRadio);
       }
-    } else {
-      address.value = '';
-      document.getElementById('inp-detalle').value = '';
-      updateCoords(-29.9027, -71.2519);
-      if (map && marker) {
-        marker.setLatLng([currentLat, currentLng]);
-        map.setView([currentLat, currentLng], 14);
+      if (map) {
+        // El mapa estuvo oculto: recalcula su tamaño al volver a mostrarse.
+        window.setTimeout(() => map.invalidateSize(), 50);
       }
     }
   }
@@ -496,9 +495,12 @@
       renderPhotoPreviews();
     });
 
-    document.getElementById('actividad-existente').addEventListener('change', event => {
+    const activitySelect = document.getElementById('actividad-existente');
+    activitySelect.addEventListener('change', event => {
       seleccionarActividadExistente(event.target);
     });
+    // El navegador puede restaurar la selección al volver atrás.
+    if (activitySelect.value) seleccionarActividadExistente(activitySelect);
     const submitButton = document.getElementById('btn-enviar');
     document.getElementById('form-terreno').addEventListener('submit', event => {
       if (!photosInput.files.length) {

@@ -3976,6 +3976,11 @@ class AtencionSocial(models.Model):
             and self.funcionario.area_entidad_id
             and self.tipo_atencion_catalogo.area_id
             != self.funcionario.area_entidad_id
+            # Si el área del funcionario no tiene tipos propios, se ofrecen todos
+            # los vigentes (services.catalogos.tipos_atencion_social).
+            and TipoAtencionSocial.objects.filter(
+                activo=True, area__estado=True, area_id=self.funcionario.area_entidad_id,
+            ).exists()
         ):
             raise ValidationError({
                 'tipo_atencion_catalogo': (

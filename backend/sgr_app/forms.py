@@ -160,6 +160,25 @@ class AjusteDecisionForm(forms.Form):
         return cleaned_data
 
 
+class SelectPorDelegacion(forms.Select):
+    """Lista cuyas opciones llevan `data-delegacion` para filtrarse en el navegador.
+
+    `delegaciones` relaciona el valor de cada opción con una o más delegaciones
+    ("" = vale para toda la comuna). La validación sigue en el servidor.
+    """
+
+    def __init__(self, *args, delegaciones=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.delegaciones = delegaciones or {}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        clave = str(getattr(value, 'value', value) if value is not None else '')
+        if clave and clave in self.delegaciones:
+            option['attrs']['data-delegacion'] = self.delegaciones[clave]
+        return option
+
+
 class CompromisoAgendaForm(forms.ModelForm):
     actividad = forms.ModelChoiceField(
         queryset=Actividad.objects.none(),
@@ -270,6 +289,10 @@ class CompromisoAgendaForm(forms.ModelForm):
             lambda actividad: (
                 f'#{actividad.pk} · {actividad.fecha_actividad:%d/%m/%Y} · '
                 f'{actividad.actividad_solicitud or "Actividad"}'
+                + (
+                    f' · {actividad.funcionario.get_full_name() or actividad.funcionario.username}'
+                    if actividad.funcionario_id else ''
+                )
             )
         )
 
@@ -332,12 +355,68 @@ class CompromisoAgendaForm(forms.ModelForm):
             label='Área / Unidad de apoyo',
             choices=[(nombre, nombre) for nombre in areas],
         )
+        self._filtrar_por_delegacion_en_navegador(territorios)
 
         for field in self.fields.values():
             field.widget.attrs.setdefault(
                 'class',
                 'form-select' if isinstance(field.widget, forms.Select) else 'form-control',
             )
+
+    def _filtrar_por_delegacion_en_navegador(self, territorios):
+        """Territorio, responsable y actividad se filtran según la delegación.
+
+        Antes las listas mostraban todo a la vez y era fácil elegir un
+        responsable o una actividad de otra delegación, que el servidor luego
+        rechazaba. Cada opción lleva su delegación y el formulario oculta las que
+        no coinciden con la elegida (y, al elegir un territorio propio de una
+        delegación, selecciona esa delegación).
+        """
+        from sgr_app.models import Territorio
+
+        por_territorio = {}
+        for nombre, delegacion_id in Territorio.objects.filter(
+            activo=True, nombre__in=territorios,
+        ).values_list('nombre', 'delegacion_id'):
+            por_territorio.setdefault(nombre, set()).add(
+                str(delegacion_id) if delegacion_id else ''
+            )
+        territorio_delegaciones = {
+            # "" = comunal: se ofrece con cualquier delegación.
+            nombre: '' if '' in ids else ' '.join(sorted(ids))
+            for nombre, ids in por_territorio.items()
+        }
+        responsables = {
+            str(pk): str(delegacion_id or '-')
+            for pk, delegacion_id in self.fields['responsable'].queryset.values_list(
+                'pk', 'delegacion_id',
+            )
+        }
+        actividades = {
+            str(pk): str(delegacion_id)
+            for pk, delegacion_id in self.fields['actividad'].queryset.values_list(
+                'pk', 'delegacion_id',
+            )
+        }
+        for nombre, mapa in (
+            ('territorio', territorio_delegaciones),
+            ('responsable', responsables),
+            ('actividad', actividades),
+        ):
+            campo = self.fields[nombre]
+            campo.widget = SelectPorDelegacion(
+                attrs={**campo.widget.attrs, 'data-filtro-delegacion': nombre},
+                choices=campo.widget.choices,
+                delegaciones=mapa,
+            )
+            if hasattr(campo, 'queryset'):
+                # El widget nuevo debe iterar las opciones del queryset vigente.
+                campo.widget.choices = campo.choices
+        self.fields['delegacion'].label = 'Delegación'
+        self.fields['delegacion'].widget.attrs['data-delegacion-origen'] = '1'
+        self.fields['delegacion'].help_text = (
+            'Territorio, responsable y actividad muestran solo las opciones de esta delegación.'
+        )
 
     def clean(self):
         cleaned_data = super().clean()
@@ -685,13 +764,9 @@ class AtencionSocialForm(forms.Form):
         self.fields['compromiso_area_apoyo'].choices = [('', 'Selecciona un área')] + [
             (nombre, nombre) for nombre in opciones_area_apoyo()
         ]
-        tipos_atencion = TipoAtencionSocial.objects.filter(
-            activo=True,
-            area__estado=True,
-        )
-        if area_id:
-            tipos_atencion = tipos_atencion.filter(area_id=area_id)
-        tipos_atencion = tipos_atencion.order_by('nombre')
+        from sgr_app.services.catalogos import tipos_atencion_social
+
+        tipos_atencion = tipos_atencion_social(area_id)
         self.fields['tipo_atencion_catalogo_id'].queryset = tipos_atencion
 
         selected_type_id = self.data.get(

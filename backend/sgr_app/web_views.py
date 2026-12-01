@@ -88,7 +88,7 @@ from sgr_app.services.evidencias import (
 )
 from sgr_app.validators import normalize_chilean_phone
 
-from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio
+from sgr_app.services.catalogos import opciones_area_apoyo, opciones_territorio, tipos_atencion_social
 from sgr_app.services.reglas_matriz import (
     errores_reglas_ingreso,
     fecha_minima_ingreso,
@@ -1991,6 +1991,27 @@ def _validar_fotos(fotos):
     for foto in fotos:
         validar_archivo_evidencia(foto)
 
+def _url_ficha_actividad(actividad):
+    """Ficha personal del dueño de la actividad, en el período de su fecha y en su fila.
+
+    Antes se volvía a /personal/ sin funcionario ni período: un delegado o
+    administrador caía en la ficha de otro funcionario, y una actividad de otro
+    trimestre no aparecía, por lo que la foto recién cargada parecía perdida
+    ("Sin foto") aunque sí estaba en Validar evidencias.
+    """
+    funcionario = actividad.funcionario
+    if not funcionario or funcionario.rol != Usuario.Rol.FUNCIONARIO:
+        return reverse('web_terreno')
+    periodo = PeriodoMedicion.objects.filter(
+        fecha_inicio__lte=actividad.fecha_actividad,
+        fecha_termino__gte=actividad.fecha_actividad,
+    ).order_by('-pk').first()
+    url = f"{reverse('web_personal')}?id={funcionario.pk}"
+    if periodo:
+        url += f"&periodo={periodo.pk}"
+    return f"{url}#actividad-{actividad.pk}"
+
+
 def _guardar_fotos(actividad, fotos, subido_por):
     _validar_fotos(fotos)
     evidencias = []
@@ -2426,7 +2447,7 @@ def web_registrar_actividad_personal(request):
     if compromiso:
         msg_exito += f" Se vinculó el compromiso #{compromiso.pk} al Tubo de Trabajo."
     messages.success(request, msg_exito)
-    return redirect(f"{reverse('web_personal')}?id={funcionario.pk}")
+    return redirect(_url_ficha_actividad(actividad))
 
 
 def puede_anular_actividades(user):
@@ -2516,10 +2537,10 @@ def web_agregar_evidencia(request, actividad_id):
         messages.error(request, 'Solo puedes agregar evidencias a actividades de tu delegación.')
         return redirect('web_personal')
     if request.method != 'POST':
-        return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+        return redirect(_url_ficha_actividad(actividad))
     if actividad.anulada:
         messages.error(request, 'No se puede agregar evidencia a una actividad anulada.')
-        return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+        return redirect(_url_ficha_actividad(actividad))
     try:
         with transaction.atomic():
             actividad = Actividad.objects.select_for_update().get(pk=actividad.pk)
@@ -2531,11 +2552,11 @@ def web_agregar_evidencia(request, actividad_id):
                     request,
                     'La actividad está cerrada porque ya tiene una evidencia aprobada.',
                 )
-                return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+                return redirect(_url_ficha_actividad(actividad))
             fotos = request.FILES.getlist('fotos')
             if not fotos:
                 messages.error(request, 'Selecciona al menos una fotografía para agregar evidencia.')
-                return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+                return redirect(_url_ficha_actividad(actividad))
             evidencias = _guardar_fotos(actividad, fotos, request.user)
             RegistroAuditoria.objects.create(
                 usuario=request.user,
@@ -2547,9 +2568,9 @@ def web_agregar_evidencia(request, actividad_id):
             )
     except ValidationError as exc:
         messages.error(request, '; '.join(exc.messages))
-        return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+        return redirect(_url_ficha_actividad(actividad))
     messages.success(request, f'Se agregaron {len(evidencias)} evidencia(s) a la actividad #{actividad.id}.')
-    return redirect(f"{reverse('web_personal')}?id={actividad.funcionario_id}")
+    return redirect(_url_ficha_actividad(actividad))
 
 
 @login_required(login_url='web_login')
@@ -3718,14 +3739,38 @@ def web_terreno(request):
             if not fotos:
                 messages.error(request, 'Selecciona al menos una fotografía para adjuntarla a la actividad.')
                 return redirect('web_terreno')
+            if actividad.anulada:
+                messages.error(request, 'No se puede agregar evidencia a una actividad anulada.')
+                return redirect('web_terreno')
             try:
                 with transaction.atomic():
+                    actividad = Actividad.objects.select_for_update().get(pk=actividad.pk)
+                    if Evidencia.objects.filter(
+                        actividad=actividad, estado=Evidencia.Estado.APROBADA,
+                    ).exists():
+                        messages.error(
+                            request,
+                            'La actividad está cerrada porque ya tiene una evidencia aprobada.',
+                        )
+                        return redirect('web_terreno')
                     evidencias = _guardar_fotos(actividad, fotos, request.user)
+                    RegistroAuditoria.objects.create(
+                        usuario=request.user,
+                        accion='AGREGAR_EVIDENCIA',
+                        entidad='Actividad',
+                        identificador_registro=str(actividad.id),
+                        valor_nuevo={'evidencias': [e.codigo_verificador for e in evidencias]},
+                        ip_origen=obtener_ip_cliente(request) or None,
+                    )
             except ValidationError as exc:
                 messages.error(request, '; '.join(exc.messages))
                 return redirect('web_terreno')
-            messages.success(request, f'Se agregaron {len(evidencias)} evidencia(s) a la actividad #{actividad.id}.')
-            return redirect('web_personal')
+            messages.success(
+                request,
+                f'Se agregaron {len(evidencias)} evidencia(s) a la actividad #{actividad.id} '
+                f'({actividad.codigo_registro}).',
+            )
+            return redirect(_url_ficha_actividad(actividad))
 
         direccion = (request.POST.get('direccion') or '').strip()
         accion = (request.POST.get('accion_ejecutada') or '').strip()
@@ -3847,11 +3892,16 @@ def web_terreno(request):
             messages.error(request, '; '.join(exc.messages))
             return redirect('web_terreno')
         messages.success(request, f'Actividad #{actividad.id} registrada con {len(evidencias)} evidencia(s).')
-        return redirect('web_personal')
+        return redirect(_url_ficha_actividad(actividad))
 
+    # Solo las actividades que aún admiten fotos: ni anuladas ni cerradas por una
+    # evidencia aprobada (las mismas reglas que "Agregar evidencia" en la ficha).
+    actividades_abiertas = actividades.filter(anulada=False).exclude(
+        evidencias__estado=Evidencia.Estado.APROBADA,
+    ).select_related('funcionario').distinct()
     return render(request, 'terreno_movil.html', {
         'items_medicion': items_medicion,
-        'actividades_existentes': actividades[:200],
+        'actividades_existentes': actividades_abiertas[:200],
     })
 
 @login_required(login_url='web_login')
@@ -4141,13 +4191,7 @@ def web_casos_sociales(request):
             filas,
         )
     periodo_social = get_periodo_activo()
-    tipos_atencion = TipoAtencionSocial.objects.filter(
-        activo=True,
-        area__estado=True,
-    )
-    if user.area_entidad_id:
-        tipos_atencion = tipos_atencion.filter(area_id=user.area_entidad_id)
-    tipos_atencion = tipos_atencion.order_by('nombre')
+    tipos_atencion = tipos_atencion_social(user.area_entidad_id)
     subatenciones = SubatencionSocial.objects.filter(
         activo=True,
         tipo_atencion__in=tipos_atencion,

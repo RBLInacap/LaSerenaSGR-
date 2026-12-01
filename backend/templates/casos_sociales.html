@@ -7,14 +7,10 @@
     <h1>Casos sociales</h1>
     <p class="text-white-50 mb-0">Hasta tres gestiones seguidas por caso, sin duplicar el expediente. Datos protegidos según la Ley 19.628.</p>
   </div>
-  {% if messages %}
-    {% for message in messages %}
-      <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>
-    {% endfor %}
-  {% endif %}
+  {# Los mensajes los muestra base.html; repetirlos aquí los duplicaba. #}
   {% if not tipos_atencion %}
     <div class="alert alert-warning" role="alert">
-      No hay tipos de atención configurados para tu área. Solicita al administrador que los cree en el mantenedor de tipos de atención social.
+      No hay tipos de atención social vigentes. Solicita al administrador que los cree en el mantenedor de tipos de atención social.
     </div>
   {% endif %}
 
@@ -80,7 +76,9 @@
 
   <div class="row g-4">
     {% for c in casos %}
-      <div class="col-12 col-lg-6">
+      {# Un caso por fila hasta pantallas muy anchas: en media columna el formulario
+         de la etapa quedaba tan angosto que sus listas no se podían usar. #}
+      <div class="col-12 col-xxl-6">
         <div class="card p-4 border-secondary-subtle h-100 shadow-sm bg-white">
           <div class="d-flex justify-content-between align-items-start mb-3">
             <div>
@@ -168,7 +166,7 @@
               <input type="hidden" name="caso_id" value="{{ c.pk }}">
               <h3 class="h6 fw-bold">Registrar etapa {{ c.atenciones.count|add:1 }}</h3>
               <div class="row g-2">
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="tipo-{{ c.pk }}">Tipo de atención</label>
                   <select class="form-select tipo-atencion-select" id="tipo-{{ c.pk }}"
                           name="tipo_atencion_catalogo_id" required {% if not tipos_atencion %}disabled{% endif %}>
@@ -178,7 +176,7 @@
                     {% endfor %}
                   </select>
                 </div>
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="subatencion-{{ c.pk }}">Subatención</label>
                   <select class="form-select subatencion-select" id="subatencion-{{ c.pk }}"
                           name="subatencion_catalogo_id" disabled>
@@ -190,21 +188,21 @@
                     {% endfor %}
                   </select>
                 </div>
-                <div class="col-12 col-md-8">
+                <div class="col-12">
                   <label class="form-label" for="detalle-{{ c.pk }}">Detalle</label>
                   <textarea class="form-control" id="detalle-{{ c.pk }}" name="detalle" rows="2" required></textarea>
                 </div>
-                <div class="col-12 col-md-3">
+                <div class="col-12">
                   <label class="form-label" for="resultado-{{ c.pk }}">Resultado</label>
                   <input class="form-control" id="resultado-{{ c.pk }}" name="resultado" maxlength="150" required>
                 </div>
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="telefono-{{ c.pk }}">Teléfono del usuario</label>
                   <input class="form-control" type="tel" inputmode="tel" id="telefono-{{ c.pk }}" name="contacto_telefono"
                          maxlength="50" placeholder="+56 9 1234 5678" aria-describedby="ayuda-telefono-{{ c.pk }}">
                   <div id="ayuda-telefono-{{ c.pk }}" class="form-text">Obligatorio si eliges un ítem: sin teléfono la gestión no suma.</div>
                 </div>
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="fecha-gestion-{{ c.pk }}">
                     {% if c.atenciones.count == 0 %}Fecha programada de visita
                     {% elif c.atenciones.count == 1 %}Fecha de visita realizada
@@ -213,14 +211,14 @@
                   <input class="form-control" type="date" id="fecha-gestion-{{ c.pk }}"
                          name="fecha_gestion" {% if c.atenciones.count == 0 %}min="{{ hoy|date:'Y-m-d' }}"{% else %}max="{{ hoy|date:'Y-m-d' }}"{% endif %} required>
                 </div>
-                <div class="col-12 col-md-5">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="item-{{ c.pk }}">Ítem de medición</label>
                   <select class="form-select" id="item-{{ c.pk }}" name="item_medicion_id">
                     <option value="">Sin ítem (no suma a metas)</option>
                     {% for item in items_medicion %}<option value="{{ item.pk }}">{{ item.nombre_item }}</option>{% endfor %}
                   </select>
                 </div>
-                <div class="col-12 col-md-7">
+                <div class="col-12 col-md-6">
                   <label class="form-label" for="fotos-{{ c.pk }}">Evidencias de respaldo (hasta 3)</label>
                   <input class="form-control" type="file" id="fotos-{{ c.pk }}" name="fotos" multiple accept="image/jpeg,image/png,image/webp,application/pdf">
                   <div class="form-text">Cada archivo recibe su código verificador y queda pendiente de validación.</div>
@@ -236,18 +234,18 @@
                   </div>
                 </div>
                 <div class="col-12 row g-2 m-0 p-0 d-none" id="tubo-campos-{{ c.pk }}">
-                  <div class="col-12 col-md-4">
+                  <div class="col-12 col-md-6">
                     <label class="form-label" for="tubo-fecha-{{ c.pk }}">Fecha comprometida</label>
                     <input class="form-control" type="date" id="tubo-fecha-{{ c.pk }}" name="compromiso_fecha" min="{{ hoy|date:'Y-m-d' }}" {% if fecha_max_compromiso %}max="{{ fecha_max_compromiso|date:'Y-m-d' }}"{% endif %}>
                   </div>
-                  <div class="col-12 col-md-4">
+                  <div class="col-12 col-md-6">
                     <label class="form-label" for="tubo-territorio-{{ c.pk }}">Territorio</label>
                     <select class="form-select" id="tubo-territorio-{{ c.pk }}" name="compromiso_territorio">
                       <option value="">Selecciona un territorio...</option>
                       {% for territorio in territorios %}<option value="{{ territorio }}">{{ territorio }}</option>{% endfor %}
                     </select>
                   </div>
-                  <div class="col-12 col-md-4">
+                  <div class="col-12 col-md-6">
                     <label class="form-label" for="tubo-area-{{ c.pk }}">Área de apoyo</label>
                     <select class="form-select" id="tubo-area-{{ c.pk }}" name="compromiso_area_apoyo">
                       <option value="">Selecciona un área...</option>

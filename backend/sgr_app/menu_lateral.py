@@ -14,8 +14,8 @@ def _igual(*nombres):
     return lambda url_name: url_name in nombres
 
 
-def _contiene(fragmento):
-    return lambda url_name: fragmento in url_name
+def _contiene(*fragmentos):
+    return lambda url_name: any(fragmento in url_name for fragmento in fragmentos)
 
 
 def _empieza(prefijo):
@@ -158,7 +158,7 @@ MENU_GRUPOS = [
         dict(_enlace('Alertas operativas', 'web_alertas_operativas', 'bi-bell', _igual('web_alertas_operativas')),
              clave='alertas'),
         dict(_enlace('Incentivos y penalizaciones', 'web_ajustes_incentivo', 'bi-award',
-                     _contiene('ajuste_incentivo'),
+                     _contiene('ajustes_incentivo', 'ajuste_incentivo'),
                      lambda u: u.es_admin() or u.es_coordinador or u.es_delegado), clave='ajustes'),
     ]),
     ('resultados', 'Resultados', [
