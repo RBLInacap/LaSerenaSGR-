@@ -12,14 +12,14 @@
       </div>
 
       <form method="GET" class="d-flex flex-wrap align-items-center gap-2">
-        <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" onchange="this.form.submit()">
+        <select name="delegacion_id" aria-label="Filtrar por delegación" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" data-autoenviar>
           <option value="" {% if not delegacion_filtro %}selected{% endif %}>Todas las delegaciones</option>
           {% for d in delegaciones %}
             <option value="{{ d.id }}" {% if delegacion_filtro == d.id %}selected{% endif %}>{{ d.nombre }}</option>
           {% endfor %}
         </select>
 
-        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" onchange="this.form.submit()">
+        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" data-autoenviar>
           <option value="TODOS" {% if estado_filtro == 'TODOS' %}selected{% endif %}>Todos los estados</option>
           <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' or not estado_filtro %}selected{% endif %}>Pendientes de validación</option>
           <option value="APROBADA" {% if estado_filtro == 'APROBADA' %}selected{% endif %}>Aprobadas</option>

@@ -15,7 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.urls import path, include
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerSplitView
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth.decorators import login_not_required, login_required
@@ -189,7 +189,8 @@ urlpatterns = [
     # API REST
     # RNF-016: API versionada y documentada. /api/ se mantiene por compatibilidad.
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='api_schema'),
-    path('api/v1/docs/', SpectacularSwaggerView.as_view(url_name='api_schema'), name='api_docs'),
+    # Vista "split": el JS de Swagger va en un archivo aparte, compatible con la CSP sin 'unsafe-inline'.
+    path('api/v1/docs/', SpectacularSwaggerSplitView.as_view(url_name='api_schema'), name='api_docs'),
     path('api/v1/', include(('sgr_app.urls', 'sgr_app'), namespace='v1')),
     path('api/', include('sgr_app.urls')),
 ]

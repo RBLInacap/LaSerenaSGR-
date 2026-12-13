@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Panel Administrador | Matriz SGR La Serena{% endblock %}
 
 {% block content %}
@@ -16,7 +17,7 @@
         <form method="GET" class="d-flex align-items-center gap-2 bg-white p-1 px-2 rounded border shadow-sm">
           <i class="bi bi-funnel text-danger" aria-hidden="true"></i>
           <label class="small fw-semibold text-secondary mb-0" for="filtro-delegacion-panel">Delegación</label>
-          <select id="filtro-delegacion-panel" name="delegacion_id" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" onchange="this.form.submit()">
+          <select id="filtro-delegacion-panel" name="delegacion_id" class="form-select form-select-sm bg-white text-dark border-0 fw-semibold" data-autoenviar>
             <option value="" {% if not delegacion_seleccionada %}selected{% endif %}>Todas ({{ total_delegaciones }})</option>
             {% for d in delegaciones %}
               <option value="{{ d.id }}" {% if delegacion_seleccionada == d.id %}selected{% endif %}>{{ d.nombre }}</option>
@@ -126,21 +127,5 @@
 {% block extra_js %}
 {{ block.super }}
 {% include "partials/panel_interacciones.html" %}
-<script>
-  (() => {
-    const updatedAt = document.getElementById('dashboard-updated-at');
-    const refreshButton = document.getElementById('dashboard-refresh-now');
-    if (!updatedAt || !refreshButton) return;
-
-    updatedAt.dateTime = new Date().toISOString();
-    updatedAt.textContent = new Intl.DateTimeFormat('es-CL', {
-      timeStyle: 'short'
-    }).format(new Date());
-
-    refreshButton.addEventListener('click', () => window.location.reload());
-    window.setInterval(() => {
-      if (document.visibilityState === 'visible') window.location.reload();
-    }, 60_000);
-  })();
-</script>
+<script src="{% static 'js/paginas/dashboard-general.js' %}"></script>
 {% endblock %}

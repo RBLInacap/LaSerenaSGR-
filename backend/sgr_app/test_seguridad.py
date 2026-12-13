@@ -243,3 +243,32 @@ class RegistroSeguridadTests(TestCase):
         salida = '\n'.join(logs.output)
         self.assertIn('Inicio de sesión fallido', salida)
         self.assertNotIn('SecretoNoLoguear1!', salida)
+
+
+class ScriptsSinUnsafeInlineTests(TestCase):
+    """Observación 9.7 (Evaluación 4): la CSP no permite scripts en línea."""
+
+    def test_la_cabecera_csp_no_permite_scripts_en_linea(self):
+        politica = Client().get('/login/')['Content-Security-Policy']
+        script_src = next(d for d in politica.split(';') if d.strip().startswith('script-src'))
+        self.assertNotIn("'unsafe-inline'", script_src)
+
+    def test_ninguna_plantilla_tiene_scripts_ni_eventos_en_linea(self):
+        import re
+        from pathlib import Path
+
+        from django.conf import settings
+
+        en_linea = re.compile(r'<script(?![^>]*\bsrc=)[^>]*>|\son[a-z]+\s*=', re.I)
+        hallazgos = []
+        for carpeta in settings.TEMPLATES[0]['DIRS']:
+            for ruta in Path(carpeta).rglob('*.html'):
+                for n, linea in enumerate(ruta.read_text(encoding='utf-8').splitlines(), 1):
+                    if en_linea.search(linea):
+                        hallazgos.append(f'{ruta.name}:{n}')
+        self.assertEqual(hallazgos, [], 'Mueve el JavaScript a static/js (la CSP lo bloquearía).')
+
+    def test_la_documentacion_swagger_no_usa_scripts_en_linea(self):
+        respuesta = Client().get('/api/v1/docs/')
+        if respuesta.status_code == 200:
+            self.assertNotRegex(respuesta.content.decode(), r'<script>(?!\s*</script>)')

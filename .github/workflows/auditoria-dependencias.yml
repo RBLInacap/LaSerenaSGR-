@@ -1,0 +1,31 @@
+name: Auditoría semanal de dependencias
+
+# Observación 9.7 del plan de pruebas (Evaluación 4), lección de DEF-13: las
+# vulnerabilidades de las dependencias se publican aunque el código no cambie,
+# así que pip-audit se ejecuta cada lunes y no solo cuando alguien abre un PR.
+on:
+  schedule:
+    - cron: '0 11 * * 1'   # lunes 11:00 UTC (08:00 en La Serena)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar pip-audit
+        run: pip install pip-audit==2.10.1
+
+      - name: Vulnerabilidades conocidas en dependencias (OWASP A06)
+        run: pip-audit -r requirements.txt

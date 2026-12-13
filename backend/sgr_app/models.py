@@ -23,6 +23,7 @@ from django.db.utils import OperationalError
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
 from django.core.exceptions import ValidationError
+from sgr_app.cifrado import SecretoCifradoField
 from sgr_app.validators import (
     normalizar_telefono_chileno,
     normalize_chilean_phone,
@@ -627,7 +628,8 @@ class Usuario(AbstractUser):
     delegacion = models.ForeignKey(Delegacion, on_delete=models.SET_NULL, null=True, blank=True, related_name='usuarios')
     telefono = models.CharField(max_length=30, blank=True, null=True, validators=[validate_chilean_phone])
     rut_anonimizado = models.CharField(max_length=20, blank=True, null=True, validators=[validate_chilean_rut])
-    totp_secret = models.CharField(max_length=64, blank=True, null=True, help_text="Preparado para 2FA")
+    # Observación 9.7 (Evaluación 4, OWASP A02): el secreto se guarda cifrado (sgr_app/cifrado.py).
+    totp_secret = SecretoCifradoField(max_length=255, blank=True, null=True, help_text="Secreto 2FA, cifrado en la base")
     requires_2fa = models.BooleanField(default=False)
     is_2fa_verified = models.BooleanField(default=False)
     # DEF-14 (Evaluación 4): paso de 30 s del último código TOTP aceptado. Un código

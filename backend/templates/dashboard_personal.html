@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if funcionario %}Ficha de {{ funcionario.get_full_name|default:funcionario.username }}{% else %}Ficha personal{% endif %} | Matriz SGR{% endblock %}
 
 {% block content %}
@@ -357,7 +358,7 @@
                             data-estado="{{ evidencia.get_estado_display }}"
                             data-item="{{ act.item_medicion.nombre_item|default:'Actividad' }}"
                             aria-label="Ampliar fotografía de evidencia {{ evidencia.codigo_verificador }}">
-                      <img src="{{ evidencia.get_foto_url }}" class="rounded border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;" alt="Evidencia {{ evidencia.codigo_verificador }} de {{ act.item_medicion.nombre_item|default:'la actividad' }} ({{ evidencia.get_estado_display|lower }})" onerror="this.onerror=null; this.src='/static/img/evidencia_terreno_placeholder.svg';">
+                      <img src="{{ evidencia.get_foto_url }}" class="rounded border shadow-xs" style="width: 44px; height: 44px; object-fit: cover;" alt="Evidencia {{ evidencia.codigo_verificador }} de {{ act.item_medicion.nombre_item|default:'la actividad' }} ({{ evidencia.get_estado_display|lower }})" data-respaldo="/static/img/evidencia_terreno_placeholder.svg">
                     </button>
                     {% endif %}
                     <span class="text-secondary fw-bold" style="font-size: 0.75rem;">{{ evidencia.codigo_verificador }}</span>
@@ -638,7 +639,7 @@
           <div class="row g-3">
             <div class="col-12 col-md-5">
               <label for="inpFechaActividad" class="form-label small fw-bold text-dark mb-1">Fecha de la Actividad <span class="text-danger">*</span></label>
-              <input type="date" name="fecha_actividad" id="inpFechaActividad" class="form-control form-control-sm fw-semibold" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" min="2025-01-01" max="{{ hoy|date:'Y-m-d' }}" onchange="validarFechaNoFutura(this)" required>
+              <input type="date" name="fecha_actividad" id="inpFechaActividad" class="form-control form-control-sm fw-semibold" value="{% if activity_form_data.fecha_actividad %}{{ activity_form_data.fecha_actividad }}{% else %}{{ hoy|date:'Y-m-d' }}{% endif %}" min="2025-01-01" max="{{ hoy|date:'Y-m-d' }}" required>
               <div id="fechaErrorMsg" class="text-danger small mt-1 d-none" style="font-size: 0.75rem;">
                 <i class="bi bi-exclamation-triangle-fill me-1"></i>La fecha no puede ser futura ni superar el día de hoy.
               </div>
@@ -658,7 +659,7 @@
 
             <div class="col-12 col-md-6">
               <label for="solicitanteRun" class="form-label small fw-bold text-dark mb-1">RUN del solicitante <span class="text-danger">*</span></label>
-              <input type="text" name="solicitante_run" id="solicitanteRun" value="{{ activity_form_data.solicitante_run|default:'' }}" class="form-control form-control-sm" placeholder="Ej: 11.111.111-1" inputmode="text" maxlength="12" pattern="(?:\d|\d{2})\.\d{3}\.\d{3}-[\dkK]" title="Usa el formato 11.111.111-1 y un dígito verificador válido." oninput="validarRunSolicitante(this, false)" onblur="validarRunSolicitante(this, true)" required>
+              <input type="text" name="solicitante_run" id="solicitanteRun" value="{{ activity_form_data.solicitante_run|default:'' }}" class="form-control form-control-sm" placeholder="Ej: 11.111.111-1" inputmode="text" maxlength="12" pattern="(?:\d|\d{2})\.\d{3}\.\d{3}-[\dkK]" title="Usa el formato 11.111.111-1 y un dígito verificador válido." required>
               <div id="solicitanteRunError" class="invalid-feedback">Ingresa un RUN válido con puntos, guion y dígito verificador.</div>
             </div>
             <div class="col-12 col-md-6">
@@ -755,7 +756,7 @@
               </div>
             </div>
             <div class="form-check form-switch fs-5">
-              <input class="form-check-input" type="checkbox" role="switch" id="switchGeneraCompromiso" name="genera_compromiso" onchange="toggleSeccionCompromiso(this)" {% if activity_form_data.genera_compromiso %}checked{% endif %}>
+              <input class="form-check-input" type="checkbox" role="switch" id="switchGeneraCompromiso" name="genera_compromiso" {% if activity_form_data.genera_compromiso %}checked{% endif %}>
             </div>
           </div>
 
@@ -823,7 +824,7 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body p-3 text-center bg-light" style="min-height: 320px; display: flex; align-items: center; justify-content: center;">
-        <img id="modalFotoImg" src="/static/img/evidencia_terreno_placeholder.svg" class="img-fluid rounded border shadow-sm" style="max-height: 480px; min-height: 260px; width: 100%; object-fit: contain;" alt="Evidencia de terreno" onerror="this.onerror=null; this.src='/static/img/evidencia_terreno_placeholder.svg';">
+        <img id="modalFotoImg" src="/static/img/evidencia_terreno_placeholder.svg" class="img-fluid rounded border shadow-sm" style="max-height: 480px; min-height: 260px; width: 100%; object-fit: contain;" alt="Evidencia de terreno" data-respaldo="/static/img/evidencia_terreno_placeholder.svg">
       </div>
       <div class="modal-footer bg-white p-3 border-top d-flex justify-content-between align-items-center">
         <div class="small">
@@ -838,222 +839,7 @@
   </div>
 </div>
 
-<script>
-  function validarRunSolicitante(input, mostrarError) {
-    const raw = input.value.trim();
-    input.setCustomValidity('');
-    input.classList.remove('is-invalid');
-    if (!raw) {
-      if (mostrarError) {
-        input.setCustomValidity('El RUN del solicitante es obligatorio.');
-        input.classList.add('is-invalid');
-      }
-      return false;
-    }
-
-    const compact = raw.replace(/\./g, '');
-    const runParts = compact.match(/^(\d{7,8})-([\dkK])$/);
-    if (!runParts) {
-      if (mostrarError) {
-        input.setCustomValidity('Ingresa el RUN con puntos, guion y dígito verificador.');
-        input.classList.add('is-invalid');
-      }
-      return false;
-    }
-
-    const body = runParts[1];
-    const dv = runParts[2].toUpperCase();
-    let total = 0;
-    let multiplier = 2;
-    for (let i = body.length - 1; i >= 0; i--) {
-      total += Number(body[i]) * multiplier;
-      multiplier = multiplier === 7 ? 2 : multiplier + 1;
-    }
-    const remainder = 11 - (total % 11);
-    const expected = remainder === 10 ? 'K' : remainder === 11 ? '0' : String(remainder);
-    if (dv !== expected) {
-      if (mostrarError) {
-        input.setCustomValidity('El dígito verificador del RUN no es válido.');
-        input.classList.add('is-invalid');
-      }
-      return false;
-    }
-
-    if (mostrarError) {
-      const groupedBody = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-      input.value = `${groupedBody}-${dv}`;
-      input.classList.remove('is-invalid');
-    }
-    return true;
-  }
-
-  function validarTelefonoSolicitante(input, mostrarError) {
-    input.setCustomValidity('');
-    const raw = input.value.trim();
-    const digits = window.chileanMobileDigits(raw);
-    const valid = !raw || (
-      digits.length === 8 &&
-      new Set(`9${digits}`).size > 1
-    );
-    input.setCustomValidity(valid ? '' : 'Ingresa 8 dígitos válidos para un móvil chileno.');
-    input.classList.toggle('is-invalid', !valid && mostrarError);
-    return valid;
-  }
-
-  function limitarTelefonoSolicitante(input) {
-    const digits = window.chileanMobileDigits(input.value);
-    input.value = digits;
-    validarTelefonoSolicitante(input, true);
-  }
-
-  function normalizarTelefonoSolicitante(input) {
-    if (input.value.trim()) limitarTelefonoSolicitante(input);
-  }
-
-  function validarCorreoSolicitante(input, mostrarError) {
-    input.setCustomValidity('');
-    const valid = input.checkValidity();
-    input.setCustomValidity(valid ? '' : 'Ingresa un correo electrónico válido.');
-    input.classList.toggle('is-invalid', !valid && mostrarError);
-    return valid;
-  }
-
-  function validarFechaNoFutura(inp) {
-    const hoyStr = '{{ hoy|date:"Y-m-d" }}';
-    const errDiv = document.getElementById('fechaErrorMsg');
-    if (inp.value > hoyStr) {
-      if (errDiv) errDiv.classList.remove('d-none');
-      inp.setCustomValidity('La fecha de la actividad no puede ser posterior a hoy.');
-    } else if (errDiv) {
-      errDiv.classList.add('d-none');
-      inp.setCustomValidity('');
-    }
-  }
-
-  function toggleSeccionCompromiso(chk) {
-    const sec = document.getElementById('seccionCompromisoCollapse');
-    const compFecha = document.getElementById('compFechaInp');
-    if (chk.checked) {
-      sec.classList.remove('d-none');
-      compFecha.required = true;
-      sec.querySelector('[name="compromiso_descripcion"]').required = true;
-    } else {
-      sec.classList.add('d-none');
-      compFecha.required = false;
-      sec.querySelector('[name="compromiso_descripcion"]').required = false;
-    }
-  }
-
-  function setupPhotoPicker(inputId, previewId) {
-    const input = document.getElementById(inputId);
-    const preview = document.getElementById(previewId);
-    if (!input || !preview) return;
-    let files = [];
-
-    function render() {
-      preview.replaceChildren();
-      files.forEach((file, index) => {
-        const card = document.createElement('div');
-        card.className = 'position-relative border rounded p-1';
-        const img = document.createElement('img');
-        img.alt = file.name;
-        img.className = 'rounded';
-        img.style.cssText = 'width:72px;height:72px;object-fit:cover';
-        const remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'btn btn-danger btn-sm position-absolute top-0 end-0 p-0 px-1';
-        remove.setAttribute('aria-label', 'Quitar ' + file.name);
-        remove.textContent = '×';
-        remove.addEventListener('click', () => {
-          files.splice(index, 1);
-          updateInput();
-          render();
-        });
-        const reader = new FileReader();
-        reader.onload = event => { img.src = event.target.result; };
-        reader.readAsDataURL(file);
-        card.append(img, remove);
-        preview.append(card);
-      });
-    }
-
-    function updateInput() {
-      const transfer = new DataTransfer();
-      files.forEach(file => transfer.items.add(file));
-      input.files = transfer.files;
-    }
-
-    input.addEventListener('change', () => {
-      files = files.concat(Array.from(input.files || []));
-      updateInput();
-      render();
-    });
-  }
-
-  let modalVerFotoInstance = null;
-  // Los datos se leen de atributos data-*, que el navegador entrega como texto;
-  // así un nombre con comillas no puede inyectar JavaScript.
-  document.addEventListener('click', function (event) {
-    const boton = event.target.closest('.js-ver-foto');
-    if (!boton) return;
-    abrirModalFoto(boton.dataset.fotoUrl, boton.dataset.codigo, boton.dataset.estado, boton.dataset.item);
-  });
-
-  function abrirModalFoto(imgUrl, codigo, estado, item) {
-    const imgEl = document.getElementById('modalFotoImg');
-    imgEl.onerror = function() {
-      this.onerror = null;
-      this.src = '/static/img/evidencia_terreno_placeholder.svg';
-    };
-    imgEl.src = imgUrl || '/static/img/evidencia_terreno_placeholder.svg';
-    imgEl.alt = 'Evidencia ' + (codigo || '') + ' de ' + (item || 'la actividad') + ' (' + (estado || 'en revisión').toLowerCase() + ')';
-    document.getElementById('modalFotoCodigo').textContent = codigo || 'SGR-FOTO';
-    document.getElementById('modalFotoEstado').textContent = estado || 'En Revisión';
-    document.getElementById('modalFotoItem').textContent = item || 'Actividad';
-
-    const modalEl = document.getElementById('modalVerFoto');
-    if (!modalVerFotoInstance) {
-      modalVerFotoInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
-    }
-    modalVerFotoInstance.show();
-  }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    const evidenceModal = document.getElementById('modalAgregarEvidencia');
-    const evidenceForm = document.getElementById('formAgregarEvidencia');
-    if (evidenceModal && evidenceForm) {
-      evidenceModal.addEventListener('show.bs.modal', event => {
-        const button = event.relatedTarget;
-        evidenceForm.action = `/personal/actividades/${button.dataset.actividadId}/evidencias/`;
-      });
-    }
-    setupPhotoPicker('inpFotoModal', 'previewContainerModal');
-    setupPhotoPicker('inputEvidenciasAdicionales', 'previewEvidenciasAdicionales');
-    const fechaActividad = document.getElementById('inpFechaActividad');
-    if (fechaActividad) validarFechaNoFutura(fechaActividad);
-    const commitmentToggle = document.getElementById('switchGeneraCompromiso');
-    if (commitmentToggle && commitmentToggle.checked) toggleSeccionCompromiso(commitmentToggle);
-    const activityForm = document.querySelector('form[action*="registrar-actividad"]');
-    if (activityForm) {
-      const runInput = document.getElementById('solicitanteRun');
-      const emailInput = document.getElementById('solicitanteCorreo');
-      const phoneInput = document.getElementById('solicitanteTelefono');
-      activityForm.addEventListener('submit', event => {
-        const runValid = validarRunSolicitante(runInput, true);
-        const emailValid = validarCorreoSolicitante(emailInput, true);
-        const phoneValid = validarTelefonoSolicitante(phoneInput, true);
-        if (!runValid || !emailValid || !phoneValid || !activityForm.checkValidity()) {
-          event.preventDefault();
-          activityForm.reportValidity();
-        }
-      });
-      emailInput.addEventListener('input', () => validarCorreoSolicitante(emailInput, true));
-      phoneInput.addEventListener('input', () => limitarTelefonoSolicitante(phoneInput));
-      phoneInput.addEventListener('blur', () => normalizarTelefonoSolicitante(phoneInput));
-      limitarTelefonoSolicitante(phoneInput);
-    }
-  });
-</script>
+<script src="{% static 'js/paginas/dashboard-personal.js' %}"></script>
 {% else %}
 <div class="alert alert-info shadow-sm" role="status">
   No hay funcionarios activos para mostrar en el dashboard personal.

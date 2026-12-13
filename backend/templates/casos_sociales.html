@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Casos Sociales | Matriz SGR{% endblock %}
 {% block content %}
 <div class="d-flex flex-column gap-4">
@@ -270,42 +271,6 @@
     {% endfor %}
   </div>
 </div>
-<script>
-  document.querySelectorAll('.tipo-atencion-select').forEach(tipoSelect => {
-    const form = tipoSelect.closest('form');
-    const subatencionSelect = form.querySelector('.subatencion-select');
-    const options = Array.from(subatencionSelect.querySelectorAll('option[data-tipo-atencion]'));
-
-    const actualizarSubatenciones = () => {
-      const tipoId = tipoSelect.value;
-      let subatencionesActivas = 0;
-      options.forEach(option => {
-        const coincide = option.dataset.tipoAtencion === tipoId;
-        option.hidden = !coincide;
-        option.disabled = !coincide;
-        if (coincide) subatencionesActivas += 1;
-      });
-      subatencionSelect.value = '';
-      subatencionSelect.disabled = !tipoId || subatencionesActivas === 0;
-      subatencionSelect.required = subatencionesActivas > 0;
-      subatencionSelect.options[0].textContent = tipoId
-        ? (subatencionesActivas ? 'Selecciona una subatención...' : 'Sin subatenciones configuradas')
-        : 'Selecciona un tipo de atención primero...';
-    };
-
-    tipoSelect.addEventListener('change', actualizarSubatenciones);
-    actualizarSubatenciones();
-  });
-</script>
-<script>
-  document.querySelectorAll('.ingreso-tubo-check').forEach((check) => {
-    const campos = document.getElementById(check.dataset.objetivo);
-    const actualizar = () => {
-      campos.classList.toggle('d-none', !check.checked);
-      campos.querySelectorAll('input[type=date], select').forEach((campo) => { campo.required = check.checked; });
-    };
-    check.addEventListener('change', actualizar);
-    actualizar();
-  });
-</script>
+<script src="{% static 'js/paginas/casos-sociales-1.js' %}"></script>
+<script src="{% static 'js/paginas/casos-sociales-2.js' %}"></script>
 {% endblock %}

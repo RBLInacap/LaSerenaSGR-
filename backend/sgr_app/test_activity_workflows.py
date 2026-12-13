@@ -2334,8 +2334,14 @@ class ActivityWorkflowTests(TestCase):
         self.assertContains(response, f'data-item-name="{self.item.nombre_item}"')
         self.assertContains(response, 'id="activity-task-section"')
         self.assertContains(response, 'id="activity-location-section"')
-        self.assertContains(response, 'programarBusquedaDireccionCercana')
-        self.assertContains(response, 'Buscando la dirección más cercana')
+        # El JavaScript vive en un archivo estático (CSP sin 'unsafe-inline').
+        self.assertContains(response, 'js/paginas/terreno-movil.js')
+        from django.contrib.staticfiles import finders
+
+        with open(finders.find('js/paginas/terreno-movil.js'), encoding='utf-8') as archivo:
+            script = archivo.read()
+        self.assertIn('programarBusquedaDireccionCercana', script)
+        self.assertIn('Buscando la dirección más cercana', script)
 
     def test_terrain_evidence_upload_keeps_existing_activity_location(self):
         actividad = Actividad.objects.create(

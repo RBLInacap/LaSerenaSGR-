@@ -1,4 +1,5 @@
 {% extends "dashboard_coordinador.html" %}
+{% load static %}
 {% comment %}
 Panel Territorial del delegado: mismo seguimiento del equipo que el coordinador,
 más la gestión del territorio (demandas, plazos, unidades de apoyo, mapa).
@@ -21,27 +22,6 @@ delegaciones es solo para la supervisión comunal, por eso aquí no aparece.
 {% block mapa_js %}
 {% if territorial.puntos_mapa %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script>
-  (function () {
-    const puntos = JSON.parse(document.getElementById('puntos-mapa-territorial').textContent);
-    const mapa = L.map('mapa-territorial');
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri'
-    }).addTo(mapa);
-    const capa = L.featureGroup(puntos.map(function (p) {
-      return L.circleMarker([p.lat, p.lng], { radius: 6, color: '#B30000', fillOpacity: 0.6 })
-        .bindTooltip('Solicitud del ' + p.fecha.split('-').reverse().join('/'));
-    })).addTo(mapa);
-    const encuadrar = function () {
-      mapa.invalidateSize();
-      mapa.fitBounds(capa.getBounds(), { padding: [20, 20], maxZoom: 15 });
-    };
-    encuadrar();
-    // Si el panel se abrió en otra pestaña, el mapa se dibuja al mostrar la suya.
-    const pestana = document.getElementById('pestana-principal');
-    if (pestana) pestana.addEventListener('shown.bs.tab', encuadrar);
-  })();
-</script>
+<script src="{% static 'js/paginas/dashboard-delegado.js' %}"></script>
 {% endif %}
 {% endblock %}

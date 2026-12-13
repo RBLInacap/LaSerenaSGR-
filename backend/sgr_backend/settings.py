@@ -346,6 +346,11 @@ SIMPLE_JWT = {
     'TOKEN_OBTAIN_SERIALIZER': 'sgr_app.api_auth.ObtenerTokenSerializer',
 }
 
+# Clave para cifrar en la base los secretos 2FA (sgr_app/cifrado.py, OWASP A02).
+# Vacío = se deriva de SECRET_KEY. Si se cambia, los secretos ya guardados dejan
+# de descifrarse y esas cuentas deben volver a activar la 2FA.
+TOTP_ENCRYPTION_KEY = env('TOTP_ENCRYPTION_KEY', default='')
+
 # CTX-05: página pública con cartera, horarios, contactos y resultados agregados
 # de cada delegación (sin datos personales). False = no se publica.
 TRANSPARENCIA_PUBLICA = env('TRANSPARENCIA_PUBLICA', default=True, cast=bool)
@@ -451,15 +456,18 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 
-# Content-Security-Policy. Las plantillas actuales usan scripts y estilos en
-# línea, por eso se permite 'unsafe-inline'; el resto de orígenes queda acotado
-# y los recursos de CDN llevan integridad (SRI). Se aplica (bloquea) por defecto;
-# CSP_REPORT_ONLY=True solo informa violaciones, para diagnosticar.
+# Content-Security-Policy. Los scripts viven en static/js (observación 9.7 del
+# plan de pruebas de la Evaluación 4), así que script-src ya no permite
+# 'unsafe-inline' ni atributos onclick/onchange: un XSS que lograra inyectar una
+# etiqueta <script> no se ejecutaría. Los estilos en línea siguen permitidos.
+# El resto de orígenes queda acotado y los recursos de CDN llevan integridad
+# (SRI). Se aplica (bloquea) por defecto; CSP_REPORT_ONLY=True solo informa
+# violaciones, para diagnosticar.
 CSP_REPORT_ONLY = env('CSP_REPORT_ONLY', default=False, cast=bool)
 _CSP_MEDIA_ORIGIN = MEDIA_URL.rstrip('/') if MEDIA_URL.startswith('https://') else ''
 CONTENT_SECURITY_POLICY = {
     'default-src': ["'self'"],
-    'script-src': ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://unpkg.com'],
+    'script-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://unpkg.com'],
     'style-src': [
         "'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net',
         'https://unpkg.com', 'https://fonts.googleapis.com',

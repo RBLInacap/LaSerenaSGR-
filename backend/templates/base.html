@@ -940,6 +940,7 @@
     }
   </style>
   {% block extra_css %}{% endblock %}
+  <script src="{% static 'js/eventos.js' %}"></script>
 </head>
 <body class="d-flex flex-column min-vh-100">
   <a href="#contenido-principal" class="visually-hidden-focusable sgr-skip-link btn btn-light fw-semibold">Saltar al contenido principal</a>
@@ -965,7 +966,7 @@
 
     {% if request.resolver_match.url_name != 'web_login' and request.resolver_match.url_name != 'home' %}
     <div class="d-flex align-items-center gap-3">
-      <button id="sync-btn" class="btn btn-sm btn-warning fw-bold py-0 px-2 d-none" onclick="sincronizarColaOffline()">
+      <button id="sync-btn" class="btn btn-sm btn-warning fw-bold py-0 px-2 d-none">
         <i class="bi bi-arrow-repeat"></i> Sincronizar (<span id="offline-count">0</span>)
       </button>
 
@@ -1071,46 +1072,7 @@
         </nav>
       </div>
     </div>
-    <script>
-      // Navegación continua: el menú conserva su desplazamiento entre páginas y deja
-      // a la vista la opción actual (también al abrirlo en el celular).
-      (function () {
-        var barra = document.getElementById('appSidebar');
-        if (!barra) return;
-        var CLAVE = 'sgr_menu_desplazamiento';
-        var escritorio = window.matchMedia('(min-width: 992px)');
-        function contenedor() {
-          return escritorio.matches ? barra : barra.querySelector('.offcanvas-body');
-        }
-        function mostrar(elemento, centrar) {
-          var caja = contenedor();
-          if (!elemento || !caja || !caja.clientHeight) return;
-          var r = elemento.getBoundingClientRect();
-          var rc = caja.getBoundingClientRect();
-          // Parte del menú que de verdad se ve: con la página arriba, la cabecera
-          // empuja la barra hacia abajo y su borde inferior queda fuera de la pantalla.
-          var arriba = Math.max(rc.top, 0);
-          var abajo = Math.min(rc.bottom, window.innerHeight);
-          if (centrar) {
-            if (r.top < arriba || r.bottom > abajo) caja.scrollTop += r.top - arriba - (abajo - arriba) / 2;
-          } else if (r.bottom > abajo) {
-            caja.scrollTop += Math.min(r.bottom - abajo + 12, r.top - arriba - 56);
-          }
-        }
-        try {
-          var guardado = sessionStorage.getItem(CLAVE);
-          if (guardado !== null && escritorio.matches) barra.scrollTop = parseInt(guardado, 10) || 0;
-        } catch (e) {}
-        mostrar(barra.querySelector('[aria-current="page"]'), true);
-        window.addEventListener('pagehide', function () {
-          try { if (escritorio.matches) sessionStorage.setItem(CLAVE, String(barra.scrollTop)); } catch (e) {}
-        });
-        barra.addEventListener('shown.bs.collapse', function (evento) { mostrar(evento.target, false); });
-        barra.addEventListener('shown.bs.offcanvas', function () {
-          mostrar(barra.querySelector('[aria-current="page"]'), true);
-        });
-      })();
-    </script>
+    <script src="{% static 'js/paginas/base-1.js' %}"></script>
     <div class="app-main flex-grow-1 d-flex flex-column">
   {% endif %}
 
@@ -1198,171 +1160,10 @@
   <!-- Bootstrap 5.3.3 JS Bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
   <script src="{% static 'js/chilean-mobile.js' %}"></script>
-  <script>
-    // Al abrir una ventana modal, el cursor queda en el campo marcado con data-autofocus
-    // (por ejemplo, el motivo de una anulación).
-    document.addEventListener('shown.bs.modal', function (event) {
-      const campo = event.target.querySelector('[data-autofocus]');
-      if (campo) campo.focus();
-    });
-
-    // Accesibilidad (WCAG 2.1.1): una tabla más ancha que la pantalla se desplaza con las flechas
-    // del teclado. Solo las tablas que realmente se desplazan entran en el orden de tabulación,
-    // y el lector de pantalla las anuncia como región con el título de su tarjeta.
-    (function () {
-      function limpiar(texto) {
-        return (texto || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-      }
-      // Nombre de la tabla: su leyenda (caption), o el título de su tarjeta/sección, o el último
-      // título que aparece antes de ella en la página.
-      function nombreTabla(contenedor) {
-        const tabla = contenedor.querySelector('table');
-        if (tabla && tabla.caption && limpiar(tabla.caption.textContent)) return limpiar(tabla.caption.textContent);
-        const etiqueta = tabla && tabla.getAttribute('aria-label');
-        if (etiqueta) return etiqueta;
-        const bloque = contenedor.closest('.card, section');
-        const titulo = bloque && bloque.querySelector('h1, h2, h3, h4, h5, h6');
-        if (titulo && limpiar(titulo.textContent)) return 'Tabla: ' + limpiar(titulo.textContent);
-        let anterior = null;
-        document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6').forEach(function (h) {
-          if (h.compareDocumentPosition(contenedor) & Node.DOCUMENT_POSITION_FOLLOWING) anterior = h;
-        });
-        if (anterior && limpiar(anterior.textContent)) return 'Tabla: ' + limpiar(anterior.textContent);
-        const cabecera = bloque && bloque.querySelector('.card-header');
-        return cabecera && limpiar(cabecera.textContent) ? 'Tabla: ' + limpiar(cabecera.textContent) : 'Tabla de datos';
-      }
-      function revisarTablasDesplazables() {
-        document.querySelectorAll('.table-responsive').forEach(function (contenedor) {
-          const desplazable = contenedor.scrollWidth > contenedor.clientWidth + 1;
-          if (desplazable && !contenedor.hasAttribute('tabindex')) {
-            contenedor.setAttribute('tabindex', '0');
-            contenedor.setAttribute('data-sgr-desplazable', '');
-            if (!contenedor.hasAttribute('role')) contenedor.setAttribute('role', 'region');
-            if (!contenedor.hasAttribute('aria-label') && !contenedor.hasAttribute('aria-labelledby')) {
-              contenedor.setAttribute('aria-label', nombreTabla(contenedor));
-            }
-          } else if (!desplazable && contenedor.hasAttribute('data-sgr-desplazable')) {
-            contenedor.removeAttribute('tabindex');
-            contenedor.removeAttribute('data-sgr-desplazable');
-          }
-        });
-      }
-      let espera;
-      document.addEventListener('DOMContentLoaded', revisarTablasDesplazables);
-      window.addEventListener('load', revisarTablasDesplazables);
-      window.addEventListener('resize', function () {
-        clearTimeout(espera);
-        espera = setTimeout(revisarTablasDesplazables, 200);
-      });
-      // El lector de pantalla anuncia "página actual" en el menú del usuario (criterio 2.4.8);
-      // en el menú lateral, aria-current ya viene marcado desde el servidor.
-      document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('.institutional-header .dropdown-item[href]').forEach(function (enlace) {
-          if (enlace.getAttribute('href') === window.location.pathname) enlace.setAttribute('aria-current', 'page');
-        });
-      });
-      document.addEventListener('shown.bs.tab', revisarTablasDesplazables);
-      document.addEventListener('shown.bs.collapse', revisarTablasDesplazables);
-      window.sgrRevisarTablasDesplazables = revisarTablasDesplazables;
-    })();
-  </script>
+  <script src="{% static 'js/paginas/base-2.js' %}"></script>
 
   <!-- Script Modo Offline y Sincronización Automática -->
-  <script>
-    const STORAGE_KEY = 'matriz_sgr_offline_queue';
-
-    function actualizarEstadoRed() {
-      const syncBtn = document.getElementById('sync-btn');
-      const offlineCountSpan = document.getElementById('offline-count');
-      const queue = obtenerColaOffline();
-
-      if (!syncBtn || !offlineCountSpan) return;
-
-      if (queue.length > 0) {
-        syncBtn.classList.remove('d-none');
-        offlineCountSpan.innerText = queue.length;
-        if (navigator.onLine) {
-          sincronizarColaOffline();
-        }
-      } else {
-        syncBtn.classList.add('d-none');
-      }
-    }
-
-    function obtenerColaOffline() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? JSON.parse(raw) : [];
-      } catch {
-        return [];
-      }
-    }
-
-    let sincronizando = false;
-
-    function guardarRegistroOffline(registro) {
-      const queue = obtenerColaOffline();
-      const yaExiste = queue.some(q => q.id_local === registro.id_local);
-      if (!yaExiste) {
-        queue.push(registro);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
-        actualizarEstadoRed();
-      }
-    }
-
-    async function sincronizarColaOffline() {
-      if (sincronizando) return;
-      const queue = obtenerColaOffline();
-      if (queue.length === 0) return;
-
-      sincronizando = true;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-
-      const syncBtn = document.getElementById('sync-btn');
-      if (syncBtn) syncBtn.disabled = true;
-
-      let enviados = 0;
-      const pendientesDeReintento = [];
-
-      for (const item of queue) {
-        try {
-          const csrfCookie = document.cookie.split('; ').find(cookie => cookie.startsWith('csrftoken='));
-          const csrf = document.querySelector('[name=csrfmiddlewaretoken]')?.value
-            || (csrfCookie ? decodeURIComponent(csrfCookie.split('=')[1]) : '');
-          const res = await fetch('/api/actividades/', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRFToken': csrf
-            },
-            body: JSON.stringify(item)
-          });
-          if (res.ok) {
-            enviados++;
-          } else {
-            pendientesDeReintento.push(item);
-          }
-        } catch (e) {
-          pendientesDeReintento.push(item);
-        }
-      }
-
-      if (pendientesDeReintento.length > 0) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(pendientesDeReintento));
-      }
-      sincronizando = false;
-      if (syncBtn) syncBtn.disabled = false;
-      actualizarEstadoRed();
-      if (enviados > 0) {
-        alert("¡Sincronización completada! Se registraron " + enviados + " actividades.");
-        window.location.reload();
-      }
-    }
-
-    window.addEventListener('online', actualizarEstadoRed);
-    window.addEventListener('offline', actualizarEstadoRed);
-    document.addEventListener('DOMContentLoaded', actualizarEstadoRed);
-  </script>
+  <script src="{% static 'js/paginas/base-3.js' %}"></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -181,3 +181,58 @@ class InterfazNavegadorTests(StaticLiveServerTestCase):
         pendiente.wait_for(state='visible')
         self.assertIn(f'#{compromiso.pk}', pendiente.inner_text())
         self.assertNotIn(f'#{compromiso.pk}', en_proceso.inner_text())
+
+    # ------------------------------------------------------------------
+    def _recorrer_sin_bloqueos(self, usuario, rutas):
+        """Abre cada ruta y devuelve los bloqueos de la CSP y los errores de JavaScript."""
+        pagina = self._pagina_con_sesion(usuario) if usuario else self.navegador.new_page()
+        if not usuario:
+            self.addCleanup(pagina.close)
+        problemas = []
+        pagina.on('console', lambda m: problemas.append(f'{pagina.url}: {m.text}')
+                  if m.type == 'error' and 'Content Security Policy' in m.text else None)
+        pagina.on('pageerror', lambda e: problemas.append(f'{pagina.url}: {e}'))
+        for ruta in rutas:
+            respuesta = pagina.goto(f'{self.live_server_url}{ruta}')
+            self.assertLess(respuesta.status, 400, f'{ruta} respondió {respuesta.status}')
+            self.assertIn(ruta.split('?')[0], pagina.url, f'{ruta} redirigió a {pagina.url}')
+            pagina.wait_for_load_state('load')
+        return pagina, problemas
+
+    def test_las_pantallas_no_tienen_scripts_bloqueados_por_la_csp(self):
+        """Observación 9.7 (Evaluación 4): sin 'unsafe-inline', ningún script queda bloqueado."""
+        admin = Usuario.objects.create_user(
+            username='admin.navegador', password='TestPassword123!', rol=Usuario.Rol.ADMINISTRADOR,
+        )
+        delegado = Usuario.objects.create_user(
+            username='delegado.navegador', password='TestPassword123!', rol=Usuario.Rol.DELEGADO,
+            delegacion=self.delegacion,
+        )
+        problemas = []
+        problemas += self._recorrer_sin_bloqueos(None, ['/login/'])[1]
+        problemas += self._recorrer_sin_bloqueos(delegado, ['/dashboard/'])[1]
+        problemas += self._recorrer_sin_bloqueos(admin, [
+            '/dashboard/', '/semaforo/', '/verificacion/', '/casos-sociales/', '/tubo/crear/',
+            '/mantenedores/metas-funcionario/', '/mantenedores/ponderaciones/',
+        ])[1]
+        pagina, propios = self._recorrer_sin_bloqueos(self.funcionario, [
+            '/actividad-diaria/registrar-actividad/', '/actividad-diaria/registrar-solicitante/',
+            '/terreno/', '/tubo/', '/personal/',
+        ])
+        problemas += propios
+
+        # El atributo onerror de la foto de /personal/ se reemplazó por data-respaldo (static/js/eventos.js).
+        pagina.evaluate("document.getElementById('modalFotoImg').src = '/no-existe.png'")
+        pagina.wait_for_function("document.getElementById('modalFotoImg').src.endsWith('evidencia_terreno_placeholder.svg')")
+
+        self.assertEqual(problemas, [])
+
+    def test_filtro_con_envio_automatico_sin_onchange(self):
+        """Observación 9.7: el select con data-autoenviar envía el formulario al cambiar."""
+        admin = Usuario.objects.create_user(
+            username='admin.filtro', password='TestPassword123!', rol=Usuario.Rol.ADMINISTRADOR,
+        )
+        pagina, _ = self._recorrer_sin_bloqueos(admin, ['/verificacion/'])
+        with pagina.expect_navigation():
+            pagina.select_option('select[name="delegacion_id"]', str(self.delegacion.pk))
+        self.assertIn(f'delegacion_id={self.delegacion.pk}', pagina.url)

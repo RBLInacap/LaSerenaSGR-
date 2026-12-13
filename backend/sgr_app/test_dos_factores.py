@@ -177,3 +177,66 @@ class RepeticionCodigoTOTPTests(TestCase):
         self.assertTrue(self._login(totp(self.SECRETO, AHORA)))
         with patch('sgr_app.web_views.time.time', return_value=AHORA + 30):
             self.assertTrue(self._login(totp(self.SECRETO, AHORA + 30)))
+
+
+@patch('sgr_app.web_views.time.time', return_value=AHORA)
+class SecretoTOTPCifradoTests(TestCase):
+    """Observación 9.7 (Evaluación 4, OWASP A02): el secreto 2FA se guarda cifrado en la base."""
+
+    SECRETO = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+
+    def setUp(self):
+        self.user = Usuario.objects.create_user(username='cifrado.test', password=PASSWORD)
+        self.user.totp_secret = self.SECRETO
+        self.user.requires_2fa = True
+        self.user.save(update_fields=['totp_secret', 'requires_2fa'])
+
+    def _valor_en_la_base(self):
+        from django.db import connection
+
+        tabla = connection.ops.quote_name(Usuario._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f'SELECT totp_secret FROM {tabla} WHERE id = %s', [self.user.pk])
+            return cursor.fetchone()[0]
+
+    def _login(self, codigo):
+        cliente = Client()
+        cliente.post('/login/', {'username': 'cifrado.test', 'password': PASSWORD})
+        cliente.post('/verificar-2fa/', {'code': codigo})
+        return '_auth_user_id' in cliente.session
+
+    def test_la_base_no_guarda_el_secreto_en_claro(self, _t):
+        guardado = self._valor_en_la_base()
+        self.assertNotIn(self.SECRETO, guardado)
+        self.assertTrue(guardado.startswith('gAAAAA'))
+
+    def test_el_codigo_lo_lee_descifrado_y_el_login_funciona(self, _t):
+        self.assertEqual(Usuario.objects.get(pk=self.user.pk).totp_secret, self.SECRETO)
+        self.assertTrue(self._login(totp(self.SECRETO)))
+
+    def test_un_secreto_antiguo_en_texto_plano_sigue_funcionando(self, _t):
+        from django.db import connection
+
+        tabla = connection.ops.quote_name(Usuario._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f'UPDATE {tabla} SET totp_secret = %s WHERE id = %s', [self.SECRETO, self.user.pk])
+        self.assertTrue(self._login(totp(self.SECRETO)))
+
+    def test_con_otra_clave_no_se_descifra_y_no_se_acepta_ningun_codigo(self, _t):
+        with override_settings(TOTP_ENCRYPTION_KEY='otra-clave-distinta'):
+            self.assertIsNone(Usuario.objects.get(pk=self.user.pk).totp_secret)
+            self.assertFalse(self._login(totp(self.SECRETO)))
+
+    def test_la_migracion_cifra_los_secretos_existentes(self, _t):
+        import importlib
+
+        from django.apps import apps
+        from django.db import connection
+
+        migracion = importlib.import_module('sgr_app.migrations.0075_totp_secret_cifrado')
+        tabla = connection.ops.quote_name(Usuario._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f'UPDATE {tabla} SET totp_secret = %s WHERE id = %s', [self.SECRETO, self.user.pk])
+        migracion.cifrar_existentes(apps, None)
+        self.assertTrue(self._valor_en_la_base().startswith('gAAAAA'))
+        self.assertEqual(Usuario.objects.get(pk=self.user.pk).totp_secret, self.SECRETO)

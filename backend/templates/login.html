@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Iniciar Sesión | Matriz SGR{% endblock %}
 
 {% block content %}
@@ -109,17 +110,5 @@
     outline-offset: 2px;
   }
 </style>
-<script>
-  document.getElementById('toggle-password').addEventListener('click', function () {
-    const passwordInput = document.getElementById('inp-pwd');
-    const isVisible = passwordInput.type === 'text';
-    const icon = this.querySelector('i');
-
-    passwordInput.type = isVisible ? 'password' : 'text';
-    this.setAttribute('aria-pressed', String(!isVisible));
-    this.setAttribute('aria-label', isVisible ? 'Mostrar contraseña' : 'Ocultar contraseña');
-    icon.classList.toggle('bi-eye', isVisible);
-    icon.classList.toggle('bi-eye-slash', !isVisible);
-  });
-</script>
+<script src="{% static 'js/paginas/login.js' %}"></script>
 {% endblock %}
