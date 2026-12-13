@@ -19,6 +19,7 @@ Ejecutar solo estas pruebas: python manage.py test sgr_app --tag navegador
 
 import io
 import os
+import re
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -34,9 +35,9 @@ from sgr_app.models import (
 )
 
 try:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
 except ImportError:  # pragma: no cover - el CI instala Playwright
-    sync_playwright = None
+    expect = sync_playwright = None
 
 ESPERA_MS = 15000
 
@@ -223,7 +224,9 @@ class InterfazNavegadorTests(StaticLiveServerTestCase):
 
         # El atributo onerror de la foto de /personal/ se reemplazó por data-respaldo (static/js/eventos.js).
         pagina.evaluate("document.getElementById('modalFotoImg').src = '/no-existe.png'")
-        pagina.wait_for_function("document.getElementById('modalFotoImg').src.endsWith('evidencia_terreno_placeholder.svg')")
+        # Se espera con un localizador: wait_for_function evalúa texto en la página y la CSP
+        # (sin 'unsafe-eval') lo bloquea.
+        expect(pagina.locator('#modalFotoImg')).to_have_attribute('src', re.compile(r'evidencia_terreno_placeholder\.svg$'))
 
         self.assertEqual(problemas, [])
 
