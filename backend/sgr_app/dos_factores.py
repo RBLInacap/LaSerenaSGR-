@@ -70,7 +70,7 @@ def _auditar(request, accion):
 
 @never_cache
 def configurar_2fa(request):
-    from sgr_app.web_views import codigo_totp_valido, es_codigo_2fa_valido
+    from sgr_app.web_views import es_codigo_2fa_valido, paso_totp_valido
 
     usuario = request.user
     obligatorio = requiere_2fa_obligatorio(usuario)
@@ -81,10 +81,13 @@ def configurar_2fa(request):
 
         if accion == 'activar' and not usuario.requires_2fa:
             secreto = request.session.get(CLAVE_SESION)
-            if secreto and codigo_totp_valido(secreto, codigo):
+            paso = paso_totp_valido(secreto, codigo) if secreto else None
+            if paso is not None:
                 usuario.totp_secret = secreto
                 usuario.requires_2fa = True
-                usuario.save(update_fields=['totp_secret', 'requires_2fa'])
+                # DEF-14: el código de activación queda consumido y no sirve para iniciar sesión.
+                usuario.totp_ultimo_paso = paso
+                usuario.save(update_fields=['totp_secret', 'requires_2fa', 'totp_ultimo_paso'])
                 request.session.pop(CLAVE_SESION, None)
                 _auditar(request, 'ACTIVAR_2FA')
                 messages.success(request, 'Verificación en dos pasos activada. Se pedirá el código en cada inicio de sesión.')
@@ -100,7 +103,8 @@ def configurar_2fa(request):
                 seguridad_acceso.registrar_2fa_exitoso(usuario)
                 usuario.requires_2fa = False
                 usuario.totp_secret = None
-                usuario.save(update_fields=['totp_secret', 'requires_2fa'])
+                usuario.totp_ultimo_paso = None
+                usuario.save(update_fields=['totp_secret', 'requires_2fa', 'totp_ultimo_paso'])
                 _auditar(request, 'DESACTIVAR_2FA')
                 messages.success(request, 'Verificación en dos pasos desactivada.')
                 return redirect('web_mi_ficha')

@@ -370,21 +370,38 @@ class CorreccionesSimulacionTests(TestCase):
         self.assertIn('type="date"', html)
         self.assertIn('value="2026-10-01"', html)
 
-    def test_se_crea_el_trimestre_en_curso_aunque_ya_haya_comenzado(self):
-        self.client.force_login(self.admin)
-        hoy = timezone.localdate()
+    def _crear_trimestre_en_curso(self, hoy, nombre):
         inicio = hoy.replace(month=(hoy.month - 1) // 3 * 3 + 1, day=1)
         if inicio == hoy:
             inicio = hoy - timedelta(days=1)
-        respuesta = self.client.post('/mantenedores/periodos/crear/', {
-            'nombre': 'Trimestre en curso', 'anio': str(inicio.year),
+        # DEF-12 (Evaluación 4): el término es el último día del trimestre. Antes era
+        # hoy + 30 días, que en diciembre cae en el año siguiente y la regla de
+        # "mismo año" rechazaba el período, así que la prueba fallaba según la fecha.
+        mes_final = (inicio.month - 1) // 3 * 3 + 3
+        termino = date(inicio.year + (mes_final == 12), mes_final % 12 + 1, 1) - timedelta(days=1)
+        return self.client.post('/mantenedores/periodos/crear/', {
+            'nombre': nombre, 'anio': str(inicio.year),
             'trimestre': str((inicio.month - 1) // 3 + 1),
-            'fecha_inicio': inicio.isoformat(), 'fecha_termino': (hoy + timedelta(days=30)).isoformat(),
+            'fecha_inicio': inicio.isoformat(), 'fecha_termino': termino.isoformat(),
             'dias_computables': '1', 'umbral_semaforo_verde': '100', 'umbral_semaforo_ambar': '60',
             'umbral_colectivo': '80', 'tope_cumplimiento': '150', 'estado': 'on',
         })
+
+    def test_se_crea_el_trimestre_en_curso_aunque_ya_haya_comenzado(self):
+        self.client.force_login(self.admin)
+        respuesta = self._crear_trimestre_en_curso(timezone.localdate(), 'Trimestre en curso')
         self.assertEqual(respuesta.status_code, 302)
         self.assertTrue(PeriodoMedicion.objects.filter(nombre='Trimestre en curso').exists())
+
+    def test_trimestre_en_curso_no_depende_de_la_fecha_de_ejecucion(self):
+        """DEF-12: la prueba debe pasar cualquier día del año, también en diciembre."""
+        from unittest import mock
+
+        self.client.force_login(self.admin)
+        for i, dia in enumerate((date(2026, 12, 13), date(2026, 12, 31), date(2027, 1, 2), date(2027, 3, 31))):
+            with self.subTest(dia=dia), mock.patch('django.utils.timezone.localdate', return_value=dia):
+                respuesta = self._crear_trimestre_en_curso(dia, f'Trimestre simulado {i}')
+                self.assertEqual(respuesta.status_code, 302)
 
 
 class CodigoRecuperacionUnicoTests(TestCase):

@@ -630,6 +630,9 @@ class Usuario(AbstractUser):
     totp_secret = models.CharField(max_length=64, blank=True, null=True, help_text="Preparado para 2FA")
     requires_2fa = models.BooleanField(default=False)
     is_2fa_verified = models.BooleanField(default=False)
+    # DEF-14 (Evaluación 4): paso de 30 s del último código TOTP aceptado. Un código
+    # solo se acepta una vez (NIST SP 800-63B §5.1.4.2), así no sirve repetirlo.
+    totp_ultimo_paso = models.PositiveBigIntegerField(null=True, blank=True, editable=False)
     must_change_password = models.BooleanField(default=False)
     initial_login_expires_at = models.DateTimeField(null=True, blank=True)
     objects = UsuarioManager()

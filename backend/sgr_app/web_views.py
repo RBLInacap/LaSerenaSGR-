@@ -278,17 +278,37 @@ def web_password_reset_complete(request):
 
 
 def es_codigo_2fa_valido(user, code):
-    return codigo_totp_valido(getattr(user, 'totp_secret', None), code)
+    """Valida el código TOTP de la cuenta y lo consume (DEF-14).
+
+    Un código ya usado, o uno de un paso anterior al último aceptado, se
+    rechaza aunque siga dentro de su ventana de validez. La marca se guarda
+    con un UPDATE condicional, así dos peticiones simultáneas con el mismo
+    código no pueden ser aceptadas ambas.
+    """
+    paso = paso_totp_valido(getattr(user, 'totp_secret', None), code)
+    if paso is None or not getattr(user, 'pk', None):
+        return False
+    aceptado = Usuario.objects.filter(pk=user.pk).filter(
+        Q(totp_ultimo_paso__isnull=True) | Q(totp_ultimo_paso__lt=paso)
+    ).update(totp_ultimo_paso=paso)
+    if aceptado:
+        user.totp_ultimo_paso = paso
+    return bool(aceptado)
 
 
 def codigo_totp_valido(secret, code):
     """Valida un código TOTP (RFC 6238, 30 s, 6 dígitos, ±1 intervalo)."""
+    return paso_totp_valido(secret, code) is not None
+
+
+def paso_totp_valido(secret, code):
+    """Devuelve el paso de 30 s al que corresponde el código, o None si no es válido."""
     if not secret or not re.fullmatch(r'\d{6}', code or ''):
-        return False
+        return None
     try:
         key = base64.b32decode(secret.upper() + '=' * (-len(secret) % 8), casefold=True)
     except (binascii.Error, ValueError):
-        return False
+        return None
     counter = int(time.time()) // 30
     for candidate in range(counter - 1, counter + 2):
         digest = hmac.new(key, candidate.to_bytes(8, 'big'), hashlib.sha1).digest()
@@ -296,8 +316,8 @@ def codigo_totp_valido(secret, code):
         value = int.from_bytes(digest[offset:offset + 4], 'big') & 0x7FFFFFFF
         expected = f'{value % 1_000_000:06d}'
         if hmac.compare_digest(expected, code):
-            return True
-    return False
+            return candidate
+    return None
 
 def get_periodo_activo():
     periodo, _ = get_periodo_trimestre_actual()

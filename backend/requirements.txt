@@ -1,7 +1,7 @@
 # Dependencias de producción con versiones exactas (OWASP A06).
 # Para actualizar: cambia la versión, ejecuta las pruebas y `pip-audit -r requirements.txt`.
 asgiref==3.13.0
-Django==5.2.19
+Django==5.2.20
 sqlparse==0.6.1
 tzdata==2026.6
 python-decouple==3.8
