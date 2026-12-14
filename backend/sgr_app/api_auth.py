@@ -92,8 +92,11 @@ class ObtenerTokenSerializer(TokenObtainPairSerializer):
                 raise Throttled(detail=seguridad_acceso.mensaje_bloqueo())
             codigo = (attrs.get('codigo_2fa') or '').strip()
             if not codigo:
+                from sgr_app.web_views import enviar_codigo_2fa_por_correo
+                enviar_codigo_2fa_por_correo(usuario, 'el campo "codigo_2fa" de Swagger o tu cliente API')
                 raise AuthenticationFailed(
-                    'Esta cuenta tiene verificación en dos pasos: envía también "codigo_2fa".',
+                    'Esta cuenta tiene verificación en dos pasos: revisa tu correo o tu aplicación '
+                    'autenticadora y envía también "codigo_2fa".',
                     code='requiere_2fa',
                 )
             if not es_codigo_2fa_valido(usuario, codigo):

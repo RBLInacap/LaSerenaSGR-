@@ -405,6 +405,9 @@ EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 EMAIL_USE_TLS = env('EMAIL_USE_TLS', default=False, cast=bool)
 EMAIL_USE_SSL = env('EMAIL_USE_SSL', default=False, cast=bool)
+# Tiempo máximo (segundos) para hablar con el servidor SMTP. Sin límite, un Gmail
+# que no responde dejaría colgado el inicio de sesión que envía el código 2FA.
+EMAIL_TIMEOUT = env('EMAIL_TIMEOUT', default=10, cast=int)
 DEFAULT_FROM_EMAIL = env(
     'DEFAULT_FROM_EMAIL',
     default=EMAIL_HOST_USER or 'sgr@laserena.cl',
@@ -588,3 +591,6 @@ LOGGING = {
         },
     },
 }
+
+# Renueva la expiración de la sesión con cada petición (sesión deslizante).
+SESSION_SAVE_EVERY_REQUEST = True

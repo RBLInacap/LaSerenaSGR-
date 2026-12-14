@@ -319,6 +319,49 @@ def paso_totp_valido(secret, code):
             return candidate
     return None
 
+
+def codigo_totp_actual(secret):
+    """Código TOTP del paso de 30 s actual, o None si el secreto no es válido."""
+    if not secret:
+        return None
+    try:
+        key = base64.b32decode(secret.upper() + '=' * (-len(secret) % 8), casefold=True)
+    except (binascii.Error, ValueError):
+        return None
+    counter = int(time.time()) // 30
+    digest = hmac.new(key, counter.to_bytes(8, 'big'), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    value = int.from_bytes(digest[offset:offset + 4], 'big') & 0x7FFFFFFF
+    return f'{value % 1_000_000:06d}'
+
+
+def enviar_codigo_2fa_por_correo(user, destino='la pantalla de acceso'):
+    """Envía al correo de la cuenta el código TOTP vigente (alternativa a la app).
+
+    El código es el mismo que muestra la aplicación autenticadora, así que se
+    valida y se consume igual (DEF-14: un código usado no se acepta dos veces).
+    """
+    email = getattr(user, 'email', None)
+    codigo = codigo_totp_actual(getattr(user, 'totp_secret', None))
+    if not email or not codigo:
+        return False
+    try:
+        send_mail(
+            'Codigo de verificacion 2FA - SGR Municipalidad de La Serena',
+            (
+                f"Hola {user.get_full_name() or user.username},\n\n"
+                f"Tu codigo numerico de seguridad (2FA) es: {codigo}\n\n"
+                f"Ingresalo en {destino}. Vence en menos de un minuto."
+            ),
+            None,
+            [email],
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        logging.getLogger(__name__).exception('No se pudo enviar el código 2FA por correo a la cuenta %s', user.pk)
+        return False
+
 def get_periodo_activo():
     periodo, _ = get_periodo_trimestre_actual()
     return periodo
@@ -736,6 +779,8 @@ def web_login(request):
             if user.requires_2fa:
                 request.session['pending_2fa_user_id'] = user.pk
                 request.session.set_expiry(300)
+                if not code_2fa:
+                    enviar_codigo_2fa_por_correo(user)
                 if code_2fa:
                     if seguridad_acceso.two_factor_bloqueado(user):
                         request.session.pop('pending_2fa_user_id', None)
@@ -746,6 +791,8 @@ def web_login(request):
                         seguridad_acceso.registrar_2fa_exitoso(user)
                         request.session.pop('pending_2fa_user_id', None)
                         login(request, user)
+                        # La sesión vuelve a la duración normal (antes quedaba en 5 min).
+                        request.session.set_expiry(None)
                         RegistroAuditoria.objects.create(
                             usuario=user, accion='INICIO_SESION_2FA', entidad='Usuario',
                             identificador_registro=str(user.id),
@@ -812,6 +859,7 @@ def web_initial_password(request):
             if user.requires_2fa:
                 request.session['pending_2fa_user_id'] = user.pk
                 request.session.set_expiry(300)
+                enviar_codigo_2fa_por_correo(user)
                 messages.success(
                     request,
                     'Contraseña guardada. Completa la verificación de dos factores.',
@@ -859,6 +907,8 @@ def web_verificar_2fa(request):
                 seguridad_acceso.registrar_2fa_exitoso(user)
                 request.session.pop('pending_2fa_user_id', None)
                 login(request, user)
+                # La sesión vuelve a la duración normal (antes quedaba en 5 min).
+                request.session.set_expiry(None)
                 RegistroAuditoria.objects.create(
                     usuario=user, accion='VERIFICACION_2FA', entidad='Usuario',
                     identificador_registro=str(user.id),
