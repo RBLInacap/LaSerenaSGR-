@@ -240,3 +240,77 @@ class SecretoTOTPCifradoTests(TestCase):
         migracion.cifrar_existentes(apps, None)
         self.assertTrue(self._valor_en_la_base().startswith('gAAAAA'))
         self.assertEqual(Usuario.objects.get(pk=self.user.pk).totp_secret, self.SECRETO)
+
+
+@patch('sgr_app.web_views.time.time', return_value=AHORA)
+class CodigoDosFactoresPorCorreoTests(TestCase):
+    """Envío del código 2FA por correo como alternativa a la aplicación autenticadora."""
+
+    SECRETO = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+
+    def setUp(self):
+        from django.core import mail
+
+        self.outbox = mail.outbox
+        self.user = Usuario.objects.create_user(
+            username='correo.2fa', email='correo.2fa@sim.cl', password=PASSWORD,
+        )
+        Usuario.objects.filter(pk=self.user.pk).update(totp_secret=self.SECRETO, requires_2fa=True)
+
+    def _codigo_del_correo(self):
+        import re
+
+        self.assertEqual(len(self.outbox), 1)
+        self.assertEqual(self.outbox[0].to, ['correo.2fa@sim.cl'])
+        return re.search(r'\b(\d{6})\b', self.outbox[0].body).group(1)
+
+    def test_contrasena_correcta_envia_el_codigo_vigente_por_correo(self, _t):
+        respuesta = Client().post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        self.assertTrue(respuesta.context['show_2fa'])
+        self.assertEqual(self._codigo_del_correo(), totp(self.SECRETO))
+
+    def test_contrasena_incorrecta_no_envia_correo(self, _t):
+        Client().post('/login/', {'username': 'correo.2fa', 'password': 'Incorrecta123!'})
+        self.assertEqual(len(self.outbox), 0)
+
+    def test_el_codigo_del_correo_inicia_sesion_una_sola_vez(self, _t):
+        """DEF-14 sigue vigente: el código enviado por correo se consume al usarlo."""
+        cliente = Client()
+        cliente.post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        codigo = self._codigo_del_correo()
+        cliente.post('/verificar-2fa/', {'code': codigo})
+        self.assertEqual(cliente.session['_auth_user_id'], str(self.user.pk))
+
+        otro = Client()
+        otro.post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        otro.post('/verificar-2fa/', {'code': codigo})
+        self.assertNotIn('_auth_user_id', otro.session)
+
+    def test_la_sesion_vuelve_a_su_duracion_normal_tras_el_2fa(self, _t):
+        from django.conf import settings
+
+        cliente = Client()
+        cliente.post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        self.assertEqual(cliente.session.get_expiry_age(), 300)
+        cliente.post('/verificar-2fa/', {'code': totp(self.SECRETO)})
+        self.assertEqual(cliente.session.get_expiry_age(), settings.SESSION_COOKIE_AGE)
+
+    def test_cuenta_sin_correo_sigue_pidiendo_el_codigo_de_la_aplicacion(self, _t):
+        Usuario.objects.filter(pk=self.user.pk).update(email='')
+        respuesta = Client().post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        self.assertTrue(respuesta.context['show_2fa'])
+        self.assertEqual(len(self.outbox), 0)
+
+    def test_si_falla_el_servidor_de_correo_el_acceso_no_se_cae(self, _t):
+        with patch('sgr_app.web_views.send_mail', side_effect=OSError('SMTP no responde')):
+            respuesta = Client().post('/login/', {'username': 'correo.2fa', 'password': PASSWORD})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertTrue(respuesta.context['show_2fa'])
+
+    def test_api_sin_codigo_lo_envia_por_correo_y_pide_codigo_2fa(self, _t):
+        datos = {'username': 'correo.2fa', 'password': PASSWORD}
+        respuesta = Client().post('/api/v1/auth/token/', datos, content_type='application/json')
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertEqual(respuesta.json()['code'], 'requiere_2fa')
+        datos['codigo_2fa'] = self._codigo_del_correo()
+        self.assertEqual(Client().post('/api/v1/auth/token/', datos, content_type='application/json').status_code, 200)
