@@ -40,6 +40,7 @@ from sgr_app.forms import (
     ComentarioTextoForm,
     CompromisoEstadoForm,
     InitialPasswordForm,
+    ReabrirValidacionForm,
     PasswordResetCodeForm,
     PasswordResetRequestForm,
     PasswordResetSetPasswordForm,
@@ -1869,20 +1870,13 @@ def web_personal(request):
     items_funcionario = []
     item_origen = None
     if funcionario:
-        actividades_query = Actividad.objects.filter(
+        actividades_query = Actividad.anotar_cierre_evidencias(Actividad.objects.filter(
             funcionario=funcionario,
             fecha_actividad__gte=periodo.fecha_inicio,
             fecha_actividad__lte=periodo.fecha_termino,
-        ).select_related(
+        )).select_related(
             'item_medicion', 'delegacion', 'compromiso_agenda', 'solicitante', 'tipo_actividad',
             'actividad_origen',
-        ).annotate(
-            tiene_evidencia_aprobada=Exists(
-                Evidencia.objects.filter(
-                    actividad_id=OuterRef('pk'),
-                    estado=Evidencia.Estado.APROBADA,
-                )
-            )
         ).prefetch_related(
             'evidencias',
             'compromisos',
@@ -2082,8 +2076,16 @@ def _url_ficha_actividad(actividad):
     return f"{url}#actividad-{actividad.pk}"
 
 
-def _guardar_fotos(actividad, fotos, subido_por):
+def _momento_elegido(request):
+    """Momento indicado en el formulario (INICIO/FINAL); vacío = automático."""
+    momento = request.POST.get('momento_fotos', '')
+    return momento if momento in Evidencia.Momento.values else None
+
+
+def _guardar_fotos(actividad, fotos, subido_por, momento=None):
     _validar_fotos(fotos)
+    # Una carga = un mismo momento: se decide antes de crear la primera foto.
+    momento = momento or Evidencia.momento_sugerido(actividad)
     evidencias = []
     for foto in fotos:
         # Imagen -> archivo_foto; documento PDF -> archivo (RF-012).
@@ -2091,6 +2093,7 @@ def _guardar_fotos(actividad, fotos, subido_por):
             actividad=actividad,
             subido_por=subido_por,
             estado=Evidencia.Estado.PENDIENTE,
+            momento=momento,
             **campos_archivo_evidencia(foto, subido_por),
         ))
     return evidencias
@@ -2614,14 +2617,8 @@ def web_agregar_evidencia(request, actividad_id):
     try:
         with transaction.atomic():
             actividad = Actividad.objects.select_for_update().get(pk=actividad.pk)
-            if Evidencia.objects.filter(
-                actividad=actividad,
-                estado=Evidencia.Estado.APROBADA,
-            ).exists():
-                messages.error(
-                    request,
-                    'La actividad está cerrada porque ya tiene una evidencia aprobada.',
-                )
+            if actividad.cerrada_a_evidencias():
+                messages.error(request, Actividad.MENSAJE_CERRADA_A_EVIDENCIAS)
                 return redirect(_url_ficha_actividad(actividad))
             fotos = request.FILES.getlist('fotos')
             if not fotos:
@@ -2754,6 +2751,70 @@ def web_comentar_compromiso(request, compromiso_id):
 EVIDENCIAS_POR_PAGINA = 48
 
 
+def _preparar_tarjeta_validacion(ev):
+    """Datos de la tarjeta: una evidencia suelta o el caso completo (inicio y final)."""
+    ev.compromiso = ev.actividad.compromiso_vinculado
+    ev.bloqueo_validacion = ev.motivo_bloqueo_validacion()
+    ev.es_caso = bool(ev.momento)
+    ev.decidir = ev
+    resueltas = (Evidencia.Estado.APROBADA, Evidencia.Estado.RECHAZADA)
+    ev.reabrir = ev if ev.estado in resueltas else None
+    ev.opciones_reapertura = []
+    if not ev.es_caso:
+        return
+    fotos = [foto for foto in ev.actividad.evidencias.all() if foto.momento]
+    _opciones_de_reapertura(ev, [foto for foto in fotos if foto.estado in resueltas])
+    vigentes = [foto for foto in fotos if foto.estado != Evidencia.Estado.RECHAZADA]
+    fotos = sorted(vigentes or fotos, key=lambda foto: (foto.fecha_subida, foto.pk))
+    ev.fotos_inicio = [foto for foto in fotos if foto.momento == Evidencia.Momento.INICIO]
+    ev.fotos_final = [foto for foto in fotos if foto.momento == Evidencia.Momento.FINAL]
+    ev.estado_inicio = _estado_de_fotos(ev.fotos_inicio)
+    ev.estado_final = _estado_de_fotos(ev.fotos_final)
+    abiertos = (Evidencia.Estado.PENDIENTE, Evidencia.Estado.CORRECCION)
+    # El caso se decide desde una foto pendiente; la decisión alcanza a las demás pendientes.
+    ev.decidir = next((foto for foto in fotos if foto.estado in abiertos), ev)
+    por_decidir = [
+        etiqueta
+        for estado, etiqueta in ((ev.estado_inicio, 'inicio'), (ev.estado_final, 'final'))
+        if estado in abiertos
+    ]
+    ev.etiqueta_decision = ' y '.join(por_decidir) or 'caso'
+    ev.espera_final = ev.estado_inicio == Evidencia.Estado.APROBADA and not ev.fotos_final
+
+
+def _opciones_de_reapertura(ev, resueltas):
+    """Qué puede reabrir Coordinación en el caso: inicio, final o ambos."""
+    if not resueltas:
+        return
+    ev.reabrir = resueltas[0]
+    momentos = {foto.momento for foto in resueltas}
+    if momentos == {Evidencia.Momento.INICIO, Evidencia.Momento.FINAL}:
+        ev.opciones_reapertura = [
+            (Evidencia.Momento.FINAL, 'Solo la foto final'),
+            (Evidencia.Momento.INICIO, 'Solo la foto de inicio'),
+            ('AMBOS', 'Inicio y final'),
+        ]
+    else:
+        momento = momentos.pop()
+        ev.opciones_reapertura = [
+            (momento, 'Las fotos de inicio' if momento == Evidencia.Momento.INICIO else 'Las fotos finales'),
+        ]
+
+
+def _estado_de_fotos(fotos):
+    """Estado de un grupo de fotos (inicio o final): lo más urgente primero."""
+    estados = {foto.estado for foto in fotos}
+    for estado in (
+        Evidencia.Estado.CORRECCION,
+        Evidencia.Estado.PENDIENTE,
+        Evidencia.Estado.RECHAZADA,
+        Evidencia.Estado.APROBADA,
+    ):
+        if estado in estados:
+            return estado
+    return None
+
+
 def web_verificacion(request):
     if not request.user.is_authenticated:
         return redirect('web_login')
@@ -2769,6 +2830,8 @@ def web_verificacion(request):
     )
     delegacion_filtro = request.GET.get('delegacion_id')
     estado_filtro = request.GET.get('estado', 'PENDIENTE')
+    if estado_filtro not in {estado for estado, _, _ in PESTANAS_VALIDACION}:
+        estado_filtro = 'PENDIENTE'
 
     evidencias = Evidencia.objects.all()
     if request.user.esta_limitado_a_delegacion:
@@ -2776,22 +2839,37 @@ def web_verificacion(request):
             evidencias = evidencias.filter(actividad__delegacion_id=request.user.delegacion_id)
         else:
             evidencias = evidencias.none()
-    evidencias = evidencias.select_related(
-        'actividad__delegacion', 'actividad__funcionario', 'verificador'
-    ).order_by('-fecha_subida')
-
     if delegacion_filtro:
         try:
             evidencias = evidencias.filter(actividad__delegacion_id=int(delegacion_filtro))
         except ValueError:
             pass
 
+    # Pestañas de la bandeja, con cuántas tarjetas tiene cada una.
+    pestanas = [
+        {'estado': estado, 'etiqueta': etiqueta, 'icono': icono,
+         'total': _tarjetas_de_validacion(
+             evidencias if estado == 'TODOS' else evidencias.filter(estado=estado)
+         ).count()}
+        for estado, etiqueta, icono in PESTANAS_VALIDACION
+    ]
+
     if estado_filtro and estado_filtro != 'TODOS':
         evidencias = evidencias.filter(estado=estado_filtro)
+
+    evidencias = _tarjetas_de_validacion(evidencias).select_related(
+        'actividad__delegacion', 'actividad__funcionario', 'verificador',
+        'actividad__compromiso_agenda',
+    ).prefetch_related(
+        'actividad__evidencias', 'actividad__compromisos',
+    ).order_by('-fecha_subida')
 
     # R7 (Actividad 5): la bandeja se pagina; antes dibujaba todas las evidencias
     # del filtro (más de mil con el volumen de la prueba de rendimiento).
     pagina = Paginator(evidencias, EVIDENCIAS_POR_PAGINA).get_page(request.GET.get('page'))
+    # Se recorre el mismo QuerySet que usa la plantilla: su caché conserva estos atributos.
+    for ev in pagina.object_list:
+        _preparar_tarjeta_validacion(ev)
     return render(request, 'verificacion_check.html', {
         'evidencias': pagina.object_list,
         'page_obj': pagina,
@@ -2800,7 +2878,28 @@ def web_verificacion(request):
         'delegaciones': delegaciones,
         'delegacion_filtro': int(delegacion_filtro) if delegacion_filtro else None,
         'estado_filtro': estado_filtro,
+        'pestanas': pestanas,
     })
+
+
+PESTANAS_VALIDACION = (
+    ('PENDIENTE', 'Por validar', 'bi-hourglass-split'),
+    ('APROBADA', 'Validadas', 'bi-check2-circle'),
+    ('CORRECCION', 'En corrección', 'bi-arrow-repeat'),
+    ('RECHAZADA', 'Rechazadas', 'bi-x-circle'),
+    ('TODOS', 'Todas', 'bi-collection'),
+)
+
+
+def _tarjetas_de_validacion(evidencias):
+    """Una tarjeta por caso: de las fotos de inicio y final de una actividad con
+    compromiso se deja solo la primera del filtro; las evidencias sueltas quedan todas."""
+    foto_anterior_del_caso = evidencias.filter(
+        actividad_id=OuterRef('actividad_id'),
+        momento__isnull=False,
+        pk__lt=OuterRef('pk'),
+    ).order_by().values('pk')
+    return evidencias.exclude(Q(momento__isnull=False) & Exists(foto_anterior_del_caso))
 
 def web_validar_evidencia(request, evidencia_id):
     if (
@@ -2825,9 +2924,6 @@ def web_validar_evidencia(request, evidencia_id):
             ),
             id=evidencia_id,
         )
-        if evidencia.es_autovalidacion(request.user):
-            messages.error(request, Evidencia.MENSAJE_AUTOVALIDACION)
-            return redirect('web_verificacion')
         if evidencia.estado not in (
             Evidencia.Estado.PENDIENTE,
             Evidencia.Estado.CORRECCION,
@@ -2848,25 +2944,35 @@ def web_validar_evidencia(request, evidencia_id):
                 ),
             )
             return redirect('web_verificacion')
+        # Inicio y final del compromiso se deciden juntos.
+        decididas = [evidencia, *evidencia.evidencias_del_par()]
+        if any(ev.es_autovalidacion(request.user) for ev in decididas):
+            messages.error(request, Evidencia.MENSAJE_AUTOVALIDACION)
+            return redirect('web_verificacion')
+        bloqueo = evidencia.motivo_bloqueo_validacion()
+        if bloqueo:
+            messages.error(request, bloqueo)
+            return redirect('web_verificacion')
 
         decision = form.cleaned_data['decision']
         observacion = form.cleaned_data['observacion'].strip()
         with transaction.atomic():
-            estado_anterior = evidencia.estado
-
-            evidencia.estado = decision
-            evidencia.observacion = observacion
-            evidencia.observacion_rechazo = (
-                observacion
-                if decision in (
-                    Evidencia.Estado.RECHAZADA,
-                    Evidencia.Estado.CORRECCION,
+            estados_anteriores = {}
+            for ev in decididas:
+                estados_anteriores[ev.pk] = ev.estado
+                ev.estado = decision
+                ev.observacion = observacion
+                ev.observacion_rechazo = (
+                    observacion
+                    if decision in (
+                        Evidencia.Estado.RECHAZADA,
+                        Evidencia.Estado.CORRECCION,
+                    )
+                    else None
                 )
-                else None
-            )
-            evidencia.verificador = request.user
-            evidencia.fecha_validacion = timezone.now()
-            evidencia.save()
+                ev.verificador = request.user
+                ev.fecha_validacion = timezone.now()
+                ev.save()
 
             metrics_snapshot = None
             item = evidencia.actividad.item_medicion
@@ -2891,32 +2997,131 @@ def web_validar_evidencia(request, evidencia_id):
                         'semaforo': metricas_item['semaforo'],
                     }
 
-            RegistroAuditoria.objects.create(
-                usuario=request.user,
-                funcionario=request.user,
-                accion='VALIDAR_EVIDENCIA',
-                evento='APROBACION' if decision == Evidencia.Estado.APROBADA else 'MODIFICACION',
-                entidad='Evidencia',
-                identificador=str(evidencia.pk),
-                identificador_registro=str(evidencia.pk),
-                valor_anterior={
-                    'estado': estado_anterior,
-                },
-                valor_nuevo={
-                    'estado': decision,
-                    'observacion': observacion,
-                    'codigo': evidencia.codigo_verificador,
-                    'metricas_item': metrics_snapshot,
-                },
-                ip_origen=obtener_ip_cliente(request) or None,
-            )
+            for ev in decididas:
+                RegistroAuditoria.objects.create(
+                    usuario=request.user,
+                    funcionario=request.user,
+                    accion='VALIDAR_EVIDENCIA',
+                    evento='APROBACION' if decision == Evidencia.Estado.APROBADA else 'MODIFICACION',
+                    entidad='Evidencia',
+                    identificador=str(ev.pk),
+                    identificador_registro=str(ev.pk),
+                    valor_anterior={
+                        'estado': estados_anteriores[ev.pk],
+                    },
+                    valor_nuevo={
+                        'estado': decision,
+                        'observacion': observacion,
+                        'codigo': ev.codigo_verificador,
+                        'momento': ev.momento,
+                        'metricas_item': metrics_snapshot,
+                    },
+                    ip_origen=obtener_ip_cliente(request) or None,
+                )
 
+        codigos = ', '.join(ev.codigo_verificador for ev in decididas)
         messages.success(
             request,
-            f"Evidencia {evidencia.codigo_verificador} validada como {evidencia.get_estado_display()}.",
+            f"Evidencia{'s' if len(decididas) > 1 else ''} {codigos} "
+            f"validada{'s' if len(decididas) > 1 else ''} como {evidencia.get_estado_display()}.",
         )
 
     return redirect('web_verificacion')
+
+@require_POST
+def web_reabrir_validacion(request, evidencia_id):
+    """Coordinación/Administración devuelve a corrección una validación ya decidida.
+
+    No toca las fotos (son la prueba): cambia su estado a En corrección con un
+    motivo, queda en la auditoría y, si el compromiso estaba Realizado, vuelve a
+    En proceso.
+    """
+    destino = f"{reverse('web_verificacion')}?estado=CORRECCION"
+    if not request.user.is_authenticated or not request.user.puede_reabrir_validaciones:
+        messages.error(
+            request,
+            'Solo Coordinación y Administración pueden reabrir una validación ya decidida.',
+        )
+        return redirect('web_verificacion')
+
+    evidencias = Evidencia.objects.all()
+    if request.user.esta_limitado_a_delegacion:
+        evidencias = evidencias.filter(actividad__delegacion_id=request.user.delegacion_id)
+    evidencia = get_object_or_404(
+        evidencias.select_related('actividad__item__periodo', 'actividad__item_medicion__periodo'),
+        id=evidencia_id,
+    )
+    form = ReabrirValidacionForm(request.POST)
+    if not form.is_valid():
+        messages.error(
+            request,
+            '; '.join(error for errors in form.errors.values() for error in errors),
+        )
+        return redirect(request.META.get('HTTP_REFERER') or 'web_verificacion')
+    bloqueo = evidencia.motivo_bloqueo_reapertura()
+    if bloqueo:
+        messages.error(request, bloqueo)
+        return redirect('web_verificacion')
+
+    motivo = form.cleaned_data['motivo']
+    alcance = form.cleaned_data['alcance'] or None
+    with transaction.atomic():
+        # Bloquea las filas: dos coordinadores no reabren ni deciden a la vez.
+        list(Evidencia.objects.select_for_update().filter(actividad_id=evidencia.actividad_id))
+        evidencia.refresh_from_db()
+        reabiertas = evidencia.evidencias_a_reabrir(alcance)
+        if not reabiertas:
+            messages.error(request, Evidencia.MENSAJE_NADA_QUE_REABRIR)
+            return redirect('web_verificacion')
+        compromiso = evidencia.actividad.compromiso_vinculado
+        estado_compromiso = compromiso.estado if compromiso else None
+        ahora = timezone.now()
+        for ev in reabiertas:
+            anterior = {
+                'estado': ev.estado,
+                'observacion': ev.observacion,
+                'verificador_id': ev.verificador_id,
+                'fecha_validacion': ev.fecha_validacion.isoformat() if ev.fecha_validacion else None,
+            }
+            ev.estado = Evidencia.Estado.CORRECCION
+            ev.observacion = motivo
+            ev.observacion_rechazo = motivo
+            ev.verificador = request.user
+            ev.fecha_validacion = ahora
+            ev.save()
+            RegistroAuditoria.objects.create(
+                usuario=request.user,
+                funcionario=request.user,
+                accion='REABRIR_VALIDACION_EVIDENCIA',
+                evento='MODIFICACION',
+                entidad='Evidencia',
+                identificador=str(ev.pk),
+                identificador_registro=str(ev.pk),
+                valor_anterior=anterior,
+                valor_nuevo={
+                    'estado': ev.estado,
+                    'motivo': motivo,
+                    'codigo': ev.codigo_verificador,
+                    'momento': ev.momento,
+                },
+                ip_origen=obtener_ip_cliente(request) or None,
+            )
+        if compromiso:
+            compromiso.refresh_from_db()
+
+    codigos = ', '.join(ev.codigo_verificador for ev in reabiertas)
+    mensaje = (
+        f"Validación reabierta: {codigos} "
+        f"{'vuelven' if len(reabiertas) > 1 else 'vuelve'} a En corrección."
+    )
+    if compromiso and compromiso.estado != estado_compromiso:
+        mensaje += (
+            f' El compromiso #{compromiso.pk} pasó de '
+            f'{CompromisoAgenda.Estado(estado_compromiso).label} a {compromiso.get_estado_display()}.'
+        )
+    messages.success(request, mensaje)
+    return redirect(destino)
+
 
 def web_tubo(request):
     periodos = PeriodoMedicion.objects.order_by('-fecha_inicio', '-pk')
@@ -3616,7 +3821,12 @@ class CompromisoUpdateView(LoginRequiredMixin, ConcurrenciaContextMixin, UpdateV
                         evidencias_reemplazadas.append(evidencia.codigo_verificador)
                 evidencias_nuevas = [
                     evidencia.codigo_verificador
-                    for evidencia in _guardar_fotos(actividad_fotos, fotos, self.request.user)
+                    for evidencia in _guardar_fotos(
+                        actividad_fotos,
+                        fotos,
+                        self.request.user,
+                        momento=_momento_elegido(self.request),
+                    )
                 ]
                 RegistroAuditoria.objects.create(
                     usuario=self.request.user,
@@ -3815,13 +4025,8 @@ def web_terreno(request):
             try:
                 with transaction.atomic():
                     actividad = Actividad.objects.select_for_update().get(pk=actividad.pk)
-                    if Evidencia.objects.filter(
-                        actividad=actividad, estado=Evidencia.Estado.APROBADA,
-                    ).exists():
-                        messages.error(
-                            request,
-                            'La actividad está cerrada porque ya tiene una evidencia aprobada.',
-                        )
+                    if actividad.cerrada_a_evidencias():
+                        messages.error(request, Actividad.MENSAJE_CERRADA_A_EVIDENCIAS)
                         return redirect('web_terreno')
                     evidencias = _guardar_fotos(actividad, fotos, request.user)
                     RegistroAuditoria.objects.create(
@@ -3965,10 +4170,11 @@ def web_terreno(request):
         return redirect(_url_ficha_actividad(actividad))
 
     # Solo las actividades que aún admiten fotos: ni anuladas ni cerradas por una
-    # evidencia aprobada (las mismas reglas que "Agregar evidencia" en la ficha).
-    actividades_abiertas = actividades.filter(anulada=False).exclude(
-        evidencias__estado=Evidencia.Estado.APROBADA,
-    ).select_related('funcionario').distinct()
+    # evidencia aprobada (las mismas reglas que "Agregar evidencia" en la ficha;
+    # con compromiso sigue abierta hasta que se apruebe la foto final).
+    actividades_abiertas = Actividad.anotar_cierre_evidencias(
+        actividades.filter(anulada=False)
+    ).filter(cerrada_a_evidencias=False).select_related('funcionario')
     return render(request, 'terreno_movil.html', {
         'items_medicion': items_medicion,
         'actividades_existentes': actividades_abiertas[:200],

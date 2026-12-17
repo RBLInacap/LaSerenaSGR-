@@ -146,6 +146,7 @@ urlpatterns = [
     path('verificacion/', web_views.web_verificacion, name='web_verificacion'),
     path('evidencias/', web_views.web_verificacion, name='web_evidencias'),
     path('verificacion/<int:evidencia_id>/validar/', web_views.web_validar_evidencia, name='web_validar_evidencia'),
+    path('verificacion/<int:evidencia_id>/reabrir/', web_views.web_reabrir_validacion, name='web_reabrir_validacion'),
     path('tubo/', web_views.web_tubo, name='web_tubo'),
     path('tubo/calendario/', web_views.web_tubo_calendario, name='web_tubo_calendario'),
     path('tubo/<int:compromiso_id>/cambiar-estado/', web_views.web_cambiar_estado_compromiso, name='web_cambiar_estado_compromiso'),

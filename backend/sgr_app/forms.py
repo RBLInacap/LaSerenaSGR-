@@ -541,6 +541,10 @@ class CompromisoEstadoForm(forms.Form):
                 raise ValidationError(
                     'Para cerrar el compromiso, debe tener evidencia asociada y todas sus evidencias deben estar aprobadas.'
                 )
+            if not evidencias.filter(momento=Evidencia.Momento.FINAL).exists():
+                raise ValidationError(
+                    'Para cerrar el compromiso, sube la foto FINAL (trabajo terminado) y espera que el delegado la apruebe.'
+                )
         return estado
 
     def clean_observacion(self):
@@ -2143,6 +2147,29 @@ class ValidarEvidenciaForm(forms.Form):
         elif 'observacion' in cleaned_data:
             cleaned_data['observacion'] = cleaned_data['observacion'].strip()
         return cleaned_data
+
+
+class ReabrirValidacionForm(forms.Form):
+    """Coordinación/Administración devuelve a corrección una validación ya decidida."""
+    alcance = forms.ChoiceField(
+        required=False,
+        choices=(
+            ('', 'Esta foto'),
+            (Evidencia.Momento.INICIO, 'Solo el inicio'),
+            (Evidencia.Momento.FINAL, 'Solo el final'),
+            ('AMBOS', 'Inicio y final'),
+        ),
+    )
+    motivo = forms.CharField(
+        max_length=2000,
+        error_messages={'required': 'Indica el motivo para reabrir la validación.'},
+    )
+
+    def clean_motivo(self):
+        motivo = self.cleaned_data['motivo'].strip()
+        if not motivo:
+            raise forms.ValidationError('Indica el motivo para reabrir la validación.')
+        return motivo
 
 
 # =============================================================================

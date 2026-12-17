@@ -1,0 +1,53 @@
+{% comment %}
+Columna de un caso en la bandeja de validación: fotos de INICIO o de FINAL.
+Variables: fotos (lista de Evidencia), titulo, momento ('INICIO' | 'FINAL'),
+estado (estado del grupo) y espera (inicio aprobado y aún sin foto final).
+Se muestra la primera foto en grande y hasta tres más en miniatura (+N si son más de 4).
+{% endcomment %}
+<div class="col-6 d-flex flex-column {% if momento == 'INICIO' %}border-end border-white border-2{% endif %}">
+  <div class="d-flex justify-content-between align-items-center px-3 py-2 small fw-semibold text-white {% if momento == 'INICIO' %}bg-secondary{% else %}bg-success{% endif %}">
+    <span><i class="bi {% if momento == 'INICIO' %}bi-hourglass-top{% else %}bi-check2-square{% endif %} me-1" aria-hidden="true"></i>{{ titulo }}{% if momento == 'INICIO' %} · antes del trabajo{% else %} · trabajo terminado{% endif %}</span>
+    <span class="badge bg-white text-dark">{{ fotos|length }} foto{{ fotos|length|pluralize }}</span>
+  </div>
+  {% if fotos %}
+    {% with principal=fotos.0 %}
+      <a href="{{ principal.get_foto_url }}" target="_blank" rel="noopener" class="d-block bg-dark position-relative" style="aspect-ratio: 4 / 3;" title="Abrir {{ principal.codigo_verificador }} en tamaño completo">
+        {% if principal.es_documento %}
+          <span class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-danger bg-light"><i class="bi bi-file-earmark-pdf fs-1" aria-hidden="true"></i><span class="small">Abrir PDF</span></span>
+        {% else %}
+          <img src="{{ principal.get_foto_url }}" class="w-100 h-100 object-fit-contain" alt="{{ titulo }}: foto {{ principal.codigo_verificador }}">
+        {% endif %}
+        <span class="position-absolute bottom-0 start-0 m-2 badge bg-white text-dark border shadow-sm">{{ principal.codigo_verificador }}</span>
+        {% if estado %}
+          <span class="position-absolute top-0 end-0 m-2 badge shadow-sm {% if estado == 'APROBADA' %}bg-success{% elif estado == 'PENDIENTE' %}badge-ambar{% elif estado == 'CORRECCION' %}badge-teja{% else %}bg-danger{% endif %}">
+            {% if estado == 'APROBADA' %}<i class="bi bi-check-lg me-1" aria-hidden="true"></i>Aprobada{% elif estado == 'PENDIENTE' %}Por validar{% elif estado == 'CORRECCION' %}Requiere corrección{% else %}Rechazada{% endif %}
+          </span>
+        {% endif %}
+      </a>
+    {% endwith %}
+    {% if fotos|length > 1 %}
+      <div class="row g-1 p-1 m-0 bg-light justify-content-center">
+        {% for foto in fotos|slice:"1:4" %}
+          <div class="col-4">
+            <a href="{{ foto.get_foto_url }}" target="_blank" rel="noopener" class="d-block border rounded overflow-hidden bg-dark position-relative" style="aspect-ratio: 4 / 3;" title="Abrir {{ foto.codigo_verificador }}">
+              {% if foto.es_documento %}
+                <span class="w-100 h-100 d-flex align-items-center justify-content-center text-danger bg-light"><i class="bi bi-file-earmark-pdf fs-4" aria-hidden="true"></i></span>
+              {% else %}
+                <img src="{{ foto.get_foto_url }}" class="w-100 h-100 object-fit-contain" alt="{{ titulo }}: foto {{ foto.codigo_verificador }}">
+              {% endif %}
+              {% if forloop.last and fotos|length > 4 %}
+                <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center fw-bold text-white" style="background: rgba(0,0,0,.55);">+{{ fotos|length|add:"-4" }}</span>
+              {% endif %}
+            </a>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center small text-secondary bg-light p-3" style="aspect-ratio: 4 / 3;">
+      <i class="bi bi-camera fs-2 mb-1" aria-hidden="true"></i>
+      <strong>Falta la foto {% if momento == 'INICIO' %}de inicio{% else %}final{% endif %}</strong>
+      {% if espera %}<span class="mt-1">Cuando se suba, el caso vuelve a la bandeja para validarla.</span>{% endif %}
+    </div>
+  {% endif %}
+</div>
