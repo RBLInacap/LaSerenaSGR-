@@ -160,7 +160,8 @@ class BrechasMunicipalidadTests(TestCase):
         compromiso = self._compromiso(actividad=actividad)
         actividad.compromiso_agenda = compromiso
         actividad.save(update_fields=['compromiso_agenda'])
-        evidencia = Evidencia.objects.create(actividad=actividad)
+        evidencia = Evidencia.objects.create(actividad=actividad)  # INICIO
+        Evidencia.objects.create(actividad=actividad)  # FINAL: sin ella no se cierra
         self._c(self.delegado).post(f'/verificacion/{evidencia.pk}/validar/', {'decision': 'APROBADA'})
         compromiso.refresh_from_db()
         self.assertEqual(compromiso.estado, CompromisoAgenda.Estado.REALIZADO)
@@ -275,6 +276,9 @@ class BrechasMunicipalidadTests(TestCase):
         self.assertEqual(atencion.estado_validacion, 'PENDIENTE')
         self.assertIsNotNone(atencion.actividad.compromiso_agenda)
         evidencia = atencion.actividad.evidencias.get()
+        self.assertEqual(evidencia.momento, Evidencia.Momento.INICIO)
+        # Regla inicio/final: el delegado valida cuando ya estÃ¡ la foto final.
+        Evidencia.objects.create(actividad=atencion.actividad)
         self._c(self.delegado).post(f'/verificacion/{evidencia.pk}/validar/', {'decision': 'APROBADA'})
         metricas = calcular_metricas_funcionario(self.social, self.periodo)
         self.assertEqual(metricas['items'][0]['avance_aprobado'], 1)

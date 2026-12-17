@@ -58,6 +58,7 @@ from sgr_app.validators import (
 )
 from sgr_app.services.evidencias import validar_archivo_evidencia
 from sgr_app.web_views import _agrupar_funcionarios_por_cargo
+from sgr_app.test_evidencia_inicio_final import ligar_compromiso_con_par
 
 
 
@@ -2464,6 +2465,11 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad,
             estado=Evidencia.Estado.PENDIENTE,
         )
+        # Regla inicio/final: el par se aprueba junto y cierra el compromiso.
+        final = Evidencia.objects.create(
+            actividad=actividad,
+            estado=Evidencia.Estado.PENDIENTE,
+        )
         compromiso.estado = CompromisoAgenda.Estado.PENDIENTE
         compromiso.save(update_fields=['estado'])
         supervisor = Usuario.objects.create_user(
@@ -2487,6 +2493,10 @@ class ActivityWorkflowTests(TestCase):
         compromiso.refresh_from_db()
         self.assertEqual(evidencia.estado, Evidencia.Estado.APROBADA)
         self.assertEqual(evidencia.verificador_id, supervisor.pk)
+        final.refresh_from_db()
+        self.assertEqual(evidencia.momento, Evidencia.Momento.INICIO)
+        self.assertEqual(final.momento, Evidencia.Momento.FINAL)
+        self.assertEqual(final.estado, Evidencia.Estado.APROBADA)
         self.assertEqual(compromiso.estado, CompromisoAgenda.Estado.REALIZADO)
         audit = RegistroAuditoria.objects.get(
             entidad='Evidencia',
@@ -2522,6 +2532,7 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad,
             estado=Evidencia.Estado.PENDIENTE,
         )
+        ligar_compromiso_con_par(actividad, self.funcionario)
         supervisor = Usuario.objects.create_user(
             username='supervisor.validacion.meta',
             password='TestPassword123!',
@@ -2624,6 +2635,7 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad,
             estado=Evidencia.Estado.PENDIENTE,
         )
+        ligar_compromiso_con_par(actividad, self.funcionario)
         delegado = Usuario.objects.create_user(
             username='delegado.validacion.correccion',
             password='TestPassword123!',
@@ -2679,6 +2691,7 @@ class ActivityWorkflowTests(TestCase):
             actividad=actividad,
             estado=Evidencia.Estado.PENDIENTE,
         )
+        Evidencia.objects.create(actividad=actividad, estado=Evidencia.Estado.PENDIENTE)
         compromiso.estado = CompromisoAgenda.Estado.PENDIENTE
         compromiso.save(update_fields=['estado'])
         supervisor = Usuario.objects.create_user(

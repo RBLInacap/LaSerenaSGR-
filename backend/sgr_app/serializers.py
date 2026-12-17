@@ -274,10 +274,10 @@ class EvidenciaSerializer(serializers.ModelSerializer):
             'id', 'actividad', 'codigo_verificador', 'archivo_foto', 'url_foto_simulada',
             'hash_sha256', 'estado', 'verificador', 'verificador_nombre',
             'fecha_validacion', 'observacion', 'fecha_subida', 'metadatos',
-            'subido_por', 'subido_por_nombre', 'archivos_deshabilitados_en',
+            'subido_por', 'subido_por_nombre', 'archivos_deshabilitados_en', 'momento',
         ]
         read_only_fields = [
-            'id', 'codigo_verificador', 'hash_sha256', 'fecha_subida',
+            'id', 'codigo_verificador', 'hash_sha256', 'fecha_subida', 'momento',
             'estado', 'verificador', 'fecha_validacion',
             'metadatos', 'subido_por', 'subido_por_nombre', 'archivos_deshabilitados_en',
         ]
@@ -295,12 +295,9 @@ class EvidenciaSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 'actividad': 'No se puede asociar evidencia a una actividad anulada.'
             })
-        if self.instance is None and actividad and Evidencia.objects.filter(
-            actividad=actividad,
-            estado=Evidencia.Estado.APROBADA,
-        ).exists():
+        if self.instance is None and actividad and actividad.cerrada_a_evidencias():
             raise serializers.ValidationError({
-                'actividad': 'La actividad está cerrada porque ya tiene una evidencia aprobada.'
+                'actividad': Actividad.MENSAJE_CERRADA_A_EVIDENCIAS
             })
         archivo = attrs.get('archivo_foto')
         if archivo:

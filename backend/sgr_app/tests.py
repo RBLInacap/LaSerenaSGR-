@@ -13,6 +13,7 @@ from sgr_app.models import (
     Actividad, Evidencia, CompromisoAgenda, CasoSocial, AtencionSocial,
     MetaModel, PasswordResetCode, RegistroAuditoria, generar_codigo_evidencia,
 )
+from sgr_app.test_evidencia_inicio_final import ligar_compromiso_con_par
 from sgr_app.services.calculos import (
     calcular_dias_periodo,
     determinar_color_semaforo,
@@ -385,6 +386,7 @@ class MatrizSGRTestSuite(TestCase):
             accion_ejecutada="Realizado", fecha_actividad=date(2026, 8, 1)
         )
         ev = Evidencia.objects.create(actividad=act, estado=Evidencia.Estado.PENDIENTE)
+        ligar_compromiso_con_par(act, self.usuario)
 
         # 1. Funcionario intenta auto-aprobarse -> Debe retornar HTTP 403 Forbidden
         c.force_login(self.usuario)
@@ -410,6 +412,7 @@ class MatrizSGRTestSuite(TestCase):
             actividad=actividad,
             estado=Evidencia.Estado.PENDIENTE,
         )
+        ligar_compromiso_con_par(actividad, self.usuario)
         admin = Usuario.objects.create_superuser(
             username='admin.spoof.validation',
             email='admin.validation@example.com',

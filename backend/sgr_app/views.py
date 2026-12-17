@@ -1087,13 +1087,8 @@ class EvidenciaViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, viewsets.Mod
                 raise DRFValidationError({
                     'actividad': 'No se puede asociar evidencia a una actividad anulada.'
                 })
-            if Evidencia.objects.filter(
-                actividad=actividad,
-                estado=Evidencia.Estado.APROBADA,
-            ).exists():
-                raise DRFValidationError({
-                    'actividad': 'La actividad está cerrada porque ya tiene una evidencia aprobada.'
-                })
+            if actividad.cerrada_a_evidencias():
+                raise DRFValidationError({'actividad': Actividad.MENSAJE_CERRADA_A_EVIDENCIAS})
             evidencia = serializer.save()
             registrar_evento_auditoria(
                 self.request,
@@ -1202,43 +1197,55 @@ class EvidenciaViewSet(SinBorradoFisicoMixin, ConcurrenciaAPIMixin, viewsets.Mod
                 raise DRFValidationError({
                     'actividad': 'No se puede validar evidencia de una actividad anulada.'
                 })
-            estado_anterior = evidencia.estado
-            evidencia.estado = decision
-            evidencia.observacion = observacion
-            evidencia.observacion_rechazo = (
-                observacion
-                if decision in (
-                    Evidencia.Estado.RECHAZADA,
-                    Evidencia.Estado.CORRECCION,
+            # Inicio y final del compromiso se deciden juntos.
+            decididas = [
+                evidencia,
+                *evidencia.evidencias_del_par().select_for_update(),
+            ]
+            if any(ev.es_autovalidacion(request.user) for ev in decididas):
+                raise DRFPermissionDenied(Evidencia.MENSAJE_AUTOVALIDACION)
+            bloqueo = evidencia.motivo_bloqueo_validacion()
+            if bloqueo:
+                raise DRFValidationError({'compromiso': bloqueo})
+            for ev in decididas:
+                estado_anterior = ev.estado
+                ev.estado = decision
+                ev.observacion = observacion
+                ev.observacion_rechazo = (
+                    observacion
+                    if decision in (
+                        Evidencia.Estado.RECHAZADA,
+                        Evidencia.Estado.CORRECCION,
+                    )
+                    else None
                 )
-                else None
-            )
-            evidencia.verificador = request.user
-            evidencia.fecha_validacion = timezone.now()
-            evidencia.save()
+                ev.verificador = request.user
+                ev.fecha_validacion = timezone.now()
+                ev.save()
 
-            RegistroAuditoria.objects.create(
-                usuario=request.user,
-                funcionario=request.user,
-                accion='VALIDAR_EVIDENCIA',
-                evento=(
-                    'APROBACION'
-                    if decision == Evidencia.Estado.APROBADA
-                    else 'MODIFICACION'
-                ),
-                entidad='Evidencia',
-                identificador=str(evidencia.pk),
-                identificador_registro=str(evidencia.pk),
-                valor_anterior={'estado': estado_anterior},
-                valor_nuevo={
-                    'estado': decision,
-                    'observacion': observacion,
-                    'codigo': evidencia.codigo_verificador,
-                    'verificador_id': request.user.pk,
-                    'fecha_validacion': evidencia.fecha_validacion.isoformat(),
-                },
-                ip_origen=obtener_ip_cliente(request) or None,
-            )
+                RegistroAuditoria.objects.create(
+                    usuario=request.user,
+                    funcionario=request.user,
+                    accion='VALIDAR_EVIDENCIA',
+                    evento=(
+                        'APROBACION'
+                        if decision == Evidencia.Estado.APROBADA
+                        else 'MODIFICACION'
+                    ),
+                    entidad='Evidencia',
+                    identificador=str(ev.pk),
+                    identificador_registro=str(ev.pk),
+                    valor_anterior={'estado': estado_anterior},
+                    valor_nuevo={
+                        'estado': decision,
+                        'observacion': observacion,
+                        'codigo': ev.codigo_verificador,
+                        'momento': ev.momento,
+                        'verificador_id': request.user.pk,
+                        'fecha_validacion': ev.fecha_validacion.isoformat(),
+                    },
+                    ip_origen=obtener_ip_cliente(request) or None,
+                )
 
         return Response(EvidenciaSerializer(evidencia).data)
 

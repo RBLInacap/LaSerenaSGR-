@@ -19,13 +19,7 @@
           {% endfor %}
         </select>
 
-        <select name="estado" aria-label="Filtrar por estado de revisión" class="form-select form-select-sm bg-white text-dark border fw-semibold w-auto" data-autoenviar>
-          <option value="TODOS" {% if estado_filtro == 'TODOS' %}selected{% endif %}>Todos los estados</option>
-          <option value="PENDIENTE" {% if estado_filtro == 'PENDIENTE' or not estado_filtro %}selected{% endif %}>Pendientes de validación</option>
-          <option value="APROBADA" {% if estado_filtro == 'APROBADA' %}selected{% endif %}>Aprobadas</option>
-          <option value="RECHAZADA" {% if estado_filtro == 'RECHAZADA' %}selected{% endif %}>Rechazadas</option>
-          <option value="CORRECCION" {% if estado_filtro == 'CORRECCION' %}selected{% endif %}>Requieren corrección</option>
-        </select>
+        <input type="hidden" name="estado" value="{{ estado_filtro|default:'PENDIENTE' }}">
       </form>
     </div>
 
@@ -39,20 +33,57 @@
     {% endif %}
   </div>
 
+  <!-- Pestañas: lo que falta validar y el historial de lo ya validado -->
+  <nav aria-label="Estado de las evidencias">
+    <ul class="nav nav-pills flex-wrap gap-2">
+      {% for p in pestanas %}
+        <li class="nav-item">
+          <a class="nav-link d-flex align-items-center gap-2 border fw-semibold {% if p.estado == estado_filtro %}active{% else %}bg-white text-dark{% endif %}"
+             href="?estado={{ p.estado }}{% if delegacion_filtro %}&amp;delegacion_id={{ delegacion_filtro }}{% endif %}"
+             {% if p.estado == estado_filtro %}aria-current="page"{% endif %}>
+            <i class="bi {{ p.icono }}" aria-hidden="true"></i>{{ p.etiqueta }}
+            <span class="badge rounded-pill {% if p.estado == estado_filtro %}bg-white text-dark{% else %}bg-secondary{% endif %}">{{ p.total }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  </nav>
+
   <!-- Grilla de Tarjetas de Evidencias -->
   <div class="row g-4">
     {% for ev in evidencias %}
-      <div class="col-12 col-md-6 col-lg-4">
+      {% with d=ev.decidir %}
+      {# Un caso trae inicio y final: ocupa el doble de ancho para que las fotos se vean bien. #}
+      <div class="col-12 {% if ev.es_caso %}col-lg-8{% else %}col-md-6 col-lg-4{% endif %}">
         <div class="card shadow-sm border h-100 overflow-hidden d-flex flex-column bg-white" id="evidencia-{{ ev.pk }}">
+          {% if ev.es_caso %}
+          <!-- Caso con compromiso: fotos de inicio y final juntas -->
+          <div class="d-flex justify-content-between align-items-center px-2 py-2 border-bottom bg-white">
+            <span class="badge bg-white text-dark border">
+              <i class="bi bi-flag-fill me-1" aria-hidden="true"></i>{% if ev.compromiso %}Compromiso #{{ ev.compromiso.pk }}{% else %}Caso{% endif %}
+            </span>
+            {% if ev.espera_final %}
+            <span class="badge bg-light text-dark border"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Inicio aprobado · falta la foto final
+            {% else %}
+            <span class="badge {% if d.estado == 'APROBADA' %}badge-verde{% elif d.estado == 'PENDIENTE' %}badge-ambar{% elif d.estado == 'CORRECCION' %}badge-teja{% else %}badge-rojo{% endif %}">
+              {% if d.estado == 'PENDIENTE' %}Pendiente: {{ ev.etiqueta_decision }}{% elif d.estado == 'CORRECCION' %}Requiere corrección{% else %}{{ d.get_estado_display }}{% endif %}
+            {% endif %}
+            </span>
+          </div>
+          <div class="row g-0" aria-label="Fotos de inicio y final del caso">
+            {% include "verificacion_momento_fotos.html" with fotos=ev.fotos_inicio titulo="Inicio" momento="INICIO" estado=ev.estado_inicio %}
+            {% include "verificacion_momento_fotos.html" with fotos=ev.fotos_final titulo="Final" momento="FINAL" estado=ev.estado_final espera=ev.espera_final %}
+          </div>
+          {% else %}
           <!-- Imagen y Badges -->
-          <div class="position-relative bg-light" style="height: 200px;">
+          <div class="position-relative bg-dark" style="aspect-ratio: 4 / 3;">
             {% if ev.es_documento %}
-            <a href="{{ ev.get_foto_url }}" target="_blank" rel="noopener" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-danger text-decoration-none">
+            <a href="{{ ev.get_foto_url }}" target="_blank" rel="noopener" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-danger text-decoration-none bg-light">
               <i class="bi bi-file-earmark-pdf display-4" aria-hidden="true"></i>
               <span class="fw-semibold">Abrir documento PDF</span>
             </a>
             {% else %}
-            <img src="{{ ev.get_foto_url }}" class="w-100 h-100 object-fit-cover" alt="Fotografía principal de la evidencia {{ ev.codigo_verificador }}{% if ev.actividad.item_medicion %} — {{ ev.actividad.item_medicion.nombre_item }}{% endif %}">
+            <img src="{{ ev.get_foto_url }}" class="w-100 h-100 object-fit-contain" alt="Fotografía principal de la evidencia {{ ev.codigo_verificador }}{% if ev.actividad.item_medicion %} — {{ ev.actividad.item_medicion.nombre_item }}{% endif %}">
             {% endif %}
             <span class="position-absolute top-0 start-0 m-2 badge bg-white text-dark border shadow-sm">
               Código {{ ev.codigo_verificador }}
@@ -61,6 +92,7 @@
               {% if ev.estado == 'PENDIENTE' %}Pendiente{% elif ev.estado == 'CORRECCION' %}Requiere corrección{% else %}{{ ev.get_estado_display }}{% endif %}
             </span>
           </div>
+          {% endif %}
 
           <!-- Cuerpo de la Tarjeta -->
           <div class="card-body p-3 d-flex flex-column justify-content-between">
@@ -69,11 +101,23 @@
               <p class="mb-2 text-secondary">{{ ev.actividad.accion_ejecutada }}</p>
               
               <div class="border-top pt-2 mt-2">
+                {% if ev.compromiso %}
+                  <div class="text-dark mb-1"><i class="bi bi-flag-fill text-secondary me-1" aria-hidden="true"></i> Compromiso: <strong>#{{ ev.compromiso.pk }}</strong> · {{ ev.compromiso.get_estado_display }}</div>
+                {% else %}
+                  <div class="text-warning-emphasis mb-1"><i class="bi bi-flag me-1" aria-hidden="true"></i> Sin compromiso asociado</div>
+                {% endif %}
                 {% if ev.actividad.direccion %}
                   <div class="text-dark mb-1"><i class="bi bi-geo-alt-fill text-danger me-1"></i> Dirección: <strong>{{ ev.actividad.direccion }}</strong></div>
                 {% endif %}
                 <div class="text-dark"><i class="bi bi-building text-secondary me-1"></i> Delegación: <strong>{{ ev.actividad.delegacion.nombre }}</strong></div>
                 <div class="text-dark"><i class="bi bi-person-fill text-secondary me-1"></i> Funcionario: <strong>{{ ev.actividad.funcionario.get_full_name|default:ev.actividad.funcionario.username }}</strong></div>
+                {% if ev.es_caso %}
+                  {% for foto in ev.fotos_inicio %}{% if forloop.first %}<div class="text-secondary"><i class="bi bi-calendar3 me-1"></i> Inicio cargado: {{ foto.fecha_subida|date:"d/m/Y H:i" }}{% if foto.subido_por %} por {{ foto.subido_por.get_full_name|default:foto.subido_por.username }}{% endif %}</div>{% endif %}{% endfor %}
+                  {% for foto in ev.fotos_final %}{% if forloop.last %}<div class="text-secondary"><i class="bi bi-calendar-check me-1"></i> Final cargado: {{ foto.fecha_subida|date:"d/m/Y H:i" }}{% if foto.subido_por %} por {{ foto.subido_por.get_full_name|default:foto.subido_por.username }}{% endif %}</div>{% endif %}{% endfor %}
+                  {% if d.verificador %}
+                    <div class="text-secondary">Verificó: {{ d.verificador.get_full_name|default:d.verificador.username }} · {{ d.fecha_validacion|date:"d/m/Y H:i" }}</div>
+                  {% endif %}
+                {% else %}
                 {% if ev.subido_por %}
                   <div class="text-dark"><i class="bi bi-cloud-upload text-secondary me-1"></i> Cargada por: <strong>{{ ev.subido_por.get_full_name|default:ev.subido_por.username }}</strong></div>
                 {% endif %}
@@ -94,13 +138,14 @@
                     {% if ev.metadatos.nombre_archivo %}· {{ ev.metadatos.nombre_archivo }}{% endif %}
                   </div>
                 {% endif %}
+                {% endif %}
                 {% if ev.archivos_deshabilitados_en %}
                   <div class="text-warning-emphasis">Archivo deshabilitado según política de retención el {{ ev.archivos_deshabilitados_en|date:"d/m/Y" }}. Se conserva en el archivo institucional.</div>
                 {% endif %}
-                {% if ev.observacion %}
-                  <div class="p-2 rounded border mt-2 text-dark {% if ev.estado == 'RECHAZADA' %}bg-danger-subtle{% elif ev.estado == 'CORRECCION' %}badge-teja{% else %}bg-light{% endif %}">
-                    <small class="fw-bold d-block">{% if ev.estado == 'CORRECCION' %}Corrección solicitada:{% elif ev.estado == 'RECHAZADA' %}Motivo de rechazo:{% else %}Observación de la validación:{% endif %}</small>
-                    "{{ ev.observacion }}"
+                {% if d.observacion %}
+                  <div class="p-2 rounded border mt-2 text-dark {% if d.estado == 'RECHAZADA' %}bg-danger-subtle{% elif d.estado == 'CORRECCION' %}badge-teja{% else %}bg-light{% endif %}">
+                    <small class="fw-bold d-block">{% if d.estado == 'CORRECCION' %}Corrección solicitada:{% elif d.estado == 'RECHAZADA' %}Motivo de rechazo:{% else %}Observación de la validación:{% endif %}</small>
+                    "{{ d.observacion }}"
                   </div>
                 {% endif %}
               </div>
@@ -108,47 +153,65 @@
 
             <!-- Botones de Acción según Rol -->
             {% if request.user.es_funcionario %}
-              {% if ev.estado == 'PENDIENTE' or ev.estado == 'CORRECCION' %}
+              {% if d.estado == 'PENDIENTE' or d.estado == 'CORRECCION' %}
               <div class="p-2 bg-light rounded text-center small text-secondary w-100 border mt-2">
                 <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i> Espera la validación de tu delegado
               </div>
               {% endif %}
-            {% elif ev.estado == 'APROBADA' or ev.estado == 'RECHAZADA' %}
-              <p class="small text-secondary border-top pt-2 mb-0">Evidencia ya resuelta: no admite más cambios.</p>
+            {% elif d.estado == 'APROBADA' or d.estado == 'RECHAZADA' %}
+              {% if ev.espera_final %}
+              <div class="alert alert-light border py-2 px-3 small mb-0 mt-2 d-flex gap-2" role="status">
+                <i class="bi bi-check2-circle text-success" aria-hidden="true"></i>
+                <div><strong>Inicio aprobado.</strong> Cuando el funcionario suba la foto final, el caso vuelve a esta bandeja para validarla y cerrar el compromiso.</div>
+              </div>
+              {% else %}
+              <p class="small text-secondary border-top pt-2 mb-0">{% if ev.es_caso %}Caso ya resuelto{% else %}Evidencia ya resuelta{% endif %}{% if request.user.puede_reabrir_validaciones %}.{% else %}: no admite más cambios.{% endif %}</p>
+              {% endif %}
+            {% elif ev.bloqueo_validacion %}
+              <div class="alert alert-warning py-2 px-3 small mb-0 mt-2 d-flex gap-2" role="status">
+                <i class="bi bi-lock-fill" aria-hidden="true"></i>
+                <div>{{ ev.bloqueo_validacion }}</div>
+              </div>
             {% else %}
               <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-                <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}" class="flex-grow-1">
+                <form method="POST" action="{% url 'web_validar_evidencia' d.id %}" class="flex-grow-1">
                   {% csrf_token %}
                   <input type="hidden" name="decision" value="APROBADA">
                   <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
-                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Aprobar
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> {% if ev.es_caso %}Aprobar {{ ev.etiqueta_decision }}{% else %}Aprobar{% endif %}
                   </button>
                 </form>
-                <button type="button" class="btn sgr-btn-baja btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalRechazo{{ ev.id }}">
+                <button type="button" class="btn sgr-btn-baja btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalRechazo{{ d.id }}">
                   Rechazar
                 </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCorreccion{{ ev.id }}">
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalCorreccion{{ d.id }}">
                   Pedir corrección
                 </button>
               </div>
+            {% endif %}
+            {% if ev.reabrir and request.user.puede_reabrir_validaciones %}
+              <button type="button" class="btn btn-outline-warning text-dark btn-sm fw-semibold w-100 mt-2" data-bs-toggle="modal" data-bs-target="#modalReabrir{{ ev.id }}">
+                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Reabrir validación
+              </button>
             {% endif %}
           </div>
         </div>
       </div>
 
-      <div class="modal fade" id="modalCorreccion{{ ev.id }}" tabindex="-1" aria-labelledby="lblCorreccion{{ ev.id }}">
+      {% if not ev.bloqueo_validacion %}
+      <div class="modal fade" id="modalCorreccion{{ d.id }}" tabindex="-1" aria-labelledby="lblCorreccion{{ d.id }}">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h2 class="h5 modal-title fw-bold text-dark" id="lblCorreccion{{ ev.id }}">Solicitar corrección {{ ev.codigo_verificador }}</h2>
+              <h2 class="h5 modal-title fw-bold text-dark" id="lblCorreccion{{ d.id }}">Solicitar corrección {% if ev.es_caso %}({{ ev.etiqueta_decision }}){% else %}{{ ev.codigo_verificador }}{% endif %}</h2>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
+            <form method="POST" action="{% url 'web_validar_evidencia' d.id %}">
               {% csrf_token %}
               <input type="hidden" name="decision" value="CORRECCION">
               <div class="modal-body small">
-                <label class="form-label" for="motivoCorreccion{{ ev.id }}">Indica qué debe corregirse</label>
-                <textarea id="motivoCorreccion{{ ev.id }}" name="observacion" class="form-control" rows="3" required maxlength="2000"></textarea>
+                <label class="form-label" for="motivoCorreccion{{ d.id }}">Indica qué debe corregirse</label>
+                <textarea id="motivoCorreccion{{ d.id }}" name="observacion" class="form-control" rows="3" required maxlength="2000"></textarea>
               </div>
               <div class="modal-footer border-top bg-light">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -160,19 +223,19 @@
       </div>
 
       <!-- Modal de Rechazo -->
-      <div class="modal fade" id="modalRechazo{{ ev.id }}" tabindex="-1" aria-labelledby="lblRechazo{{ ev.id }}">
+      <div class="modal fade" id="modalRechazo{{ d.id }}" tabindex="-1" aria-labelledby="lblRechazo{{ d.id }}">
         <div class="modal-dialog modal-dialog-centered">
           <div class="modal-content bg-white text-dark border shadow">
             <div class="modal-header border-bottom bg-light">
-              <h2 class="h5 modal-title fw-bold text-danger" id="lblRechazo{{ ev.id }}">Rechazar evidencia {{ ev.codigo_verificador }}</h2>
+              <h2 class="h5 modal-title fw-bold text-danger" id="lblRechazo{{ d.id }}">Rechazar {% if ev.es_caso %}foto de {{ ev.etiqueta_decision }}{% else %}evidencia {{ ev.codigo_verificador }}{% endif %}</h2>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <form method="POST" action="{% url 'web_validar_evidencia' ev.id %}">
+            <form method="POST" action="{% url 'web_validar_evidencia' d.id %}">
               {% csrf_token %}
               <input type="hidden" name="decision" value="RECHAZADA">
               <div class="modal-body small">
-                <label class="form-label text-secondary" for="motivoRechazo{{ ev.id }}">Motivo del rechazo</label>
-                <textarea id="motivoRechazo{{ ev.id }}" name="observacion" class="form-control border" rows="3" required placeholder="Motivo del rechazo..."></textarea>
+                <label class="form-label text-secondary" for="motivoRechazo{{ d.id }}">Motivo del rechazo</label>
+                <textarea id="motivoRechazo{{ d.id }}" name="observacion" class="form-control border" rows="3" required placeholder="Motivo del rechazo..."></textarea>
               </div>
               <div class="modal-footer border-top bg-light">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
@@ -182,10 +245,46 @@
           </div>
         </div>
       </div>
+      {% endif %}
+
+      {% if ev.reabrir and request.user.puede_reabrir_validaciones %}
+      <div class="modal fade" id="modalReabrir{{ ev.id }}" tabindex="-1" aria-labelledby="lblReabrir{{ ev.id }}">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content bg-white text-dark border shadow">
+            <div class="modal-header border-bottom bg-light">
+              <h2 class="h5 modal-title fw-bold text-dark" id="lblReabrir{{ ev.id }}">Reabrir validación {% if ev.es_caso %}del caso{% if ev.compromiso %} · compromiso #{{ ev.compromiso.id }}{% endif %}{% else %}{{ ev.codigo_verificador }}{% endif %}</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="{% url 'web_reabrir_validacion' ev.reabrir.id %}">
+              {% csrf_token %}
+              <div class="modal-body small">
+                <p class="text-secondary mb-3">Las fotos no se modifican: vuelven a <strong>En corrección</strong> con tu motivo y el cambio queda en la auditoría.{% if ev.compromiso and ev.compromiso.estado == 'REALIZADO' %} Si reabres fotos del compromiso #{{ ev.compromiso.id }}, deja de estar <strong>Realizado</strong> y vuelve a <strong>En proceso</strong> en el Tubo de trabajo.{% endif %}</p>
+                {% if ev.opciones_reapertura|length > 1 %}
+                <label class="form-label" for="alcanceReabrir{{ ev.id }}">Qué reabrir</label>
+                <select id="alcanceReabrir{{ ev.id }}" name="alcance" class="form-select form-select-sm mb-3">
+                  {% for valor, etiqueta in ev.opciones_reapertura %}<option value="{{ valor }}">{{ etiqueta }}</option>{% endfor %}
+                </select>
+                {% elif ev.opciones_reapertura %}
+                <input type="hidden" name="alcance" value="{{ ev.opciones_reapertura.0.0 }}">
+                <p class="mb-3">Se reabren <strong>{{ ev.opciones_reapertura.0.1|lower }}</strong>.</p>
+                {% endif %}
+                <label class="form-label" for="motivoReabrir{{ ev.id }}">Motivo</label>
+                <textarea id="motivoReabrir{{ ev.id }}" name="motivo" class="form-control" rows="3" required maxlength="2000" placeholder="Ej.: la foto final no muestra el trabajo terminado."></textarea>
+              </div>
+              <div class="modal-footer border-top bg-light">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-warning btn-sm fw-semibold">Reabrir validación</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+      {% endwith %}
     {% empty %}
       <div class="col-12 text-center text-secondary py-5">
         <i class="bi bi-camera fs-1 mb-2"></i>
-        <h2 class="h5">No hay evidencias registradas para este filtro</h2>
+        <h2 class="h5">{% if estado_filtro == 'PENDIENTE' %}No hay evidencias por validar{% elif estado_filtro == 'APROBADA' %}Aún no hay evidencias validadas{% else %}No hay evidencias registradas para este filtro{% endif %}</h2>
       </div>
     {% endfor %}
   </div>

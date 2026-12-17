@@ -18,7 +18,7 @@ import time
 from datetime import date, timedelta
 from decimal import Decimal
 from django.db import IntegrityError, connections, models, router, transaction
-from django.db.models import F, Q
+from django.db.models import Exists, ExpressionWrapper, F, OuterRef, Q
 from django.db.utils import OperationalError
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
@@ -807,6 +807,12 @@ class Usuario(AbstractUser):
     @property
     def puede_aprobar_evidencias(self) -> bool:
         return self.tiene_permiso('APROBAR_EVIDENCIA')
+
+    @property
+    def puede_reabrir_validaciones(self) -> bool:
+        """Solo Coordinación y Administración deshacen una validación ya decidida
+        (el delegado no reabre lo que él mismo aprobó)."""
+        return self.is_active and (self.es_admin() or self.es_coordinador)
 
     def puede_aprobar_ajustes(self) -> bool:
         """Consulta si el rol asociado al funcionario permite aprobar ajustes de incentivo."""
@@ -2092,6 +2098,61 @@ class Actividad(models.Model):
     solicitud_problema = alias_heredado('actividad_solicitud')
     accion = alias_heredado('accion_ejecutada')
 
+    @property
+    def compromiso_vinculado(self):
+        """Compromiso vigente ligado a la actividad (derivado o de origen); None si no tiene."""
+        if self.compromiso_agenda_id and not self.compromiso_agenda.anulado:
+            return self.compromiso_agenda
+        # `compromisos` usa el manager de vigentes: excluye los anulados.
+        return next(iter(self.compromisos.all()), None)
+
+    MENSAJE_CERRADA_A_EVIDENCIAS = 'La actividad está cerrada porque ya tiene una evidencia aprobada.'
+
+    def cerrada_a_evidencias(self):
+        """Una evidencia aprobada cierra la actividad, salvo que tenga un compromiso
+        vigente que aún espera su foto FINAL aprobada (el inicio se valida antes)."""
+        aprobadas = Evidencia.objects.filter(actividad=self, estado=Evidencia.Estado.APROBADA)
+        if not aprobadas.exists():
+            return False
+        # Una corrección pendiente (p. ej. una validación reabierta) admite fotos nuevas.
+        if Evidencia.objects.filter(actividad=self, estado=Evidencia.Estado.CORRECCION).exists():
+            return False
+        if self.compromiso_vinculado is None:
+            return True
+        return aprobadas.filter(momento=Evidencia.Momento.FINAL).exists()
+
+    @staticmethod
+    def anotar_cierre_evidencias(queryset):
+        """Agrega `tiene_evidencia_aprobada` y `cerrada_a_evidencias` (misma regla que el método)."""
+        aprobadas = Evidencia.objects.filter(
+            actividad_id=OuterRef('pk'),
+            estado=Evidencia.Estado.APROBADA,
+        )
+        compromiso_vigente = CompromisoAgenda.objects.filter(
+            Q(actividad_id=OuterRef('pk')) | Q(actividades_derivadas=OuterRef('pk')),
+        )
+        return queryset.annotate(
+            tiene_evidencia_aprobada=Exists(aprobadas),
+            cerrada_a_evidencias=ExpressionWrapper(
+                Q(Exists(aprobadas))
+                & ~Q(Exists(Evidencia.objects.filter(
+                    actividad_id=OuterRef('pk'),
+                    estado=Evidencia.Estado.CORRECCION,
+                )))
+                & (
+                    ~Q(Exists(compromiso_vigente))
+                    | Q(Exists(aprobadas.filter(momento=Evidencia.Momento.FINAL)))
+                ),
+                output_field=models.BooleanField(),
+            ),
+        )
+
+    def marcar_evidencias_previas_como_inicio(self):
+        """Al ligar un compromiso, las fotos ya cargadas muestran el estado inicial."""
+        return self.evidencias.filter(momento__isnull=True).update(
+            momento=Evidencia.Momento.INICIO,
+        )
+
     # (vigente, duplicada heredada, ¿completar la vigente si está vacía?).
     # `item` se conserva: guarda datos propios de cargas antiguas y no completa
     # al vigente porque cambiaría los indicadores.
@@ -2414,6 +2475,12 @@ class CompromisoAgenda(models.Model):
     def save(self, *args, **kwargs):
         self._vincular_catalogos(kwargs)
         super().save(*args, **kwargs)
+        update_fields = kwargs.get('update_fields')
+        if self.actividad_id and not self.anulado and (
+            update_fields is None or 'actividad' in update_fields
+        ):
+            # Fotos cargadas antes de ligar el compromiso = estado inicial (INICIO).
+            self.actividad.marcar_evidencias_previas_como_inicio()
 
     # ------------------------------------------------------------------
     # Brecha 6: vínculo con Territorio, AreaApoyo y Solicitante
@@ -2604,6 +2671,13 @@ class CompromisoAgenda(models.Model):
                         'deben estar aprobadas.'
                     )
                 })
+            if not evidencias.filter(momento=Evidencia.Momento.FINAL).exists():
+                raise ValidationError({
+                    'estado': (
+                        'Para marcar el compromiso como realizado, sube la foto FINAL '
+                        '(trabajo terminado) y espera que el delegado apruebe el inicio y el final.'
+                    )
+                })
 
         estado_anterior = self.estado
         ahora = timezone.now()
@@ -2629,9 +2703,12 @@ class CompromisoAgenda(models.Model):
 
     def sincronizar_estado_evidencias(self):
         evidencias = self.actividad.evidencias.all() if self.actividad_id else Evidencia.objects.none()
-        completado = evidencias.exists() and not evidencias.exclude(
-            estado=Evidencia.Estado.APROBADA
-        ).exists()
+        # Se cierra solo con todo aprobado e incluida la foto FINAL (trabajo terminado).
+        completado = (
+            evidencias.exists()
+            and not evidencias.exclude(estado=Evidencia.Estado.APROBADA).exists()
+            and evidencias.filter(momento=Evidencia.Momento.FINAL).exists()
+        )
         estado_anterior = self.estado
         fecha_realizacion_anterior = self.fecha_realizacion
         self.estado = self.Estado.REALIZADO if completado else self.Estado.EN_PROCESO
@@ -2849,7 +2926,20 @@ class Evidencia(models.Model):
         RECHAZADA = 'RECHAZADA', 'Rechazada'
         CORRECCION = 'CORRECCION', 'Requiere Corrección'
 
+    class Momento(models.TextChoices):
+        """Fotos de una actividad con compromiso: antes (INICIO) y después (FINAL) del trabajo."""
+        INICIO = 'INICIO', 'Inicio'
+        FINAL = 'FINAL', 'Final'
+
     actividad = models.ForeignKey(Actividad, on_delete=models.PROTECT, related_name='evidencias', verbose_name="Actividad Asociada")
+    # Vacío en actividades sin compromiso y en evidencias anteriores a esta regla.
+    momento = models.CharField(
+        max_length=10,
+        choices=Momento.choices,
+        null=True,
+        blank=True,
+        verbose_name='Momento respecto del compromiso',
+    )
     codigo_verificador = models.CharField(max_length=30, unique=True, editable=False, db_index=True)
     archivo = models.FileField(upload_to=ruta_archivo_evidencia, blank=True, null=True, verbose_name="Archivo Adjunto")
     # Una evidencia = una fotografía con su propio código verificador (CU de
@@ -2944,6 +3034,77 @@ class Evidencia(models.Model):
         'No puedes validar evidencias de tus propias actividades ni las que subiste tú: '
         'debe revisarlas otra persona (segregación de funciones, RN-009).'
     )
+
+    MENSAJE_SIN_COMPROMISO = (
+        'Esta actividad no tiene un compromiso asociado: asócialo para poder validar su evidencia.'
+    )
+
+    @classmethod
+    def momento_sugerido(cls, actividad):
+        """Sin compromiso no hay momento; con compromiso, la primera foto es INICIO y las siguientes FINAL."""
+        if not actividad or not actividad.compromiso_vinculado:
+            return None
+        tiene_inicio = cls.objects.filter(
+            actividad=actividad,
+            momento=cls.Momento.INICIO,
+        ).exclude(estado=cls.Estado.RECHAZADA).exists()
+        return cls.Momento.FINAL if tiene_inicio else cls.Momento.INICIO
+
+    def motivo_bloqueo_validacion(self):
+        """Por qué no se puede validar todavía (None = se puede).
+
+        Solo se validan actividades con compromiso. El inicio se valida apenas se
+        sube; la foto final vuelve a la bandeja cuando se carga y cierra el compromiso.
+        """
+        if not self.actividad.compromiso_vinculado:
+            return self.MENSAJE_SIN_COMPROMISO
+        return None
+
+    MENSAJE_NADA_QUE_REABRIR = 'No hay fotos aprobadas o rechazadas que reabrir.'
+
+    def evidencias_a_reabrir(self, alcance=None):
+        """Fotos cuya decisión se deshace al reabrir la validación.
+
+        En un caso con compromiso se reabre el momento elegido (INICIO, FINAL o
+        AMBOS; por defecto el de esta foto): sus aprobadas o, si no tiene, sus
+        rechazadas. Una evidencia suelta se reabre sola.
+        """
+        resueltas = (self.Estado.APROBADA, self.Estado.RECHAZADA)
+        if not self.momento:
+            return [self] if self.estado in resueltas else []
+        if alcance == 'AMBOS':
+            momentos = (self.Momento.INICIO, self.Momento.FINAL)
+        else:
+            momentos = (alcance or self.momento,)
+        evidencias = []
+        for momento in momentos:
+            fotos = list(
+                self.actividad.evidencias.filter(momento=momento, estado__in=resueltas).order_by('pk')
+            )
+            aprobadas = [foto for foto in fotos if foto.estado == self.Estado.APROBADA]
+            evidencias.extend(aprobadas or fotos)
+        return evidencias
+
+    def motivo_bloqueo_reapertura(self):
+        """Por qué no se puede reabrir la validación (None = se puede)."""
+        actividad = self.actividad
+        if actividad.anulada:
+            return 'La actividad está anulada: su validación no se puede reabrir.'
+        item = actividad.item or actividad.item_medicion
+        if item and item.periodo_id and item.periodo.cerrado:
+            return (
+                f'El período {item.periodo} está cerrado: su avance ya se calculó '
+                'y la validación no se puede reabrir.'
+            )
+        return None
+
+    def evidencias_del_par(self):
+        """Otras fotos pendientes del mismo caso: se deciden junto con esta
+        (todo el inicio, todo el final, o ambos si llegaron a la vez)."""
+        return self.actividad.evidencias.filter(
+            momento__in=(self.Momento.INICIO, self.Momento.FINAL),
+            estado__in=(self.Estado.PENDIENTE, self.Estado.CORRECCION),
+        ).exclude(pk=self.pk)
 
     def es_autovalidacion(self, usuario):
         """RNF-005: nadie valida evidencias de su propia actividad o que subió él mismo."""
@@ -3061,6 +3222,9 @@ class Evidencia(models.Model):
         if isinstance(self.estado, bool):
             self.estado = self.Estado.APROBADA if self.estado else (self.Estado.RECHAZADA if self.observacion else self.Estado.PENDIENTE)
 
+        if self._state.adding and not self.momento and self.actividad_id:
+            self.momento = self.momento_sugerido(self.actividad)
+
         # El hash proviene del contenido saneado del archivo al subirlo.
         hash_registrado = self._hash_registrado()
         if hash_registrado:
@@ -3100,7 +3264,8 @@ class Evidencia(models.Model):
                         {'codigo_verificador': 'El código verificador es inmutable.'}
                     )
             super().save(*args, **kwargs)
-        compromiso = self.actividad.compromiso_agenda if self.actividad_id else None
+        # Cualquiera de los dos vínculos (derivado o de origen) mantiene el estado al día.
+        compromiso = self.actividad.compromiso_vinculado if self.actividad_id else None
         if compromiso:
             compromiso.sincronizar_estado_evidencias()
 

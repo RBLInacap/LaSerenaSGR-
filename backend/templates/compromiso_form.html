@@ -33,6 +33,12 @@
             <div class="col-12">
               <label class="form-label fw-semibold" for="fotosCompromiso">Agregar fotografías</label>
               <input type="file" id="fotosCompromiso" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
+              <label for="momentoFotosForm" class="form-label small mt-2 mb-1">Estas fotografías son del</label>
+              <select id="momentoFotosForm" name="momento_fotos" class="form-select form-select-sm">
+                <option value="">Momento automático (inicio si aún no hay; si no, final)</option>
+                <option value="INICIO">Inicio: antes del trabajo</option>
+                <option value="FINAL">Final: trabajo terminado</option>
+              </select>
               <div class="form-check mt-2">
                 <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotosForm">
                 <label class="form-check-label" for="reemplazarFotosForm">Reemplazar las fotografías actuales</label>

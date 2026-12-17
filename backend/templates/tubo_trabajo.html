@@ -299,7 +299,7 @@
                   <ol class="list-unstyled small mb-3">
                     {% for obs in c.historial_observaciones.all %}
                       <li class="border-start border-3 ps-2 mb-2">
-                        <div class="fw-semibold">{{ obs.autor.get_full_name|default:obs.autor.username|default:"Sistema" }} · {{ obs.creada_en|date:"d/m/Y H:i" }}</div>
+                        <div class="fw-semibold">{% if obs.autor %}{{ obs.autor.get_full_name|default:obs.autor.username }}{% else %}Sistema{% endif %} · {{ obs.creada_en|date:"d/m/Y H:i" }}</div>
                         <div class="text-secondary">{{ obs.texto }}</div>
                       </li>
                     {% empty %}
@@ -401,6 +401,12 @@
                   <div class="mb-3">
                     <label for="editar-fila-fotos-{{ c.id }}" class="form-label text-secondary fw-bold">Agregar o cambiar fotografías</label>
                     <input id="editar-fila-fotos-{{ c.id }}" type="file" name="fotos" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="form-control">
+                    <label for="momentoFotosTabla{{ c.id }}" class="form-label small mt-2 mb-1">Estas fotografías son del</label>
+                    <select id="momentoFotosTabla{{ c.id }}" name="momento_fotos" class="form-select form-select-sm">
+                      <option value="">Momento automático (inicio si aún no hay; si no, final)</option>
+                      <option value="INICIO">Inicio: antes del trabajo</option>
+                      <option value="FINAL">Final: trabajo terminado</option>
+                    </select>
                     <div class="form-check mt-2">
                       <input class="form-check-input" type="checkbox" name="reemplazar_fotos" id="reemplazarFotosTabla{{ c.id }}">
                       <label class="form-check-label" for="reemplazarFotosTabla{{ c.id }}">Reemplazar las fotografías actuales (se conservan en el historial)</label>
