@@ -3,7 +3,7 @@
 {% block extra_css %}{% block mapa_css %}{% endblock %}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-3">
+<div class="d-flex flex-column gap-3{% if not periodo_configurado %} sgr-sin-periodo{% endif %}">
   <section class="card sgr-page-header sgr-image-header shadow-sm">
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
       <div>
@@ -22,7 +22,7 @@
 
   {% include "partials/aviso_sin_periodo.html" %}
 
-  {% include "partials/kpis_gestion.html" %}
+  {% include "partials/kpis_gestion.html" with texto_semaforo="Semáforo al día" %}
 
   {# Detalle en pestañas: se ve una sección a la vez. El Delegado ve su equipo y territorio; #}
   {# el Coordinador, todas las delegaciones (semáforo y gestión territorial en una sola tabla). #}
@@ -40,23 +40,17 @@
           </button>
         </li>
       </ul>
-      <div class="d-flex flex-wrap align-items-center gap-2 sgr-pestanas-acciones">
-        <a href="{% url 'web_semaforo' %}" class="btn btn-sm btn-outline-danger">Semáforo al día</a>
-        {% if request.user.es_admin or request.user.es_coordinador %}
-        <a href="{% url 'web_brechas_historicas' %}" class="btn btn-sm btn-outline-secondary">Comparar períodos</a>
-        {% endif %}
-      </div>
     </div>
 
     <div class="tab-content">
-      <div class="tab-pane fade show active" id="panel-principal" role="tabpanel" aria-labelledby="pestana-principal" tabindex="0">
+      <div class="tab-pane show active" id="panel-principal" role="tabpanel" aria-labelledby="pestana-principal" tabindex="0">
         {% block panel_territorial %}
         <h2 class="visually-hidden">Delegaciones bajo seguimiento</h2>
         {% include "partials/tabla_delegaciones.html" %}
         {% endblock %}
       </div>
 
-      <div class="tab-pane fade" id="panel-cargos" role="tabpanel" aria-labelledby="pestana-cargos" tabindex="0">
+      <div class="tab-pane" id="panel-cargos" role="tabpanel" aria-labelledby="pestana-cargos" tabindex="0">
         <h2 class="visually-hidden">Desempeño por cargo</h2>
         {% include "partials/tabla_cargos.html" with mostrar_ultimo_ingreso=True %}
       </div>

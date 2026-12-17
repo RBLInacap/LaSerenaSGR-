@@ -5,34 +5,8 @@
 {% block content %}
 {% if funcionario %}
 <div class="d-flex flex-column gap-4">
-  <!-- Un solo encabezado: identidad del funcionario, su resultado y el selector de período. -->
+  <!-- Encabezado: identidad del funcionario y su resultado. La consulta (funcionario y período) va en una barra propia debajo. -->
   <div class="card sgr-page-header sgr-image-header shadow-sm overflow-hidden">
-    <form method="GET" action="{% url 'web_personal' %}" class="d-flex flex-wrap align-items-center gap-2 bg-white p-2 rounded border shadow-sm mb-3 align-self-start">
-      {% if request.user.es_admin or request.user.es_coordinador %}
-      <label for="funcionarioPeriodo" class="small fw-semibold text-secondary mb-0 text-nowrap">Funcionario</label>
-      <select id="funcionarioPeriodo" name="id" class="form-select form-select-sm border fw-semibold w-auto" style="min-width: 200px;">
-        {% for f in todos_funcionarios %}
-          <option value="{{ f.id }}" {% if funcionario and funcionario.id == f.id %}selected{% endif %}>
-            {{ f.get_full_name|default:f.username }} ({{ f.delegacion.codigo|default:"SGR" }})
-          </option>
-        {% endfor %}
-      </select>
-      {% endif %}
-      <label for="periodoPersonal" class="small fw-semibold text-secondary mb-0 text-nowrap">Período</label>
-      <select id="periodoPersonal" name="periodo" class="form-select form-select-sm border fw-semibold w-auto" style="min-width: 230px;">
-        {% if not periodo_configurado %}
-        <option value="actual" {% if periodo_seleccionado == 'actual' %}selected{% endif %}>
-          {{ nombre_periodo_activo }} (sin configurar)
-        </option>
-        {% endif %}
-        {% for p in periodos_disponibles %}
-        <option value="{{ p.pk }}" {% if periodo_seleccionado == p.pk|stringformat:"s" %}selected{% endif %}>
-          {{ p.nombre }} ({{ p.fecha_inicio|date:"d/m/Y" }} - {{ p.fecha_termino|date:"d/m/Y" }})
-        </option>
-        {% endfor %}
-      </select>
-      <button type="submit" class="btn btn-sm btn-outline-danger">Consultar</button>
-    </form>
     <div class="row align-items-center g-4">
       <div class="col-12 col-md-7">
         <span class="sgr-antetitulo">Ficha personal · {{ metricas.delegacion }} ({{ metricas.delegacion_codigo }})</span>
@@ -63,41 +37,57 @@
           </div>
           <div>
             {% if metricas.semaforo_global == 'VERDE' %}
-              <span class="badge badge-verde fs-6 px-3 py-2 w-100"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i> Semáforo verde</span>
+              <span class="sgr-luz sgr-luz-verde sgr-luz-grande w-100"><span class="sgr-luz-punto" aria-hidden="true"></span>Semáforo verde</span>
             {% elif metricas.semaforo_global == 'AMBAR' %}
-              <span class="badge badge-ambar fs-6 px-3 py-2 w-100"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Semáforo ámbar</span>
+              <span class="sgr-luz sgr-luz-ambar sgr-luz-grande w-100"><span class="sgr-luz-punto" aria-hidden="true"></span>Semáforo ámbar</span>
             {% else %}
-              <span class="badge badge-rojo fs-6 px-3 py-2 w-100"><i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i> Semáforo rojo</span>
+              <span class="sgr-luz sgr-luz-rojo sgr-luz-grande w-100"><span class="sgr-luz-punto" aria-hidden="true"></span>Semáforo rojo</span>
             {% endif %}
           </div>
         </div>
-        {% else %}
-        <div class="col-12 col-md-5">
-          <div class="alert alert-warning mb-0" role="alert">
-            {% if not periodo_configurado %}
-              <strong>Trimestre actual sin configurar.</strong>
-              El conteo usa el trimestre calendario actual. Configura sus metas para calcular el cumplimiento ponderado y el semáforo.
-            {% elif not funcionario.cargo %}
-              <strong>Funcionario sin cargo asignado.</strong>
-              Asigna un cargo para consultar sus ítems y metas de medición.
-            {% else %}
-              <strong>Metas del trimestre sin configurar para este funcionario.</strong>
-              Configura sus ítems de medición para calcular el cumplimiento ponderado y el semáforo.
-            {% endif %}
-          </div>
-        </div>
-        {% endif %}
       </div>
+      {% endif %}
     </div>
 
   </div>
 
+  <form method="GET" action="{% url 'web_personal' %}" class="card border-0 shadow-sm p-3 d-flex flex-row flex-wrap align-items-end gap-2 gap-md-3 sgr-barra-consulta">
+    {% if request.user.es_admin or request.user.es_coordinador %}
+    <div class="sgr-barra-campo">
+    <label for="funcionarioPeriodo" class="form-label small fw-semibold text-secondary mb-1">Funcionario</label>
+    <select id="funcionarioPeriodo" name="id" class="form-select form-select-sm fw-semibold">
+      {% for f in todos_funcionarios %}
+        <option value="{{ f.id }}" {% if funcionario and funcionario.id == f.id %}selected{% endif %}>
+          {{ f.get_full_name|default:f.username }} ({{ f.delegacion.codigo|default:"SGR" }})
+        </option>
+      {% endfor %}
+    </select>
+    </div>
+    {% endif %}
+    <div class="sgr-barra-campo">
+    <label for="periodoPersonal" class="form-label small fw-semibold text-secondary mb-1">Período</label>
+    <select id="periodoPersonal" name="periodo" class="form-select form-select-sm fw-semibold">
+      {% if not periodo_configurado %}
+      <option value="actual" {% if periodo_seleccionado == 'actual' %}selected{% endif %}>
+        {{ nombre_periodo_activo }} (sin configurar)
+      </option>
+      {% endif %}
+      {% for p in periodos_disponibles %}
+      <option value="{{ p.pk }}" {% if periodo_seleccionado == p.pk|stringformat:"s" %}selected{% endif %}>
+        {{ p.nombre }} ({{ p.fecha_inicio|date:"d/m/Y" }} - {{ p.fecha_termino|date:"d/m/Y" }})
+      </option>
+      {% endfor %}
+    </select>
+    </div>
+    <button type="submit" class="btn btn-sm btn-outline-danger">Consultar</button>
+  </form>
+
   <!-- Matriz de Ponderación por Ítems de Medición -->
   <div class="card shadow-sm border-0 overflow-hidden">
-    <div class="card-header bg-light p-3 border-bottom d-flex justify-content-between align-items-center">
+    <div class="card-header bg-light p-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
       <div>
         <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-          <i class="bi bi-file-earmark-check-fill text-danger"></i>
+          <i class="bi bi-file-earmark-check-fill text-secondary" aria-hidden="true"></i>
           Matriz de Cumplimiento por Ítems Medibles
         </h2>
         <small class="text-secondary">Avance validado del período, porcentaje de cumplimiento y aporte ponderado.</small>
@@ -118,23 +108,24 @@
         {% if not periodo_configurado %}
           El período actual aún no está configurado. No hay metas ni ítems vigentes para calcular el cumplimiento.
           {% if request.user.es_admin %}
-            <a class="d-block mt-1" href="{% url 'mantenedor_periodos_create' %}">Configurar el período</a>
+            <a class="d-inline-block mt-1 py-1" href="{% url 'mantenedor_periodos_create' %}">Configurar el período</a>
           {% endif %}
         {% elif not funcionario.cargo %}
           No hay un cargo asignado al funcionario, por lo que no se pueden determinar sus ítems ni metas.
         {% else %}
           No hay ítems de medición activos para el cargo {{ funcionario.cargo.nombre }} en este período.
           {% if request.user.es_admin %}
-            <a class="d-block mt-1" href="{% url 'mantenedor_ponderaciones_config' %}?cargo={{ funcionario.cargo_id }}&periodo={{ periodo.pk }}">
+            <a class="d-inline-block mt-1 py-1" href="{% url 'mantenedor_ponderaciones_config' %}?cargo={{ funcionario.cargo_id }}&periodo={{ periodo.pk }}">
               Configurar ítems y metas
             </a>
           {% endif %}
         {% endif %}
       </div>
     {% endif %}
+    {% if periodo_configurado and metas_configuradas %}
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 small">
-        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
+        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.02em;">
           <tr>
             <th class="ps-4 pe-3 py-3 text-nowrap" style="min-width: 250px;">Ítem de medición</th>
             <th class="text-center px-4 py-3 text-nowrap" style="min-width: 140px;">Meta del trimestre</th>
@@ -198,22 +189,10 @@
                 {% if it.tope_alcanzado %}<small class="d-block fw-semibold text-success">Llegó al tope de {{ it.tope_pct }} %: más gestiones en este ítem ya no suben el puntaje.</small>{% endif %}
               </td>
               <td class="text-end ps-3 pe-4 py-3">
-                {% if it.semaforo == 'VERDE' %}
-                  <span class="badge badge-verde">Verde</span>
-                {% elif it.semaforo == 'AMBAR' %}
-                  <span class="badge badge-ambar">Ámbar</span>
-                {% else %}
-                  <span class="badge badge-rojo">Rojo</span>
-                {% endif %}
+                {% include "partials/semaforo_etiqueta.html" with valor=it.semaforo %}
               </td>
             </tr>
           {% endfor %}
-          {% else %}
-            <tr>
-              <td colspan="10" class="text-center text-secondary py-4">
-                La ficha no tiene datos ponderables para el período seleccionado.
-              </td>
-            </tr>
           {% endif %}
         </tbody>
         {% if periodo_configurado and metas_configuradas %}
@@ -222,19 +201,18 @@
             <td colspan="8" class="text-end text-secondary small py-3 pe-4">Puntaje total ponderado personal:</td>
             <td class="text-center text-danger fs-5 py-3 px-4">{{ metricas.total_ponderado_pct }}%</td>
             <td class="text-end pe-4 py-3">
-              {% if metricas.semaforo_global == 'VERDE' %}
-                <span class="badge badge-verde">Verde</span>
-              {% elif metricas.semaforo_global == 'AMBAR' %}
-                <span class="badge badge-ambar">Ámbar</span>
-              {% else %}
-                <span class="badge badge-rojo">Rojo</span>
-              {% endif %}
+              {% include "partials/semaforo_etiqueta.html" with valor=metricas.semaforo_global %}
             </td>
           </tr>
         </tfoot>
         {% endif %}
       </table>
     </div>
+    {% else %}
+    <p class="text-center text-secondary small py-4 px-3 mb-0">
+      La ficha no tiene datos ponderables para el período seleccionado.
+    </p>
+    {% endif %}
   </div>
 
   {% include "partials/puntaje_equipo.html" with equipo=equipo mostrar_nombres=False funcionario_id=funcionario.pk %}
@@ -249,7 +227,7 @@
     <div class="card-header bg-light p-3 border-bottom d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
       <div>
         <h2 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-          <i class="bi bi-card-checklist text-danger"></i>
+          <i class="bi bi-card-checklist text-secondary" aria-hidden="true"></i>
           Actividades y evidencias del período
         </h2>
         <small class="text-secondary">Período: {{ periodo.fecha_inicio|date:"d/m/Y" }} - {{ periodo.fecha_termino|date:"d/m/Y" }}. Las actividades fuente muestran sus evidencias y estado de revisión.</small>
@@ -264,13 +242,13 @@
 
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 small">
-        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
+        <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.02em;">
           <tr>
             <th class="ps-4 pe-2 py-3" style="min-width: 105px;">Fecha</th>
             <th class="px-2 py-3" style="min-width: 140px;">Contacto / vecino</th>
             <th class="px-2 py-3" style="min-width: 180px;">Ítem a medir</th>
             <th class="px-2 py-3" style="min-width: 220px;">Problema y acción realizada</th>
-            <th class="px-2 py-3 text-center" style="min-width: 120px;">Verificador (foto)</th>
+            <th class="px-2 py-3 text-center" style="min-width: 216px;">Verificador (foto)</th>
             <th class="text-center px-2 py-3" style="min-width: 120px;">Punto validado</th>
             <th class="text-center px-2 py-3" style="min-width: 130px;">Tubo de trabajo</th>
             <th class="text-end ps-2 pe-4 py-3" style="min-width: 90px;">Acción</th>
@@ -314,7 +292,7 @@
                 </div>
                 {% if act.accion_ejecutada %}
                   <small class="text-secondary d-block text-truncate" style="max-width: 260px;" title="{{ act.accion_ejecutada }}">
-                    <i class="bi bi-arrow-right-short text-danger"></i> {{ act.accion_ejecutada }}
+                    <i class="bi bi-arrow-right-short text-secondary" aria-hidden="true"></i> {{ act.accion_ejecutada }}
                   </small>
                 {% endif %}
                 <small class="text-muted d-block text-truncate" style="font-size: 0.75rem; max-width: 260px;" title="{{ act.direccion }}">
@@ -344,8 +322,10 @@
                 </details>
               </td>
               <td class="px-2 py-3 text-center">
+                {# Las fotos van en grilla de tres por fila: en una columna angosta se apilaban y la fila crecía muchísimo. #}
+                <div class="sgr-fotos-celda">
                 {% for evidencia in act.evidencias.all %}
-                  <div class="d-inline-flex flex-column align-items-center gap-1 m-1">
+                  <div class="d-inline-flex flex-column align-items-center gap-1">
                     {% if evidencia.es_documento %}
                     <a href="{{ evidencia.get_foto_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger" aria-label="Abrir documento PDF de la evidencia {{ evidencia.codigo_verificador }}">
                       <i class="bi bi-file-earmark-pdf fs-5" aria-hidden="true"></i>
@@ -366,6 +346,7 @@
                 {% empty %}
                   <span class="text-secondary small">Sin foto</span>
                 {% endfor %}
+                </div>
               </td>
               <td class="text-center px-2 py-3">
                 {% for evidencia in act.evidencias.all %}
@@ -517,7 +498,7 @@
     <div class="col-12 col-md-6">
       <div class="card p-4 h-100 shadow-sm border-0">
         <h2 class="h6 fw-bold text-dark d-flex align-items-center gap-2 mb-3">
-          <i class="bi bi-card-checklist text-danger"></i>
+          <i class="bi bi-card-checklist text-secondary" aria-hidden="true"></i>
           Compromisos asignados en tubo de trabajo
         </h2>
         <div class="row g-2 text-center mb-3">
@@ -619,7 +600,7 @@
           </h2>
           <small class="text-white-50">Registro Todo en Uno: Actividad Diaria + Evidencia Fotográfica + Compromiso en Tubo de Trabajo</small>
         </div>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
 
       <div class="modal-body p-4 bg-light" style="overflow-y: auto; max-height: calc(90vh - 135px);">

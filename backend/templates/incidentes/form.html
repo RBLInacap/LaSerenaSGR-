@@ -3,7 +3,7 @@
 {% block content %}
 <div class="d-flex flex-column gap-4 sgr-contenedor-form">
   <header class="sgr-encabezado mb-0">
-    <span class="sgr-antetitulo">Administración · Incidentes</span>
+    <span class="sgr-antetitulo">Administración · <a href="{% url 'web_incidentes' %}">Incidentes</a></span>
     <h1>{{ titulo }}</h1>
     <p>Si se marca algún efecto significativo, el incidente debe reportarse al CSIRT Nacional: alerta temprana en 3 horas desde la detección.</p>
   </header>

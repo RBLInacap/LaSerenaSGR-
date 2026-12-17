@@ -2034,7 +2034,8 @@ def web_mi_ficha(request):
 
 def _actividad_error(request, funcionario_id, error_code, field_errors=None):
     campos_formulario = (
-        'fecha_actividad', 'item_medicion_id', 'catalogo_servicio_id', 'solicitante_id',
+        'fecha_actividad', 'item_medicion_id', 'tipo_actividad_id', 'actividad_origen_id',
+        'catalogo_servicio_id', 'solicitante_id',
         'contacto_telefono',
         'direccion', 'solicitud_problema',
         'accion_ejecutada', 'compromiso_fecha',
@@ -2368,6 +2369,7 @@ def web_registrar_actividad_personal(request):
             field_errors = [
                 {
                     'field': form.fields[field].label if field in form.fields else field,
+                    'name': field,
                     'messages': [str(error) for error in errors],
                 }
                 for field, errors in form.errors.items()
@@ -2500,6 +2502,7 @@ def web_registrar_actividad_personal(request):
                     if field in form.fields
                     else field_labels.get(field, field.replace('_', ' ').capitalize())
                 ),
+                'name': field,
                 'messages': [str(error) for error in errors],
             }
             for field, errors in validation_errors

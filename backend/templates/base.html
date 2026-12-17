@@ -11,10 +11,10 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <!-- Bootstrap Icons -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
-  <!-- Google Fonts: Plus Jakarta Sans -->
+  <!-- Google Fonts: Source Sans 3, sobria e institucional, compacta para tablas y cifras -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     /* RNF-012: contraste WCAG AA (>= 4.5:1) del texto atenuado sobre carmesí #B30000. */
     .text-white-50 { color: rgba(255, 255, 255, 0.85) !important; }
@@ -31,27 +31,44 @@
       --teja-suave: #FFF4EC;
       --naranjo: #E08000;
       --dorado-heraldico: #C8963E;
-      --fondo-limpio: #F7F4F0;
+      /* Rojo y blanco: los neutros son grises casi puros (un leve tinte rojo, nada de crema
+         ni de gris azulado) para que el carmesí y el blanco sean los protagonistas. */
+      --fondo-limpio: #F4F2F2;
       --blanco: #FFFFFF;
-      --texto-oscuro: #2B2520;
-      --texto-mutado: #6B6058;
-      --borde-suave: #E8E1D9;
-      --gris-calido: #EFE9E2;
-      --gris-calido-texto: #3F3833;
+      --texto-oscuro: #221E1E;
+      --texto-mutado: #615A5A;
+      --borde-suave: #E5E0E0;
+      --gris-calido: #EEEAEA;
+      --gris-calido-texto: #3A3434;
+      --texto-secundario: #463F3F;
+      --fondo-tabla: #FAF8F8;
+      --borde-pestana: #DAD3D3;
+      --borde-medio: #CFC7C7;
+      --icono-mutado: #8A8080;
+      --amarillo-acento: #FDE68A;
+      /* Enlaces con el rojo municipal en vez del azul de Bootstrap (contraste >= 6:1 sobre blanco y sobre avisos amarillos). */
+      --bs-link-color: #B30000;
+      --bs-link-color-rgb: 179, 0, 0;
+      --bs-link-hover-color: #800000;
+      --bs-link-hover-color-rgb: 128, 0, 0;
       --radio: 8px;
       --radio-chico: 6px;
+      /* Curvas de movimiento: una sola familia para todo el sistema. */
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     }
 
     body {
       background-color: var(--fondo-limpio);
       color: var(--texto-oscuro);
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      letter-spacing: -0.01em;
+      font-family: 'Source Sans 3', system-ui, -apple-system, sans-serif;
+      letter-spacing: 0;
       -webkit-font-smoothing: antialiased;
       scroll-padding-top: 85px;
     }
-    /* Encabezado de página, variante banner (listados y paneles): degradado del rojo
-       municipal al teja, como los bloques de laserena.cl. Un solo tamaño de título. */
+    /* Encabezado de página, variante banner (listados y paneles): rojo municipal plano,
+       como las franjas de laserena.cl, con el faro de fondo. Un solo tamaño de título. */
     .sgr-page-header {
       justify-content: center;
       padding: 1.35rem 1.6rem !important;
@@ -61,15 +78,15 @@
       position: relative;
       overflow: hidden;
       isolation: isolate;
-      background-color: #B30000 !important;
-      background-image: linear-gradient(115deg, #A80000 0%, #B30000 55%, #B33D00 100%) !important;
+      background-color: var(--carmesi-la-serena) !important;
+      background-image: none !important;
     }
     .sgr-page-header h1 {
       margin: 0.15rem 0 0.2rem !important;
-      color: #FFFFFF;
+      color: var(--blanco);
       font-size: 1.6rem !important;
       font-weight: 700 !important;
-      letter-spacing: -0.01em;
+      letter-spacing: 0;
       line-height: 1.2;
       text-transform: none !important;
     }
@@ -80,7 +97,7 @@
       padding: 0 !important;
       border-radius: 0 !important;
       background: transparent !important;
-      color: #FDE68A !important;
+      color: rgba(255, 255, 255, 0.85) !important;
       font-size: 0.8rem;
       font-weight: 600;
       letter-spacing: 0.02em;
@@ -90,20 +107,27 @@
       max-width: 72ch;
     }
     /* Contador de días del trimestre en el encabezado rojo (partials/contador_trimestre.html). */
+    /* Sin caja translúcida: una línea blanca lo separa del título, como una columna más. */
     .sgr-contador-trimestre {
-      align-self: flex-start;
+      align-self: stretch;
       min-width: 14rem;
-      padding: 0.5rem 0.8rem;
-      border-radius: 0.6rem;
-      background: rgba(255, 255, 255, 0.12);
-      color: #FFFFFF;
+      padding: 0.75rem 0 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.35);
+      color: var(--blanco);
     }
-    @media (min-width: 992px) { .sgr-contador-trimestre { align-self: center; } }
-    .sgr-contador-numero { font-size: 1.35rem; font-weight: 700; line-height: 1; }
+    @media (min-width: 992px) {
+      .sgr-contador-trimestre {
+        align-self: center;
+        padding: 0.15rem 0 0.15rem 1.5rem;
+        border-top: 0;
+        border-left: 1px solid rgba(255, 255, 255, 0.35);
+      }
+    }
+    .sgr-contador-numero { font-size: 1.75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
     .sgr-contador-texto { font-size: 0.8rem; }
     .sgr-contador-barra { height: 0.35rem; margin: 0.4rem 0 0.25rem; background: rgba(255, 255, 255, 0.25); }
-    .sgr-contador-barra .progress-bar { background: #FDE68A; }
-    .sgr-page-header small.sgr-contador-detalle { color: rgba(255, 255, 255, 0.75); font-size: 0.72rem; }
+    .sgr-contador-barra .progress-bar { background: var(--blanco); }
+    .sgr-page-header small.sgr-contador-detalle { color: rgba(255, 255, 255, 0.9); font-size: 0.75rem; }
 
     /* Paneles de seguimiento: pestañas, tablas livianas y detalle desplegable. */
     /* Pestañas como separadores de archivador: fondo de papel, esquinas redondeadas solo
@@ -118,8 +142,8 @@
       align-items: flex-start;
       gap: 0.5rem 1rem;
       padding: 0.75rem 1rem 0;
-      background: #F3EDE6 !important;
-      border-bottom: 1px solid #DCD1C4 !important;
+      background: #F1EEEE !important;
+      border-bottom: 1px solid var(--borde-pestana) !important;
     }
     .sgr-pestanas-cabecera .nav-tabs {
       flex-wrap: nowrap;
@@ -130,11 +154,11 @@
     .sgr-pestanas-cabecera .nav-link {
       position: relative;
       padding: 0.5rem 1.1rem 0.45rem;
-      border: 1px solid #DCD1C4 !important;
+      border: 1px solid var(--borde-pestana) !important;
       border-bottom: 0 !important;
       border-radius: 0.7rem 0.7rem 0 0 !important;
-      background-color: #E6DDD2 !important;
-      color: #4A433D !important;
+      background-color: #E8E3E3 !important;
+      color: var(--texto-secundario) !important;
       font-weight: 600;
       white-space: nowrap;
       box-shadow: none !important;
@@ -142,23 +166,28 @@
     }
     .sgr-pestanas-cabecera .nav-link:hover,
     .sgr-pestanas-cabecera .nav-link:focus-visible {
-      background-color: #EFE8DF !important;
+      background-color: #EFEBEB !important;
       color: #2B2521 !important;
     }
     .sgr-pestanas-cabecera .nav-link.active {
       z-index: 1;
       padding-bottom: calc(0.45rem + 1px);
-      border-color: #DCD1C4 !important;
-      background-color: #FFFFFF !important;
+      border-color: var(--borde-pestana) !important;
+      background-color: var(--blanco) !important;
       color: var(--carmesi-la-serena) !important;
       box-shadow: inset 0 3px 0 var(--carmesi-la-serena) !important;
     }
     @media (max-width: 575.98px) {
       .sgr-pestanas-cabecera { padding: 0.6rem 0.5rem 0; }
       .sgr-pestanas-cabecera .nav-tabs { gap: 0.2rem; }
-      .sgr-pestanas-cabecera .nav-link { padding: 0.45rem 0.6rem 0.4rem; font-size: 0.9rem; }
+      .sgr-pestanas-cabecera .nav-link { padding: 0.45rem 0.6rem 0.4rem; font-size: 0.875rem; }
       .sgr-pestanas-cabecera .nav-link.active { padding-bottom: calc(0.4rem + 1px); }
       .sgr-pestanas-cabecera .sgr-pestana-conteo { display: none; }
+    }
+    /* Con más pestañas de las que caben (tubo de trabajo en celular) la fila se desliza en vez de cortarse. */
+    .sgr-pestanas-cabecera .nav-tabs { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+    @media (max-width: 575.98px) {
+      .sgr-pestanas-cabecera .nav-link .bi { display: none; }
     }
     .sgr-pestanas-acciones { margin-left: auto; padding-bottom: 0.55rem; justify-content: flex-end; }
     .sgr-pestana-conteo {
@@ -166,46 +195,63 @@
       min-width: 1.4rem;
       margin-left: 0.25rem;
       padding: 0 0.4rem;
-      border-radius: 1rem;
+      border-radius: 999px;
       background: rgba(255, 255, 255, 0.7);
-      color: #495057;
+      color: var(--texto-secundario);
       font-size: 0.72rem;
       text-align: center;
     }
-    .sgr-pestanas-cabecera .nav-link.active .sgr-pestana-conteo { background: #F3EDE6; }
+    .sgr-pestanas-cabecera .nav-link.active .sgr-pestana-conteo { background: #F1EEEE; }
     /* Encabezado de tabla blanco: la pestaña abierta se continúa en la hoja sin cambio de color. */
-    .sgr-tabla-panel thead th { color: #495057; font-weight: 600; background-color: #FFFFFF !important; }
+    .sgr-tabla-panel thead th { color: var(--texto-secundario); font-weight: 600; background-color: var(--blanco) !important; }
+    .sgr-tabla-panel td, .sgr-contador-numero { font-variant-numeric: tabular-nums; }
     .sgr-semaforo { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; font-weight: 500; }
     .sgr-semaforo .sgr-punto { margin: 0; }
-    .sgr-cero { color: #6c757d; font-weight: 400; }
+    .sgr-cero { color: var(--texto-mutado); font-weight: 400; }
+    /* Tabla vacía: un ícono tenue sobre el mensaje, para que no parezca un error de carga. */
+    .sgr-vacio-icono { display: block; margin-bottom: 0.35rem; color: var(--borde-medio); font-size: 1.75rem; line-height: 1; }
+    /* Botón de ayuda (i): el ícono se ve igual, pero el área que se toca mide al menos
+       24 x 24 px (WCAG 2.5.8). Los márgenes negativos evitan que empuje el texto vecino. */
     .sgr-ayuda {
-      padding: 0 0.15rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      min-height: 24px;
+      margin: -6px -3px;
+      padding: 0;
       border: 0;
+      border-radius: var(--radio-chico);
       background: none;
-      color: #6c757d;
+      color: var(--texto-mutado);
       line-height: 1;
-      vertical-align: baseline;
+      vertical-align: middle;
+    }
+    @media (pointer: coarse) {
+      .sgr-ayuda { min-width: 32px; min-height: 32px; margin: -10px -6px; }
     }
     .sgr-ayuda:hover, .sgr-ayuda:focus-visible { color: var(--carmesi-la-serena); }
-    .sgr-detalle-boton { color: #495057; font-weight: 600; }
+    .sgr-detalle-boton { color: var(--texto-secundario); font-weight: 600; }
     .sgr-detalle-boton:hover, .sgr-detalle-boton:focus-visible, .sgr-detalle-boton:not(.collapsed) { color: var(--carmesi-la-serena); }
-    .sgr-detalle-boton .bi-chevron-down { display: inline-block; transition: transform 0.15s; }
+    .sgr-detalle-boton .bi-chevron-down { display: inline-block; transition: transform 200ms var(--ease-in-out); }
     .sgr-detalle-boton:not(.collapsed) .bi-chevron-down { transform: rotate(180deg); }
     .sgr-detalle-resumen { color: var(--carmesi-la-serena); font-weight: 600; cursor: pointer; }
     .table-hover > tbody > tr.sgr-fila-detalle:hover > * { --bs-table-bg-state: transparent; }
-    .sgr-fila-detalle > td { background: #FAF7F4 !important; padding: 0.85rem 1rem; }
+    .sgr-fila-detalle > td { background: #FAF8F8 !important; padding: 0.85rem 1rem; }
     .sgr-detalle-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem 2rem; }
     .sgr-detalle-titulo {
       margin-bottom: 0.4rem;
-      color: #495057;
+      color: var(--texto-secundario);
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
     .sgr-detalle-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.5rem 1rem; margin: 0; }
-    .sgr-detalle-grid dt { color: #495057; font-size: 0.72rem; font-weight: 400; }
+    .sgr-detalle-grid dt { color: var(--texto-secundario); font-size: 0.72rem; font-weight: 400; }
     .sgr-detalle-grid dd { margin: 0; font-weight: 600; }
+    .sgr-detalle-grid > .sgr-detalle-ancho { grid-column: 1 / -1; }
+    .sgr-detalle-grid > .sgr-detalle-ancho dd { max-width: 70ch; }
     /* Variante compacta (formularios y cuenta): sin banner, con la barra roja de laserena.cl. */
     .sgr-encabezado {
       margin-bottom: 1.25rem;
@@ -234,7 +280,7 @@
        los encabezados de tarjeta la llevan siempre; fuera de una tarjeta, con la clase. */
     main .card-header.bg-light,
     main .card-header.bg-dark {
-      background-color: #FFFFFF !important;
+      background-color: var(--blanco) !important;
     }
     main .card-header :is(h2, h3):not(.modal-title),
     main .card > h2:first-child,
@@ -244,6 +290,106 @@
       padding-left: 0.65rem;
       border-left: 4px solid var(--carmesi-la-serena);
       line-height: 1.25;
+    }
+    /* Formularios largos en bloques: cada bloque abre con un título corto y una línea fina,
+       con más aire arriba que abajo. */
+    .sgr-bloque-titulo {
+      margin: 1.25rem 0 0;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--borde-suave);
+      color: var(--texto-oscuro);
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .sgr-bloque-titulo.sgr-bloque-primero { margin: 0 0 1rem; padding-top: 0; border-top: 0; }
+    /* Bloque de formulario como sección: el título encabeza sus campos; entre bloques, una línea
+       fina con más aire. Desde 992px el título pasa a una columna propia a la izquierda. */
+    .sgr-form-bloque + .sgr-form-bloque {
+      margin-top: 1.75rem;
+      padding-top: 1.75rem;
+      border-top: 1px solid var(--borde-suave);
+    }
+    .sgr-form-bloque .sgr-bloque-titulo { margin: 0; padding: 0; border: 0; }
+    .sgr-form-bloque-cabeza { margin-bottom: 1rem; }
+    .sgr-form-bloque-cabeza p { margin-top: 0.35rem !important; max-width: 40ch; }
+    @media (min-width: 992px) {
+      .sgr-form-bloque {
+        display: grid;
+        grid-template-columns: 11rem minmax(0, 1fr);
+        column-gap: 2rem;
+      }
+      .sgr-form-bloque-cabeza { margin-bottom: 0; padding-top: 0.1rem; }
+    }
+    /* En celular el botón Guardar queda siempre a mano, pegado abajo mientras se completa. */
+    @media (max-width: 767.98px) {
+      .sgr-form-bloques { padding-bottom: 0 !important; }
+      .sgr-form-acciones {
+        position: sticky;
+        bottom: 0;
+        z-index: 3;
+        margin: 1.5rem -1.5rem 0 !important;
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--borde-suave);
+        border-radius: 0 0 var(--radio) var(--radio);
+        background: var(--blanco);
+      }
+      .sgr-form-acciones > * { flex: 1 1 0; }
+    }
+    /* Los mapas (Leaflet) usan capas con z-index altos: se aíslan para no pasar por encima de
+       la barra fija de Guardar ni de los menús. */
+    .leaflet-container { isolation: isolate; }
+    /* Barra de consulta (funcionario y período) bajo el encabezado de la ficha personal. */
+    .sgr-barra-campo { flex: 1 1 14rem; max-width: 32rem; }
+    @media (max-width: 575.98px) {
+      .sgr-barra-campo { flex-basis: 100%; max-width: none; }
+      .sgr-barra-consulta .btn { width: 100%; }
+    }
+    /* Antetítulo como miga de pan: el tramo con página propia es un enlace del mismo color. */
+    .sgr-antetitulo a {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 0.2em;
+    }
+    .sgr-antetitulo a:hover { text-decoration-thickness: 2px; }
+    /* Filtros plegables (tubo de trabajo): plegados en celular, siempre abiertos desde 768px. */
+    .sgr-filtros-boton { display: flex; align-items: center; justify-content: flex-start; font-weight: 600; }
+    .sgr-filtros-boton .bi-chevron-down { transition: transform 200ms var(--ease-in-out); }
+    .sgr-filtros-boton:not(.collapsed) .bi-chevron-down { transform: rotate(180deg); }
+    .sgr-filtros-conteo { background: var(--carmesi-la-serena); color: var(--blanco); }
+    .sgr-filtros-cuerpo.show { display: flex; margin-top: 1rem; }
+    @media (min-width: 768px) {
+      .sgr-filtros-cuerpo.collapse:not(.show) { display: flex; }
+    }
+    /* Desde tablet los filtros forman una grilla pareja: columnas iguales, el período en dos,
+       los botones juntos al final de la fila y la nota a todo el ancho. */
+    @media (min-width: 768px) {
+      .sgr-filtros-cuerpo.collapse:not(.show),
+      .sgr-filtros-cuerpo.show {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+        gap: 1rem;
+        align-items: end;
+        margin-top: 0;
+      }
+      .sgr-filtros-cuerpo .sgr-filtro-ancho,
+      .sgr-filtros-cuerpo .sgr-filtros-acciones { grid-column: span 2; }
+      .sgr-filtros-acciones .btn { white-space: nowrap; }
+      .sgr-filtros-cuerpo .sgr-filtros-nota,
+      .sgr-filtros-cuerpo > .badge { grid-column: 1 / -1; justify-self: start; }
+    }
+    @media (max-width: 767.98px) {
+      .sgr-filtros-cuerpo > div:not(.sgr-filtros-acciones) { flex: 1 1 100%; }
+    }
+    /* Planilla del tubo: el número va en gris y con cifras parejas; la fecha vencida, en rojo. */
+    .table > tbody > tr > td.sgr-tubo-numero { color: var(--texto-mutado); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .sgr-tubo-fecha { font-variant-numeric: tabular-nums; }
+    .table > tbody > tr > td.sgr-tubo-fecha-vencida { color: var(--sgr-texto-danger); font-weight: 600; }
+    .sgr-boton-anular:hover,
+    .sgr-boton-anular:focus-visible {
+      border-color: var(--carmesi-la-serena);
+      background: var(--carmesi-la-serena);
+      color: var(--blanco);
     }
     /* Contenedor de formularios: un ancho común y legible. */
     .sgr-contenedor-form {
@@ -277,11 +423,11 @@
     }
     .institutional-footer a:hover,
     .institutional-footer a:focus-visible {
-      color: #FFFFFF;
+      color: var(--blanco);
       text-decoration: underline;
     }
     .institutional-footer .btn-outline-light {
-      color: #FFFFFF;
+      color: var(--blanco);
       text-decoration: none;
     }
     .sgr-pie-titulo {
@@ -312,6 +458,63 @@
       opacity: 0.12;
       pointer-events: none;
     }
+    @media (max-width: 991.98px) {
+      /* Celular y tablet: la barra roja queda fija arriba, así el botón "Menú" está siempre a
+         mano en pantallas largas. Mientras se escribe en un campo se suelta y sube con la
+         página, para dejarle más espacio al formulario cuando el teclado está abierto. */
+      .institutional-header {
+        position: sticky !important;
+        top: 0;
+      }
+      body:has(main :is(input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea):focus) .institutional-header {
+        position: relative !important;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+    }
+    /* Fotos de evidencia dentro de una celda de tabla: tres por fila. */
+    .sgr-fotos-celda {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    @media (max-width: 575.98px) {
+      /* Dirección con "Buscar" y "Mi GPS": en celular el campo usa todo el ancho y los dos
+         botones van debajo, del mismo tamaño, en vez de apretar el texto de la dirección. */
+      .sgr-grupo-direccion {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .sgr-grupo-direccion > .form-control {
+        flex: 1 1 100%;
+        border-radius: var(--bs-border-radius) !important;
+      }
+      .sgr-grupo-direccion > .btn {
+        flex: 1 1 0;
+        justify-content: center;
+        min-height: 44px;
+        margin-left: 0 !important;
+        border-radius: var(--bs-border-radius) !important;
+      }
+    }
+    @media (max-width: 767.98px) {
+      /* En pantallas táctiles los botones y campos chicos quedan de al menos ~40 px de alto
+         para tocarlos con el dedo sin errar. */
+      main .btn-sm {
+        --bs-btn-padding-y: 0.5rem;
+      }
+      main .form-select-sm,
+      main .form-control-sm {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
+      main .nav-tabs .nav-link {
+        padding-top: 0.6rem;
+        padding-bottom: 0.6rem;
+      }
+    }
     /* Scroll margin solo para anclas y tabs, excluyendo modales para evitar bucles de foco y parpadeo */
     .tab-pane, [id^="compromiso-"], [id^="sec-"] {
       scroll-margin-top: 85px;
@@ -330,26 +533,17 @@
       border-radius: 6px;
     }
     .table-responsive::-webkit-scrollbar-thumb {
-      background: #D6CCC1;
+      background: var(--borde-medio);
       border-radius: 6px;
     }
     .table-responsive::-webkit-scrollbar-thumb:hover {
       background: var(--carmesi-la-serena);
     }
 
-    /* Animación fluida de entrada */
-    main {
-      animation: fadeInPage 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes fadeInPage {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
     /* Colores Institucionales de La Serena */
     .bg-municipal, .bg-carmesi {
-      background: linear-gradient(135deg, var(--carmesi-oscuro) 0%, var(--carmesi-la-serena) 60%, var(--carmesi-claro) 100%) !important;
-      color: #FFFFFF !important;
+      background: var(--carmesi-la-serena) !important; /* rojo plano, sin degradado */
+      color: var(--blanco) !important;
     }
     .text-carmesi {
       color: var(--carmesi-la-serena) !important;
@@ -358,17 +552,14 @@
       border-color: var(--carmesi-la-serena) !important;
     }
 
-    /* Cards Blancas & Sombras Suaves con efecto Hover fluido */
+    /* Cards blancas con sombra suave. Sin efecto al pasar el mouse: ninguna tarjeta es un
+       link, y reaccionar al puntero sugeriría que se pueden clicar. */
     .card {
       background-color: var(--blanco) !important;
       border: 1px solid var(--borde-suave) !important;
       border-radius: var(--radio) !important;
-      box-shadow: 0 1px 3px rgba(60, 40, 20, 0.05) !important;
+      box-shadow: 0 1px 3px rgba(40, 20, 20, 0.05) !important;
       color: var(--texto-oscuro) !important;
-      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .card:hover {
-      box-shadow: 0 6px 18px rgba(60, 40, 20, 0.08) !important;
     }
 
     /* Adaptación limpia */
@@ -376,7 +567,7 @@
       color: var(--texto-oscuro) !important;
     }
     .bg-dark {
-      background-color: #FBF9F7 !important;
+      background-color: var(--fondo-tabla) !important;
       color: var(--texto-oscuro) !important;
       border-color: var(--borde-suave) !important;
     }
@@ -384,9 +575,9 @@
       border-color: var(--borde-suave) !important;
     }
     .form-control.bg-dark, .input-group-text.bg-dark {
-      background-color: #FFFFFF !important;
+      background-color: var(--blanco) !important;
       color: var(--texto-oscuro) !important;
-      border-color: #D6CCC1 !important;
+      border-color: var(--borde-medio) !important;
     }
     .form-control:focus, .form-select:focus {
       border-color: var(--carmesi-la-serena) !important;
@@ -395,7 +586,7 @@
 
     /* Forzar fondo blanco y texto oscuro en selects y options */
     select, .form-select, select option, .form-select option {
-      background-color: #FFFFFF !important;
+      background-color: var(--blanco) !important;
       color: var(--texto-oscuro) !important;
     }
 
@@ -403,7 +594,7 @@
     .btn-danger {
       background-color: var(--carmesi-la-serena) !important;
       border-color: var(--carmesi-la-serena) !important;
-      color: #FFFFFF !important;
+      color: var(--blanco) !important;
     }
     .btn-danger:hover {
       background-color: var(--carmesi-oscuro) !important;
@@ -415,20 +606,29 @@
     }
     .btn-outline-danger:hover {
       background-color: var(--carmesi-la-serena) !important;
-      color: #FFFFFF !important;
+      color: var(--blanco) !important;
     }
 
-    /* Botones más fluidos */
+    /* Botones: solo se animan color, borde, sombra y posición (no "all", que también anima
+       tamaños y fuerza recálculos). No suben al pasar el mouse: solo cambian de color.
+       Al presionar se hunden levemente. */
     .btn {
       border-radius: var(--radio-chico) !important;
       font-weight: 600;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .btn:hover {
-      transform: translateY(-1px);
+      transition:
+        color 0.15s ease-out,
+        background-color 0.15s ease-out,
+        border-color 0.15s ease-out,
+        box-shadow 0.15s ease-out,
+        transform 160ms var(--ease-out);
     }
     .btn:active {
-      transform: translateY(0);
+      transform: translateY(0) scale(0.97);
+    }
+    /* En pantallas táctiles (celular en terreno) los botones miden al menos ~44 px de alto. */
+    @media (pointer: coarse) {
+      .btn { --bs-btn-padding-y: 0.6rem; }
+      .btn-sm { --bs-btn-padding-y: 0.7rem; --bs-btn-padding-x: 0.75rem; }
     }
 
     /* Insignias estilizadas */
@@ -442,38 +642,54 @@
 
     /* Barra de Navegación */
     .navbar-municipal {
-      background-color: #FFFFFF !important;
+      background-color: var(--blanco) !important;
       border-bottom: 2px solid var(--carmesi-la-serena) !important;
     }
     .nav-link {
-      color: #4A433D !important;
+      color: var(--texto-secundario) !important;
       font-weight: 600;
       border-radius: var(--radio-chico) !important;
       padding: 0.45rem 0.85rem;
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: color 0.15s ease-out, background-color 0.15s ease-out;
     }
+    /* Los links de menú se usan todo el día: cambian de color, sin saltar. */
     .nav-link:hover {
       color: var(--carmesi-la-serena) !important;
       background-color: var(--carmesi-suave);
-      transform: translateY(-1px);
     }
     .nav-link.active {
       background-color: var(--carmesi-la-serena) !important;
-      color: #FFFFFF !important;
-      box-shadow: 0 4px 12px rgba(179, 0, 0, 0.28) !important;
+      color: var(--blanco) !important;
+      box-shadow: 0 1px 2px rgba(34, 30, 30, 0.2) !important;
     }
     .app-layout {
       min-height: 0;
     }
+    /* Menú lateral blanco: la opción abierta se marca en rojo municipal sobre rosado suave. */
     .app-sidebar {
       --bs-offcanvas-width: 272px;
-      background-color: #FFFFFF;
+      background-color: var(--blanco) !important; /* offcanvas-lg lo deja transparente en escritorio */
       border-right: 1px solid var(--borde-suave);
     }
     /* Escritorio (>= 992 px): barra lateral fija junto al contenido. En pantallas
        menores Bootstrap la convierte en panel deslizable (offcanvas-lg) y no debe
        ocupar espacio: si estas reglas se aplican siempre, la barra oculta reserva
        272 px y en un celular el contenido queda con ~118 px de ancho (RNF-013). */
+    /* Queltehues al pie del menú lateral. La ilustración es blanca con fondo transparente:
+       se usa como máscara y se pinta con el carmesí, así se ve sobre el menú blanco. */
+    .sgr-queltehues {
+      flex: 0 0 auto;
+      height: 76px;
+      margin-top: auto;
+      padding-top: 1.5rem;
+      background-color: var(--carmesi-la-serena);
+      opacity: 0.22;
+      -webkit-mask: url("/static/img/queltehues.png") left bottom / contain no-repeat;
+      mask: url("/static/img/queltehues.png") left bottom / contain no-repeat;
+      pointer-events: none;
+    }
+    /* El menú queda a la vista mientras se recorre la página y se desplaza por su cuenta
+       cuando tiene más opciones que el alto de la pantalla. */
     @media (min-width: 992px) {
       .app-sidebar {
         width: 272px;
@@ -486,6 +702,15 @@
         overflow-y: auto;
         scrollbar-width: thin;
         z-index: 1025;
+        transition: margin-left 260ms var(--ease-drawer), visibility 0s linear 0s;
+      }
+      /* Menú contraído con el botón "Menú" de la barra superior: se desliza hacia la izquierda
+         y el contenido ocupa todo el ancho. visibility: hidden (al terminar el deslizamiento)
+         saca sus enlaces del recorrido con el teclado y de los lectores de pantalla. */
+      .sgr-menu-contraido .app-sidebar {
+        margin-left: -272px;
+        visibility: hidden;
+        transition: margin-left 260ms var(--ease-drawer), visibility 0s linear 260ms;
       }
     }
     /* Menú lateral: grupos por funcionalidad y submenús desplegables del mismo estilo. */
@@ -494,43 +719,37 @@
       margin: 0;
       padding: 0;
     }
-    .sgr-nav-grupo + .sgr-nav-grupo {
-      margin-top: 0.75rem;
-      padding-top: 0.75rem;
-      border-top: 1px solid var(--borde-suave);
-    }
+    /* Grupos separados por aire, sin líneas; títulos en tipo de frase, no en mayúsculas. */
+    .sgr-nav-grupo + .sgr-nav-grupo { margin-top: 0.9rem; }
     .sgr-nav-titulo {
       display: block;
-      padding: 0 0.75rem 0.35rem;
+      padding: 0 0.75rem 0.25rem;
       font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.08rem;
-      text-transform: uppercase;
-      /* La barra es transparente sobre #F4F6F9: este tono cumple 4,5:1. */
-      color: var(--sgr-texto-secondary);
+      font-weight: 600;
+      color: var(--texto-mutado);
     }
     .sgr-nav-lista, .sgr-subnav, .sgr-subnav ul {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 1px;
     }
     .sgr-nav-link {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.65rem;
       width: 100%;
-      min-height: 40px;
-      padding: 0.5rem 0.75rem;
-      border: 0;
-      border-radius: var(--radio-chico);
+      min-height: 34px;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid transparent;
+      border-radius: var(--radio);
       background-color: transparent;
-      color: #4A433D;
-      font-size: 0.92rem;
-      font-weight: 600;
+      color: var(--texto-oscuro);
+      font-size: 0.875rem;
+      font-weight: 500;
       line-height: 1.25;
       text-align: left;
       text-decoration: none;
-      transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     .sgr-nav-link > .bi:first-child,
     .sgr-nav-link > svg {
@@ -538,10 +757,18 @@
       width: 1.25rem;
       font-size: 1rem;
       text-align: center;
+      color: var(--icono-mutado);
+      transition: color 0.18s ease;
     }
     .sgr-nav-link:hover {
-      color: var(--carmesi-la-serena);
-      background-color: var(--carmesi-suave);
+      background-color: var(--gris-calido);
+    }
+    .sgr-nav-link:hover > .bi:first-child,
+    .sgr-nav-link:hover > svg { color: var(--texto-secundario); }
+    /* En pantallas táctiles (el menú deslizable) cada opción mide al menos 44px. */
+    @media (max-width: 991.98px) {
+      .sgr-nav-link { min-height: 44px; }
+      .sgr-subnav-link { min-height: 40px; }
     }
     .sgr-nav-link:focus-visible,
     .sgr-subnav-link:focus-visible {
@@ -549,101 +776,94 @@
       outline-offset: 1px;
     }
     .sgr-nav-link.active {
-      color: #FFFFFF;
-      background-color: var(--carmesi-la-serena);
-      box-shadow: 0 4px 12px rgba(179, 0, 0, 0.18);
+      background-color: var(--carmesi-suave);
+      color: var(--carmesi-la-serena);
+      font-weight: 700;
     }
+    .sgr-nav-link.active > .bi:first-child,
+    .sgr-nav-link.active > svg,
+    .sgr-nav-link.contiene-activo > .bi:first-child { color: var(--carmesi-la-serena); }
     .sgr-nav-link.contiene-activo {
       color: var(--carmesi-la-serena);
+      font-weight: 600;
     }
     .sgr-nav-flecha {
       margin-left: auto;
       font-size: 0.75rem;
-      transition: transform 0.2s ease;
+      transition: transform 200ms var(--ease-in-out);
     }
     .sgr-nav-desplegable[aria-expanded="true"] .sgr-nav-flecha {
       transform: rotate(180deg);
     }
     .sgr-subnav {
-      margin: 0.2rem 0 0.3rem 1.35rem !important;
+      margin: 0.15rem 0 0.35rem 1.35rem !important;
       padding-left: 0.55rem !important;
-      border-left: 2px solid var(--borde-suave);
+      border-left: 1px solid var(--borde-medio);
     }
     .sgr-subnav-titulo {
       display: block;
       padding: 0.5rem 0.6rem 0.15rem;
       font-size: 0.75rem;
-      font-weight: 700;
-      letter-spacing: 0.06rem;
-      text-transform: uppercase;
-      color: var(--sgr-texto-secondary);
+      font-weight: 600;
+      color: var(--texto-mutado);
     }
     .sgr-subnav-seccion:first-child .sgr-subnav-titulo {
       padding-top: 0.2rem;
     }
     .sgr-subnav-link {
-      position: relative;
       display: flex;
       align-items: center;
       gap: 0.55rem;
-      padding: 0.4rem 0.6rem;
-      border-radius: 7px;
-      color: #4A433D;
-      font-size: 0.86rem;
+      padding: 0.35rem 0.6rem;
+      border: 1px solid transparent;
+      border-radius: var(--radio-chico);
+      color: var(--texto-secundario);
+      font-size: 0.875rem;
       font-weight: 500;
       text-decoration: none;
-      transition: background-color 0.18s ease, color 0.18s ease;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
     }
     .sgr-subnav-link .bi {
       flex: 0 0 1rem;
       font-size: 0.9rem;
+      color: var(--icono-mutado);
     }
-    .sgr-subnav-link:hover,
+    .sgr-subnav-link:hover { background-color: var(--gris-calido); color: var(--texto-oscuro); }
     .sgr-subnav-link.active {
-      color: var(--carmesi-la-serena);
       background-color: var(--carmesi-suave);
-    }
-    .sgr-subnav-link.active {
+      color: var(--carmesi-la-serena);
       font-weight: 700;
     }
-    .sgr-subnav-link.active::before {
-      content: "";
-      position: absolute;
-      top: 6px;
-      bottom: 6px;
-      left: calc(-0.55rem - 2px);
-      width: 2px;
-      border-radius: 2px;
-      background-color: var(--carmesi-la-serena);
-    }
+    .sgr-subnav-link.active .bi { color: var(--carmesi-la-serena); }
+    /* Movimiento reducido: nada se desplaza ni gira; los cambios de color se mantienen
+       para que el estado (activo, hover, abierto) se siga viendo. */
     @media (prefers-reduced-motion: reduce) {
-      .sgr-nav-link, .sgr-subnav-link, .sgr-nav-flecha, .app-sidebar .collapsing {
+      .sgr-nav-link, .sgr-subnav-link, .sgr-nav-flecha, .app-sidebar, .sgr-menu-contraido .app-sidebar, .app-sidebar .collapsing,
+      .sgr-detalle-boton .bi-chevron-down, .collapsing {
         transition: none;
       }
+      .btn, .btn:hover, .btn:active { transform: none !important; }
+      .btn { transition: color 0.15s, background-color 0.15s, border-color 0.15s, box-shadow 0.15s; }
     }
     .app-main {
       min-width: 0;
     }
-    .sidebar-toggle {
-      border-color: rgba(255, 255, 255, 0.65) !important;
-      color: #FFFFFF !important;
-    }
     /* Tablas Limpias */
     .table-dark {
-      --bs-table-bg: #FFFFFF !important;
+      --bs-table-bg: var(--blanco) !important;
       --bs-table-color: var(--texto-oscuro) !important;
       --bs-table-border-color: var(--borde-suave) !important;
-      --bs-table-hover-bg: #FBF9F7 !important;
+      --bs-table-hover-bg: var(--fondo-tabla) !important;
     }
     .table-dark thead th {
-      background-color: #FBF9F7 !important;
-      color: #4A433D !important;
+      background-color: var(--fondo-tabla) !important;
+      color: var(--texto-secundario) !important;
       border-bottom: 2px solid var(--borde-suave) !important;
     }
     /* Un solo estilo de cabecera de tabla en todo el sistema: sin mayúsculas ni letra de código. */
     main .table > thead th,
     main .table > thead {
-      color: #4A433D;
+      color: var(--texto-secundario);
       font-family: inherit !important;
       font-size: 0.8rem !important;
       font-weight: 600 !important;
@@ -652,7 +872,7 @@
       vertical-align: bottom;
     }
     main .table > thead th {
-      background-color: #FBF9F7;
+      background-color: var(--fondo-tabla);
       border-bottom: 1px solid var(--borde-suave);
     }
     main .card > .table-responsive > .table > :not(caption) > * > :first-child,
@@ -675,8 +895,8 @@
       border: 1px solid var(--borde-suave);
     }
     .badge.bg-dark, .badge.text-bg-dark {
-      background-color: #4A433D !important;
-      color: #FFFFFF !important;
+      background-color: var(--texto-secundario) !important;
+      color: var(--blanco) !important;
     }
     /* Avisos informativos en teja suave (el celeste de Bootstrap no pertenece a la paleta). */
     .alert-info {
@@ -687,7 +907,7 @@
     }
     .alert-info .alert-link, .alert-info a { color: var(--teja-oscuro); }
     .btn-outline-secondary {
-      --bs-btn-border-color: #D6CCC1;
+      --bs-btn-border-color: var(--borde-medio);
       --bs-btn-hover-bg: var(--gris-calido);
       --bs-btn-hover-border-color: #C9BDB0;
       --bs-btn-hover-color: var(--texto-oscuro);
@@ -697,8 +917,8 @@
     /* Acción de baja en listados: discreta hasta pasar el cursor (no forma una columna roja). */
     .sgr-btn-baja {
       --bs-btn-color: var(--sgr-texto-danger);
-      --bs-btn-border-color: #D6CCC1;
-      --bs-btn-hover-color: #FFFFFF;
+      --bs-btn-border-color: var(--borde-medio);
+      --bs-btn-hover-color: var(--blanco);
       --bs-btn-hover-bg: var(--carmesi-la-serena);
       --bs-btn-hover-border-color: var(--carmesi-la-serena);
     }
@@ -713,7 +933,7 @@
     }
     .sgr-kpi-etiqueta {
       color: var(--texto-mutado);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
     }
     .sgr-kpi-valor {
@@ -725,6 +945,112 @@
     .sgr-kpi-detalle {
       color: var(--texto-mutado);
       font-size: 0.8rem;
+    }
+    .sgr-kpi-principal .sgr-kpi-valor { font-size: 2.5rem; letter-spacing: -0.01em; }
+    /* En el resumen la etiqueta acompaña a la cifra grande: apenas más grande que en las tablas. */
+    .sgr-kpi-semaforo .sgr-luz { padding: 0.2rem 0.6rem; font-size: 0.875rem; }
+    .sgr-kpi-compacta { padding: 0.85rem 0.9rem; }
+    a.sgr-kpi-detalle { display: inline-block; padding: 0.25rem 0; }
+    .sgr-kpi-compacta .sgr-kpi-valor { font-size: 1.6rem; }
+    @media (max-width: 575.98px) {
+      .sgr-kpi-compacta { padding: 0.7rem 0.6rem; }
+      .sgr-kpi-compacta .sgr-kpi-etiqueta { font-size: 0.75rem; line-height: 1.25; }
+      .sgr-kpi-compacta .sgr-kpi-detalle { display: none; }
+      .sgr-kpi-compacta a.sgr-kpi-detalle { display: inline; }
+    }
+    /* Resumen del período (partials/kpis_gestion.html): una hoja, el cumplimiento a la izquierda
+       y las tres cifras de acción a la derecha, separadas por líneas en vez de tarjetas sueltas. */
+    .sgr-resumen {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      border: 0;
+    }
+    .sgr-resumen-principal {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      padding: 1.25rem 1.5rem;
+    }
+    .sgr-resumen-principal .sgr-kpi-valor { font-size: 2.5rem; letter-spacing: -0.02em; line-height: 1.1; }
+    .sgr-resumen-enlaces { margin-top: 0.9rem; }
+    .sgr-resumen-cifras {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 1px solid var(--borde-suave);
+    }
+    .sgr-resumen-cifra {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      padding: 1rem 1.25rem;
+    }
+    .sgr-resumen-cifra + .sgr-resumen-cifra { border-left: 1px solid var(--borde-suave); }
+    .sgr-resumen-cifra .sgr-kpi-valor { font-size: 1.75rem; }
+    .sgr-resumen .sgr-kpi-valor { font-variant-numeric: tabular-nums; }
+    @media (min-width: 992px) {
+      .sgr-resumen { grid-template-columns: minmax(0, 9fr) minmax(0, 11fr); }
+      .sgr-resumen-cifra .sgr-kpi-detalle { margin-top: auto; }
+      .sgr-resumen-cifra .sgr-kpi-etiqueta { min-height: 3em; }
+      .sgr-resumen-cifras { border-top: 0; border-left: 1px solid var(--borde-suave); }
+      .sgr-resumen-cifra { padding: 1.25rem; }
+    }
+    @media (max-width: 575.98px) {
+      .sgr-resumen-principal { padding: 1rem 1.1rem; }
+      .sgr-resumen-cifra { padding: 0.8rem 0.75rem; }
+      .sgr-resumen-cifra .sgr-kpi-etiqueta { font-size: 0.75rem; line-height: 1.25; }
+      .sgr-resumen-cifra .sgr-kpi-valor { font-size: 1.6rem; }
+      .sgr-resumen-cifra span.sgr-kpi-detalle { display: none; }
+      .sgr-resumen-enlaces .btn { flex: 1 1 auto; }
+    }
+    /* Resumen solo con cifras (panel del funcionario): las tres en una fila, también en celular. */
+    .sgr-resumen-solo-cifras { grid-template-columns: minmax(0, 1fr) !important; }
+    .sgr-resumen-solo-cifras .sgr-resumen-cifras { border: 0 !important; }
+    .sgr-resumen-solo-cifras .sgr-resumen-cifra .sgr-kpi-etiqueta { min-height: 0; }
+    /* Accesos de trabajo: la acción principal primero; en el celular ocupa todo el ancho y las
+       otras dos comparten la fila de abajo, al alcance del pulgar. */
+    .sgr-accesos-botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    @media (max-width: 767.98px) {
+      .sgr-accesos-botones .btn { flex: 1 1 0; }
+      .sgr-accesos-botones .sgr-accesos-principal { flex: 1 1 100%; padding-block: 0.75rem; font-size: 1.05rem; }
+    }
+    /* Barra de avance: el relleno es el cumplimiento (color del semáforo) y la marca vertical,
+       la meta a hoy. La misma marca, en chico, encabeza la leyenda "Meta a hoy". */
+    .sgr-avance {
+      position: relative;
+      height: 0.5rem;
+      margin: 0.85rem 0 0.45rem;
+      border-radius: 999px;
+      background: #EFEBEB;
+    }
+    .sgr-avance-relleno {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: calc(min(max(var(--avance), 0), 100) * 1%);
+      border-radius: inherit;
+      background: var(--carmesi-la-serena);
+    }
+    .sgr-avance-verde .sgr-avance-relleno { background: #16A34A; }
+    .sgr-avance-ambar .sgr-avance-relleno { background: #D97706; }
+    .sgr-avance-meta {
+      position: absolute;
+      top: -0.3rem;
+      bottom: -0.3rem;
+      left: calc(min(max(var(--meta), 0), 100) * 1%);
+      width: 2px;
+      margin-left: -1px;
+      border-radius: 1px;
+      background: var(--texto-oscuro);
+    }
+    .sgr-avance-mini { display: block; width: 4.5rem; height: 0.25rem; margin: 0.35rem auto 0; }
+    .sgr-avance-mini .sgr-avance-meta { top: -0.2rem; bottom: -0.2rem; }
+    .sgr-avance-leyenda { display: inline-flex; align-items: center; gap: 0.4rem; }
+    .sgr-avance-leyenda::before {
+      content: "";
+      flex: none;
+      width: 2px;
+      height: 0.85rem;
+      border-radius: 1px;
+      background: var(--texto-oscuro);
     }
     .sgr-kpi-alerta .sgr-kpi-valor { color: var(--sgr-texto-danger); }
     .sgr-kpi-atencion .sgr-kpi-valor { color: var(--sgr-texto-warning); }
@@ -779,16 +1105,55 @@
     .sgr-punto-verde { background: #16A34A; }
     .sgr-punto-ambar { background: #D97706; }
     .sgr-punto-rojo { background: var(--carmesi-la-serena); }
-    /* Columnas del tablero por estado: blancas, con el color del estado solo en el borde superior. */
-    .sgr-columna { border-top: 4px solid #C9BDB0 !important; }
-    .sgr-columna-ambar { border-top-color: #D97706 !important; }
-    .sgr-columna-verde { border-top-color: #16A34A !important; }
-    .sgr-columna-rojo { border-top-color: var(--carmesi-la-serena) !important; }
-    .sgr-columna-teja { border-top-color: var(--teja) !important; }
+    /* Etiqueta del semáforo (partials/semaforo_etiqueta.html): rectángulo chico sin borde,
+       como las demás insignias, con un punto de color intenso y la palabra en un tono oscuro
+       del mismo color. Se distingue de un vistazo sin recargar las tablas; la palabra dice el
+       estado también a quien no distingue colores. Textos verificados ≥ 7:1 sobre su fondo. */
+    .sgr-luz {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+    .sgr-luz-punto {
+      flex: none;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 50%;
+    }
+    .sgr-luz-verde { background: #E7F6EC; color: #14532D; }
+    .sgr-luz-verde .sgr-luz-punto { background: #16A34A; }
+    .sgr-luz-ambar { background: #FCF1DE; color: #713F07; }
+    .sgr-luz-ambar .sgr-luz-punto { background: #D97706; }
+    .sgr-luz-rojo { background: #FBE9E9; color: #8A0000; }
+    .sgr-luz-rojo .sgr-luz-punto { background: var(--carmesi-la-serena); }
+    /* Variante para el estado global de la ficha personal: un poco más alta, centrada. */
+    .sgr-luz-grande { justify-content: center; padding: 0.4rem 0.75rem; font-size: 0.9375rem; }
+    .sgr-luz-grande .sgr-luz-punto { width: 0.6rem; height: 0.6rem; }
+
+    /* Columnas del tablero por estado: paneles de la hoja (no tarjetas sueltas), con el color
+       del estado arriba. */
+    /* Columnas del tablero: borde parejo; el color del estado va en el ícono del título,
+       no en una franja sobre la columna. */
+    .sgr-columna {
+      border: 1px solid var(--borde-suave);
+      border-radius: var(--radio);
+      background: var(--fondo-tabla);
+    }
+    .sgr-columna > :first-child .bi { color: var(--icono-mutado); }
+    .sgr-columna-ambar > :first-child .bi { color: #D97706; }
+    .sgr-columna-verde > :first-child .bi { color: #16A34A; }
+    .sgr-columna-rojo > :first-child .bi { color: var(--carmesi-la-serena); }
+    .sgr-columna-teja > :first-child .bi { color: var(--teja); }
 
     /* Dropdown Menú */
     .dropdown-menu-dark {
-      background-color: #FFFFFF !important;
+      background-color: var(--blanco) !important;
       color: var(--texto-oscuro) !important;
       border: 1px solid var(--borde-suave) !important;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08) !important;
@@ -822,23 +1187,26 @@
       object-fit: contain;
     }
     /* Barra superior limpia: un solo color de texto, período en píldora y usuario con iniciales. */
+    /* Una sola línea separadora en la barra: entre la marca municipal y el sistema. Debajo
+       del nombre del sistema va el período activo, más chico y sin caja. */
     .institutional-title {
-      margin-left: 0.85rem;
-      padding-left: 0.85rem;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.1rem;
+      margin-left: 1rem;
+      padding-left: 1rem;
       border-left: 1px solid rgba(255, 255, 255, 0.35);
-      font-size: 0.95rem;
+      line-height: 1.15;
+    }
+    .institutional-title-nombre {
+      font-size: 1rem;
+      font-weight: 700;
       letter-spacing: 0.01em;
     }
     .institutional-period {
-      align-items: center;
-      gap: 0.4rem;
-      margin-left: 0.85rem;
-      padding: 0.2rem 0.75rem;
-      border-radius: 1rem;
-      background: rgba(255, 255, 255, 0.14);
-      color: #FFFFFF;
-      font-size: 0.8rem;
-      font-weight: 600;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.8125rem;
+      font-weight: 400;
     }
     .sgr-usuario-boton {
       display: inline-flex;
@@ -846,16 +1214,40 @@
       gap: 0.5rem;
       padding: 0.2rem 0.5rem 0.2rem 0.2rem;
       border: 0;
-      border-radius: 2rem;
+      border-radius: var(--radio);
       background: transparent;
-      color: #FFFFFF;
+      color: var(--blanco);
       font-size: 0.875rem;
-      font-weight: 600;
+      font-weight: 500;
     }
     .sgr-usuario-boton:hover, .sgr-usuario-boton:focus-visible, .sgr-usuario-boton[aria-expanded="true"] {
       background: rgba(255, 255, 255, 0.14);
     }
-    .sgr-usuario-boton:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+    .sgr-usuario-boton:focus-visible { outline: 2px solid var(--blanco); outline-offset: 2px; }
+    /* Botón "Menú" de la barra roja: sin borde ni caja, ícono y palabra en blanco. Al pasar
+       el mouse o con el foco aparece el mismo fondo translúcido que el botón del usuario. */
+    .sgr-menu-boton {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      position: relative;
+      min-height: 44px;
+      margin-right: 0.85rem;
+      padding: 0 0.65rem 0 0.45rem;
+      border: 0;
+      border-radius: var(--radio-chico);
+      background: transparent;
+      color: var(--blanco);
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1;
+      transition: background-color 0.15s ease-out;
+    }
+    .sgr-menu-boton .bi { font-size: 1.35rem; line-height: 1; }
+    .sgr-menu-boton:hover, .sgr-menu-boton:focus-visible {
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .sgr-menu-boton:focus-visible { outline: 2px solid var(--blanco); outline-offset: 2px; }
     .sgr-usuario-iniciales {
       display: inline-flex;
       align-items: center;
@@ -863,7 +1255,7 @@
       width: 2rem;
       height: 2rem;
       border-radius: 50%;
-      background: #FFFFFF;
+      background: var(--blanco);
       color: var(--carmesi-la-serena);
       font-size: 0.75rem;
       font-weight: 700;
@@ -879,7 +1271,7 @@
       .institutional-wordmark {
         height: 25px;
       }
-      .institutional-title {
+      .institutional-title-nombre {
         font-size: 0.9rem;
       }
     }
@@ -891,7 +1283,7 @@
        Tonos verificados: ≥ 4,5:1 sobre #FFF, #F8F9FA, #F4F6F9, #E2E3E5 y los fondos "subtle" de Bootstrap. */
     :root, .card, .modal-content, .dropdown-menu, .alert, .bg-white, .bg-light, .bg-dark, .btn-light {
       /* En este sistema .bg-dark es una superficie clara (#FBF9F7); ver regla "Adaptación limpia". */
-      --sgr-texto-secondary: #495057;
+      --sgr-texto-secondary: #463F3F; /* = --texto-secundario; literal para la prueba de contraste */
       --sgr-texto-warning: #8a5300;
       --sgr-texto-danger: #b02a37;
       --sgr-texto-success: #146c43;
@@ -902,7 +1294,7 @@
     .institutional-header, .institutional-footer, .card.sgr-image-header, .bg-municipal, .bg-carmesi,
     .text-bg-dark, .dropdown-menu-dark, [style*="linear-gradient"], [data-bs-theme="dark"] {
       --sgr-texto-secondary: #dee2e6;
-      --sgr-texto-warning: #fde68a;
+      --sgr-texto-warning: #FDE68A; /* = --amarillo-acento; literal para la prueba de contraste */
       --sgr-texto-danger: #f8d7da;
       --sgr-texto-success: #d1e7dd;
       --sgr-texto-primary: #cfe2ff;
@@ -931,7 +1323,70 @@
     input::-webkit-calendar-picker-indicator:focus-visible {
       outline: 2px solid var(--carmesi-la-serena);
       outline-offset: 1px;
-      border-radius: 3px;
+      border-radius: 4px;
+    }
+    /* Desplegables (submenús, filas de detalle) y menú lateral en celular: Bootstrap usa
+       350 ms con "ease" y 300 ms con "ease-in-out". Más cortos y con curvas firmes. Solo
+       sin "reducir movimiento": con esa opción quedan sin transición (regla de arriba). */
+    @media (prefers-reduced-motion: no-preference) {
+      .collapsing { transition: height 200ms var(--ease-out); }
+      .collapsing.collapse-horizontal { transition: width 200ms var(--ease-out); }
+      .offcanvas, .offcanvas-lg { transition: transform 300ms var(--ease-drawer); }
+    }
+    /* Tablas anchas (celular, tablet y escritorio angosto): el N° queda fijo a la izquierda y
+       las acciones a la derecha, así al desplazar la fila hacia el costado se sabe cuál es y se
+       puede actuar sin volver al final. Las filas de ancho completo (colspan) no se fijan. */
+    .sgr-tabla-fija > :is(thead, tbody) > tr > :is(th, td):first-child:not([colspan]),
+    .sgr-tabla-fija > :is(thead, tbody) > tr > :is(th, td):last-child:not([colspan]) {
+      position: sticky;
+      z-index: 1;
+    }
+    .sgr-tabla-fija > :is(thead, tbody) > tr > :is(th, td):first-child:not([colspan]) {
+      left: 0;
+      box-shadow: inset -1px 0 0 var(--borde-suave), inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg)));
+    }
+    .sgr-tabla-fija > :is(thead, tbody) > tr > :is(th, td):last-child:not([colspan]) {
+      right: 0;
+      box-shadow: inset 1px 0 0 var(--borde-suave), inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg)));
+    }
+    /* Planilla del tubo en celular: cada compromiso pasa a ser una ficha apilada (qué, estado,
+       para cuándo, quién y acciones) en vez de una fila que hay que desplazar. Las etiquetas
+       son los mismos títulos de columna. */
+    @media (max-width: 575.98px) {
+      .sgr-tabla-tubo thead {
+        position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+      }
+      .sgr-tabla-tubo, .sgr-tabla-tubo > tbody { display: block; }
+      .sgr-tabla-tubo > tbody > tr:not(.sgr-fila-detalle):not(:has(> td[colspan])) {
+        display: grid;
+        grid-template-columns: 2.5rem minmax(0, 1fr);
+        gap: 0.35rem 0.5rem;
+        padding: 0.85rem 1rem;
+        border-top: 1px solid var(--borde-suave);
+      }
+      .sgr-tabla-tubo > tbody > tr:not(.sgr-fila-detalle) > td,
+      .sgr-tabla-fija.sgr-tabla-tubo > tbody > tr > td:is(:first-child, :last-child):not([colspan]) {
+        position: static;
+        display: block;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+        background: transparent;
+        text-align: left !important;
+      }
+      .sgr-tabla-tubo > tbody > tr > td:first-child:not([colspan]) { grid-row: span 6; }
+      .sgr-tabla-tubo > tbody > tr > td[data-etiqueta]::before {
+        content: attr(data-etiqueta) ": ";
+        color: var(--texto-secundario);
+        font-weight: 400;
+      }
+      .sgr-tabla-tubo > tbody > tr > td[data-etiqueta] > div { display: inline; }
+      .sgr-tabla-tubo > tbody > tr > td:nth-child(3) .btn { display: inline-block !important; margin: 0 0 0 0.5rem !important; }
+      .sgr-tabla-tubo > tbody > tr > td:last-child:not([colspan]) { padding-top: 0.25rem; }
+      .sgr-tabla-tubo > tbody > tr.sgr-fila-detalle.show,
+      .sgr-tabla-tubo > tbody > tr.sgr-fila-detalle.collapsing,
+      .sgr-tabla-tubo > tbody > tr:not(.sgr-fila-detalle):has(> td[colspan]) { display: block; }
+      .sgr-tabla-tubo > tbody > tr.sgr-fila-detalle > td { display: block; padding: 0.25rem 1rem 0.9rem 4rem; }
     }
     .table-responsive[data-sgr-desplazable]:focus-visible,
     #mapa-territorial:focus-visible {
@@ -941,32 +1396,38 @@
   </style>
   {% block extra_css %}{% endblock %}
   <script src="{% static 'js/eventos.js' %}"></script>
+  <script src="{% static 'js/menu-lateral.js' %}"></script>
 </head>
 <body class="d-flex flex-column min-vh-100">
   <a href="#contenido-principal" class="visually-hidden-focusable sgr-skip-link btn btn-light fw-semibold">Saltar al contenido principal</a>
 
   <!-- Topbar Institucional Rojo Carmesí -->
-  <header class="institutional-header px-3 text-white small d-flex flex-wrap justify-content-between align-items-center position-relative shadow-sm" style="background-color: #B30000; z-index: 1030;">
+  <header class="institutional-header px-3 text-white small d-flex flex-wrap justify-content-between align-items-center position-relative" style="background-color: var(--carmesi-la-serena); z-index: 1030;">
     <div class="institutional-brand d-flex align-items-center">
       {% if request.user.is_authenticated and request.resolver_match.url_name != 'web_login' %}
-      <button class="btn btn-sm sidebar-toggle d-lg-none me-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Abrir menú de navegación">
-        <i class="bi bi-list fs-5"></i>
+      {# Botón "Menú" sin caja: el mismo lenguaje que el botón del usuario. #}
+      <button class="sgr-menu-boton d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#appSidebar" aria-controls="appSidebar" aria-label="Abrir menú de navegación">
+        <i class="bi bi-list" aria-hidden="true"></i><span>Menú</span>
+      </button>
+      {# Escritorio: contrae o muestra el menú lateral (static/js/menu-lateral.js recuerda la elección). #}
+      <button class="sgr-menu-boton d-none d-lg-inline-flex" type="button" data-sgr-contraer-menu aria-controls="appSidebar" aria-expanded="true" aria-label="Contraer menú lateral" title="Contraer menú lateral">
+        <i class="bi bi-list" aria-hidden="true"></i><span>Menú</span>
       </button>
       {% endif %}
       <img src="/static/img/escudo-horizontal-blanco.png" alt="" aria-hidden="true" class="institutional-emblem">
       <img src="/static/img/texto-horizontal-blanco.png" alt="Ilustre Municipalidad de La Serena" class="institutional-wordmark">
-      <span class="institutional-title d-none d-sm-inline fw-semibold" title="Sistema de Gestión de Resultados">Matriz SGR<span class="visually-hidden"> (Sistema de Gestión de Resultados)</span></span>
-      {% if request.user.is_authenticated %}
-      <span class="institutional-period d-none d-md-inline-flex" title="{{ nombre_periodo_activo }}">
-        <i class="bi bi-calendar3" aria-hidden="true"></i>
-        {{ nombre_periodo_corto|default:"Sin período" }}<span class="visually-hidden"> ({{ nombre_periodo_activo }})</span>
+      {# Nombre del sistema y, debajo, el período activo como texto chico (sin caja). #}
+      <span class="institutional-title d-none d-sm-flex">
+        <span class="institutional-title-nombre" title="Sistema de Gestión de Resultados">Matriz SGR<span class="visually-hidden"> (Sistema de Gestión de Resultados)</span></span>
+        {% if request.user.is_authenticated %}
+        <span class="institutional-period d-none d-md-block" title="{{ nombre_periodo_activo }}">{{ nombre_periodo_corto|default:"Sin período" }}<span class="visually-hidden"> ({{ nombre_periodo_activo }})</span></span>
+        {% endif %}
       </span>
-      {% endif %}
     </div>
 
     {% if request.resolver_match.url_name != 'web_login' and request.resolver_match.url_name != 'home' %}
     <div class="d-flex align-items-center gap-3">
-      <button id="sync-btn" class="btn btn-sm btn-warning fw-bold py-0 px-2 d-none">
+      <button id="sync-btn" class="btn btn-sm btn-warning fw-bold px-2 d-none">
         <i class="bi bi-arrow-repeat"></i> Sincronizar (<span id="offline-count">0</span>)
       </button>
 
@@ -995,7 +1456,7 @@
           </ul>
         </div>
       {% else %}
-        <a href="{% url 'web_login' %}" class="btn btn-sm btn-light py-0 px-3 fw-bold text-danger">Iniciar sesión</a>
+        <a href="{% url 'web_login' %}" class="btn btn-sm btn-light px-3 fw-bold text-danger">Iniciar sesión</a>
       {% endif %}
     </div>
     {% endif %}
@@ -1006,7 +1467,7 @@
     {# div y no aside: en el celular Bootstrap le asigna role="dialog", que un aside no admite. #}
     <div class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar" aria-labelledby="appSidebarLabel">
       <div class="offcanvas-body d-flex flex-column p-3">
-        <button type="button" class="btn-close d-lg-none ms-auto mb-2" data-bs-dismiss="offcanvas" aria-label="Cerrar menú"></button>
+        <button type="button" class="btn-close d-lg-none ms-auto mb-2" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Cerrar menú"></button>
         <nav aria-labelledby="appSidebarLabel">
         <span class="visually-hidden" id="appSidebarLabel">Navegación</span>
         {# Grupos por funcionalidad, iguales para todos los perfiles; cada opción aparece #}
@@ -1070,6 +1531,8 @@
           {% endfor %}
         </ul>
         </nav>
+        {# Guiño de La Serena: los queltehues, dibujados en rojo municipal al pie del menú. #}
+        <div class="sgr-queltehues" aria-hidden="true"></div>
       </div>
     </div>
     <script src="{% static 'js/paginas/base-1.js' %}"></script>

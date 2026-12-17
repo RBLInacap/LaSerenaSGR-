@@ -14,26 +14,40 @@
     </div>
   </section>
 
-  <div class="row g-3">
-    <div class="col-6 col-md-4">
-      <div class="card sgr-kpi shadow-sm">
+  {% comment %}Accesos de trabajo justo bajo el encabezado: el funcionario en terreno registra desde el
+     celular sin bajar hasta el final. La acción principal va primero y, en el celular, a lo ancho.{% endcomment %}
+  <section class="card shadow-sm border-0 sgr-accesos">
+    <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1 sgr-titulo-seccion">Accesos de trabajo</h2>
+        <p class="text-secondary mb-0">Registra una gestión o revisa el avance de tu ficha personal.</p>
+      </div>
+      <div class="sgr-accesos-botones">
+        <a href="{% url 'web_registrar_actividad_diaria' %}" class="btn btn-danger sgr-accesos-principal"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Registrar actividad</a>
+        <a href="{% url 'web_terreno' %}" class="btn btn-outline-secondary">Evidencias de terreno</a>
+        <a href="{% url 'web_personal' %}" class="btn btn-outline-secondary">Mi ficha personal</a>
+      </div>
+    </div>
+  </section>
+
+  {% comment %}Las tres cifras en una sola hoja separadas por líneas (no tarjetas sueltas): en el
+     celular quedan en una fila de tres en vez de dos más una huérfana.{% endcomment %}
+  <section class="card shadow-sm sgr-resumen sgr-resumen-solo-cifras" aria-label="Resumen del período">
+    <div class="sgr-resumen-cifras">
+      <div class="sgr-resumen-cifra">
         <span class="sgr-kpi-etiqueta">Mis actividades</span>
         <span class="sgr-kpi-valor">{{ actividades_count }}</span>
       </div>
-    </div>
-    <div class="col-6 col-md-4">
-      <div class="card sgr-kpi shadow-sm {% if evidencias_pendientes %}sgr-kpi-atencion{% endif %}">
+      <div class="sgr-resumen-cifra {% if evidencias_pendientes %}sgr-kpi-atencion{% endif %}">
         <span class="sgr-kpi-etiqueta">Evidencias por validar</span>
         <span class="sgr-kpi-valor">{{ evidencias_pendientes }}</span>
       </div>
-    </div>
-    <div class="col-6 col-md-4">
-      <div class="card sgr-kpi shadow-sm">
+      <div class="sgr-resumen-cifra">
         <span class="sgr-kpi-etiqueta">Mis compromisos</span>
         <span class="sgr-kpi-valor">{{ compromisos_count }}</span>
       </div>
     </div>
-  </div>
+  </section>
 
   {# Próximos vencimientos: actuar antes de que el compromiso quede vencido. #}
   {% if vencimientos.proximos or vencimientos.vencidos %}
@@ -62,18 +76,5 @@
   </section>
   {% endif %}
 
-  <section class="card shadow-sm border-0">
-    <div class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-      <div>
-        <h2 class="h5 fw-bold mb-1 sgr-titulo-seccion">Accesos de trabajo</h2>
-        <p class="text-secondary mb-0">Registra una gestión o revisa el avance de tu ficha personal.</p>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'web_personal' %}" class="btn btn-outline-danger">Mi ficha personal</a>
-        <a href="{% url 'web_registrar_actividad_diaria' %}" class="btn btn-danger">Registrar actividad</a>
-        <a href="{% url 'web_terreno' %}" class="btn btn-outline-secondary">Evidencias de terreno</a>
-      </div>
-    </div>
-  </section>
 </div>
 {% endblock %}

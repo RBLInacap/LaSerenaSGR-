@@ -22,3 +22,16 @@ document.querySelectorAll('#tab-planilla .modal').forEach((modal) => {
   delegacion.addEventListener('change', filtrarActividades);
   filtrarActividades();
 })();
+
+// Filtros plegados en celular: el botón muestra cuántos filtros hay activos.
+(() => {
+  const formulario = document.getElementById('filtrosTubo');
+  const conteo = document.querySelector('[data-filtros-activos]');
+  if (!formulario || !conteo) return;
+  const activos = ['responsable', 'estado', 'territorio', 'fecha_desde', 'fecha_hasta']
+    .filter((nombre) => formulario.elements[nombre] && formulario.elements[nombre].value).length;
+  if (activos) {
+    conteo.textContent = activos;
+    conteo.hidden = false;
+  }
+})();

@@ -51,7 +51,7 @@
             <td class="text-end">
               <strong>{{ f.resultado }}%</strong>
               <small class="d-block text-secondary">objetivo al día {{ f.objetivo }}%</small>
-              <span class="badge {% if f.semaforo == 'VERDE' %}badge-verde{% elif f.semaforo == 'AMBAR' %}badge-ambar{% else %}badge-rojo{% endif %}">{% if f.semaforo == 'VERDE' %}Verde{% elif f.semaforo == 'AMBAR' %}Ámbar{% else %}Rojo{% endif %}</span>
+              {% include "partials/semaforo_etiqueta.html" with valor=f.semaforo %}
             </td>
             <td>{% if f.fuerte %}{{ f.fuerte.nombre }} <strong>({{ f.fuerte.cumplimiento_pct }}%)</strong>{% else %}—{% endif %}</td>
             <td>{% if f.debil %}{{ f.debil.nombre }} <strong>({{ f.debil.cumplimiento_pct }}%)</strong>{% else %}—{% endif %}</td>

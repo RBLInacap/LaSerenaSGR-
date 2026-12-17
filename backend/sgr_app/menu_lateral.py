@@ -1,7 +1,9 @@
 """Menú lateral del SGR: grupos por funcionalidad, iguales para todos los perfiles.
 
-Los grupos siguen el recorrido del trabajo: entrar al panel, registrar lo del día,
-atender a la comunidad, revisar, mirar los resultados y, al final, administrar.
+Los grupos siguen el ciclo real del trabajo: ver qué hay pendiente (panel y alertas),
+registrar en terreno (actividad y fotos), hacer seguimiento de lo que quedó comprometido
+(compromisos, casos, cartas, regalos y consultas), consultar los registros de la comunidad,
+validar, medir los resultados y, al final, administrar.
 Cada perfil ve el mismo orden; solo cambia qué opciones aparecen (los permisos de
 cada opción son los mismos que antes tenía base.html). Un grupo sin opciones
 visibles no se muestra.
@@ -125,29 +127,32 @@ ACTIVIDAD_DIARIA = [
 MENU_GRUPOS = [
     ('inicio', 'Inicio', [
         dict(_enlace('Panel', 'web_dashboard', 'bi-speedometer2', _igual('web_dashboard')), clave='panel'),
-        dict(_enlace('Ficha personal', 'web_personal', 'bi-person-check', _igual('web_personal')),
-             clave='personal'),
+        # Lo urgente (vencidos, sin evidencia) se ve al empezar el día.
+        dict(_enlace('Alertas operativas', 'web_alertas_operativas', 'bi-bell', _igual('web_alertas_operativas')),
+             clave='alertas'),
     ]),
-    ('trabajo', 'Trabajo diario', [
+    ('terreno', 'Registro en terreno', [
         dict(_enlace('Actividad diaria', None, 'bi-journal-plus',
                      _igual('web_registrar_solicitante', 'web_registrar_actividad_diaria',
                             'web_registrar_actividad_personal'), _no_consulta),
              clave='actividad', secciones=ACTIVIDAD_DIARIA),
         dict(_enlace('Evidencias de terreno', 'web_terreno', 'bi-camera', _igual('web_terreno'), _no_consulta),
              clave='terreno'),
-        dict(_enlace('Tubo de trabajo', 'web_tubo', 'bi-kanban', _empieza('web_tubo')), clave='tubo'),
-        dict(_enlace('Consultas', 'web_consultas', 'bi-chat-dots', _contiene('web_consulta'), _no_consulta,
-                     insignia='consultas_pendientes'), clave='consultas'),
     ]),
-    ('comunidad', 'Comunidad', [
+    ('seguimiento', 'Seguimiento', [
+        dict(_enlace('Tubo de trabajo', 'web_tubo', 'bi-kanban', _empieza('web_tubo')), clave='tubo'),
         dict(_enlace('Casos sociales', 'web_casos_sociales', 'bi-person-heart', _igual('web_casos_sociales'),
                      _ve_casos), clave='casos'),
-        dict(_enlace('Organizaciones', 'web_organizaciones', 'bi-houses', _contiene('web_organizacion'),
-                     _ve_organizaciones), clave='organizaciones'),
         dict(_enlace('Cartas', 'web_cartas', 'bi-envelope-paper', _contiene('web_carta'), _ve_cartas),
              clave='cartas'),
         dict(_enlace('Regalos niños', 'web_regalos', 'bi-gift', _contiene('web_regalo'), _ve_regalos),
              clave='regalos'),
+        dict(_enlace('Consultas', 'web_consultas', 'bi-chat-dots', _contiene('web_consulta'), _no_consulta,
+                     insignia='consultas_pendientes'), clave='consultas'),
+    ]),
+    ('comunidad', 'Comunidad', [
+        dict(_enlace('Organizaciones', 'web_organizaciones', 'bi-houses', _contiene('web_organizacion'),
+                     _ve_organizaciones), clave='organizaciones'),
         dict(_enlace('Catastro territorial', 'web_catastro', 'bi-pin-map', _contiene('web_catastro'),
                      _ve_territorio), clave='catastro'),
     ]),
@@ -155,13 +160,14 @@ MENU_GRUPOS = [
         dict(_enlace('Validar evidencias', 'web_verificacion', 'bi-check2-circle', _igual('web_verificacion'),
                      lambda u: u.es_admin() or u.es_coordinador or u.puede_aprobar_evidencias),
              clave='verificacion'),
-        dict(_enlace('Alertas operativas', 'web_alertas_operativas', 'bi-bell', _igual('web_alertas_operativas')),
-             clave='alertas'),
         dict(_enlace('Incentivos y penalizaciones', 'web_ajustes_incentivo', 'bi-award',
                      _contiene('ajustes_incentivo', 'ajuste_incentivo'),
                      lambda u: u.es_admin() or u.es_coordinador or u.es_delegado), clave='ajustes'),
     ]),
     ('resultados', 'Resultados', [
+        # La ficha personal es el cumplimiento propio: va con los demás resultados.
+        dict(_enlace('Ficha personal', 'web_personal', 'bi-person-check', _igual('web_personal')),
+             clave='personal'),
         dict(_enlace('Semáforo al día', 'web_semaforo', None, _igual('web_semaforo'),
                      lambda u: not u.es_funcionario), clave='semaforo'),
         dict(_enlace('Fortalezas del equipo', 'web_informe_equipo', 'bi-clipboard-data',

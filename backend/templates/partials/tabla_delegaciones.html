@@ -1,8 +1,10 @@
+{% load l10n %}
 {% comment %}
 Tabla única por delegación (paneles del Administrador y del Coordinador).
 Fila principal: lo que se revisa de una mirada. "Detalle" despliega el resto:
 equipo, ingresos y gestión territorial (antes era una segunda tabla aparte).
 Contexto: filas_delegaciones (web_dashboard); mostrar_consolidado=True agrega el total comunal.
+Bajo el avance real va la misma barra del resumen, en chico: relleno = avance, marca = meta a hoy.
 {% endcomment %}
 <div class="table-responsive">
   <table class="table table-hover align-middle mb-0 small sgr-tabla-panel">
@@ -21,7 +23,12 @@ Contexto: filas_delegaciones (web_dashboard); mostrar_consolidado=True agrega el
       {% for del in filas_delegaciones %}
       <tr>
         <th scope="row" class="fw-semibold">{{ del.nombre }} <small class="text-secondary fw-normal">{{ del.codigo }}</small></th>
-        <td class="text-center fw-semibold">{{ del.promedio_ponderado_pct }}%</td>
+        <td class="text-center fw-semibold">{{ del.promedio_ponderado_pct }}%
+          <span class="sgr-avance sgr-avance-mini sgr-avance-{{ del.semaforo_delegacion|default:'ROJO'|lower }}" aria-hidden="true"
+                style="--avance: {{ del.promedio_ponderado_pct|unlocalize }}; --meta: {{ del.meta_esperada_pct|default:comunal.meta_esperada_pct|default:0|unlocalize }};">
+            <span class="sgr-avance-relleno"></span><span class="sgr-avance-meta"></span>
+          </span>
+        </td>
         <td class="text-center">{% include "partials/semaforo_etiqueta.html" with valor=del.semaforo_delegacion %}</td>
         <td class="text-center">{% if del.evidencias_pendientes_check %}<span class="text-warning fw-semibold">{{ del.evidencias_pendientes_check }}</span>{% else %}<span class="sgr-cero">0</span>{% endif %}</td>
         <td class="text-center">{% if del.compromisos.vencidos %}<span class="text-danger fw-semibold">{{ del.compromisos.vencidos }}</span>{% else %}<span class="sgr-cero">0</span>{% endif %}</td>
@@ -67,14 +74,19 @@ Contexto: filas_delegaciones (web_dashboard); mostrar_consolidado=True agrega el
         </td>
       </tr>
       {% empty %}
-      <tr><td colspan="6" class="text-center text-secondary py-4">No hay datos disponibles para este período.</td></tr>
+      <tr><td colspan="6" class="text-center text-secondary py-4"><i class="bi bi-inbox sgr-vacio-icono" aria-hidden="true"></i> No hay datos disponibles para este período.</td></tr>
       {% endfor %}
     </tbody>
     {% if mostrar_consolidado and comunal %}
     <tfoot>
       <tr class="fw-semibold">
         <th scope="row">Consolidado comunal</th>
-        <td class="text-center">{{ comunal.promedio_comunal_pct }}%</td>
+        <td class="text-center">{{ comunal.promedio_comunal_pct }}%
+          <span class="sgr-avance sgr-avance-mini sgr-avance-{{ comunal.semaforo_comunal|default:'ROJO'|lower }}" aria-hidden="true"
+                style="--avance: {{ comunal.promedio_comunal_pct|unlocalize }}; --meta: {{ comunal.meta_esperada_pct|default:0|unlocalize }};">
+            <span class="sgr-avance-relleno"></span><span class="sgr-avance-meta"></span>
+          </span>
+        </td>
         <td class="text-center">{% include "partials/semaforo_etiqueta.html" with valor=comunal.semaforo_comunal %}</td>
         <td colspan="3"></td>
       </tr>

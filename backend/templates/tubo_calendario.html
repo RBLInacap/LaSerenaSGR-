@@ -8,8 +8,8 @@
   .sgr-calendario td { height: 112px; vertical-align: top; padding: .35rem; }
   .sgr-calendario td.fuera-mes { background-color: var(--bs-light); color: var(--bs-secondary-color); }
   .sgr-calendario td.hoy { outline: 2px solid var(--carmesi-la-serena); outline-offset: -2px; }
-  .sgr-calendario .chip { display: block; font-size: .72rem; line-height: 1.2; margin-bottom: .2rem;
-    padding: .15rem .35rem; border-radius: .3rem; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sgr-calendario .chip { display: block; font-size: .72rem; line-height: 1.3; margin-bottom: .2rem;
+    padding: .15rem .35rem; border-radius: 4px; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chip-REALIZADO { background: #d1e7dd; color: #0a3622; }
   .chip-VENCIDO { background: #f8d7da; color: #58151c; }
   .chip-REPROGRAMADO { background: #cff4fc; color: #055160; }
@@ -21,7 +21,7 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <section class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="sgr-antetitulo">Trabajo diario · Tubo de trabajo</span>
+    <span class="sgr-antetitulo">Seguimiento · <a href="{% url 'web_tubo' %}">Tubo de trabajo</a></span>
     <h1>Calendario del tubo de trabajo</h1>
     <p class="text-white-50 mb-0">Compromisos por fecha comprometida. {{ total_compromisos }} compromiso(s) en {{ titulo_mes|lower }}.</p>
   </section>

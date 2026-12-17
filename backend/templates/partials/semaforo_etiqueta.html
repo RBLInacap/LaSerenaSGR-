@@ -1,5 +1,7 @@
 {% comment %}
-Semáforo como punto de color + texto (sin etiqueta rellena), para no llenar las tablas de rojo.
+Etiqueta del semáforo: punto de color intenso y la palabra en un tono oscuro del mismo
+color, sobre un fondo suave. La palabra hace que el estado se entienda también sin
+distinguir colores (WCAG 1.4.1).
 Recibe `valor`: 'VERDE', 'AMBAR' o cualquier otro valor (= Rojo).
 {% endcomment %}
-<span class="sgr-semaforo">{% if valor == 'VERDE' %}<span class="sgr-punto sgr-punto-verde" aria-hidden="true"></span>Verde{% elif valor == 'AMBAR' %}<span class="sgr-punto sgr-punto-ambar" aria-hidden="true"></span>Ámbar{% else %}<span class="sgr-punto sgr-punto-rojo" aria-hidden="true"></span>Rojo{% endif %}</span>
+{% if valor == 'VERDE' %}<span class="sgr-semaforo sgr-luz sgr-luz-verde"><span class="sgr-luz-punto" aria-hidden="true"></span>Verde</span>{% elif valor == 'AMBAR' %}<span class="sgr-semaforo sgr-luz sgr-luz-ambar"><span class="sgr-luz-punto" aria-hidden="true"></span>Ámbar</span>{% else %}<span class="sgr-semaforo sgr-luz sgr-luz-rojo"><span class="sgr-luz-punto" aria-hidden="true"></span>Rojo</span>{% endif %}

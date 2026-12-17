@@ -3,7 +3,7 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <header class="sgr-encabezado mb-0">
-    <span class="sgr-antetitulo">Comunidad · Organizaciones</span>
+    <span class="sgr-antetitulo">Comunidad · <a href="{% url 'web_organizaciones' %}">Organizaciones</a></span>
     <h1>{{ organizacion.nombre }}</h1>
     <p class="mb-0">
       {{ organizacion.get_tipo_display }} · {{ organizacion.delegacion.nombre|default:"Sin delegación" }}

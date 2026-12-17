@@ -1,37 +1,51 @@
+{% load l10n %}
 {% comment %}
-Cifras principales del seguimiento de gestión (paneles del coordinador, delegado y administrador).
-Una cifra solo se pinta de color cuando requiere atención (por ejemplo, vencidos > 0).
+Resumen del período (paneles del coordinador y del administrador).
+Una sola hoja con dos zonas: a la izquierda el cumplimiento promedio, que manda, con su
+semáforo y una barra que lo compara con la meta a hoy (la marca vertical); a la derecha las
+tres cifras que piden acción. Una cifra solo se pinta de color cuando requiere atención.
+Recibe `texto_semaforo`: el nombre del botón al semáforo por funcionario en cada panel.
+La barra es aria-hidden: las dos cifras que compara ya están escritas al lado.
 {% endcomment %}
-<div class="row g-3">
-  <div class="col-6 col-xl-3">
-    <div class="card sgr-kpi shadow-sm">
-      <span class="sgr-kpi-etiqueta">Cumplimiento promedio</span>
+<section class="card shadow-sm sgr-resumen" aria-label="Resumen del período">
+  <div class="sgr-resumen-principal">
+    <span class="sgr-kpi-etiqueta">Cumplimiento promedio</span>
+    <div class="d-flex flex-wrap align-items-center gap-2 gap-sm-3">
       <span class="sgr-kpi-valor">{{ promedio_ponderado }}%</span>
-      <span class="sgr-kpi-detalle">
-        Meta a hoy: {{ comunal.meta_esperada_pct|default:0 }}%
-        {% if ayuda_meta %}{% include "partials/ayuda.html" with texto=ayuda_meta %}{% endif %}
-        {% if semaforo_promedio %}<span class="ms-1">{% include "partials/semaforo_etiqueta.html" with valor=semaforo_promedio %}</span>{% endif %}
-      </span>
+      {% if semaforo_promedio %}<span class="sgr-kpi-semaforo">{% include "partials/semaforo_etiqueta.html" with valor=semaforo_promedio %}</span>{% endif %}
     </div>
+    <div class="sgr-avance sgr-avance-{{ semaforo_promedio|default:'ROJO'|lower }}" aria-hidden="true"
+         style="--avance: {{ promedio_ponderado|unlocalize }}; --meta: {{ comunal.meta_esperada_pct|default:0|unlocalize }};">
+      <span class="sgr-avance-relleno"></span>
+      <span class="sgr-avance-meta"></span>
+    </div>
+    <span class="sgr-kpi-detalle sgr-avance-leyenda">
+      Meta a hoy: {{ comunal.meta_esperada_pct|default:0 }}%
+      {% if ayuda_meta %}{% include "partials/ayuda.html" with texto=ayuda_meta %}{% endif %}
+    </span>
+    {% if texto_semaforo %}
+    <div class="d-flex flex-wrap gap-2 sgr-resumen-enlaces">
+      <a href="{% url 'web_semaforo' %}" class="btn btn-sm btn-outline-danger">{{ texto_semaforo }}</a>
+      {% if request.user.es_admin or request.user.es_coordinador %}
+      <a href="{% url 'web_brechas_historicas' %}" class="btn btn-sm btn-outline-secondary">Comparar períodos</a>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
-  <div class="col-6 col-xl-3">
-    <div class="card sgr-kpi shadow-sm">
+  <div class="sgr-resumen-cifras">
+    <div class="sgr-resumen-cifra">
       <span class="sgr-kpi-etiqueta">Funcionarios activos</span>
       <span class="sgr-kpi-valor">{{ total_funcionarios }}</span>
     </div>
-  </div>
-  <div class="col-6 col-xl-3">
-    <div class="card sgr-kpi shadow-sm {% if total_pendientes_check %}sgr-kpi-atencion{% endif %}">
+    <div class="sgr-resumen-cifra {% if total_pendientes_check %}sgr-kpi-atencion{% endif %}">
       <span class="sgr-kpi-etiqueta">Evidencias pendientes</span>
       <span class="sgr-kpi-valor">{{ total_pendientes_check }}</span>
       {% if total_pendientes_check %}<a class="sgr-kpi-detalle" href="{% url 'web_verificacion' %}">Ir a validar</a>{% endif %}
     </div>
-  </div>
-  <div class="col-6 col-xl-3">
-    <div class="card sgr-kpi shadow-sm {% if total_vencidos %}sgr-kpi-alerta{% endif %}">
+    <div class="sgr-resumen-cifra {% if total_vencidos %}sgr-kpi-alerta{% endif %}">
       <span class="sgr-kpi-etiqueta">Compromisos vencidos</span>
       <span class="sgr-kpi-valor">{{ total_vencidos }}</span>
-      <span class="sgr-kpi-detalle">En el tubo de trabajo</span>
+      {% if total_vencidos %}<a class="sgr-kpi-detalle" href="{% url 'web_tubo' %}?estado=VENCIDO">En el tubo de trabajo</a>{% else %}<span class="sgr-kpi-detalle">En el tubo de trabajo</span>{% endif %}
     </div>
   </div>
-</div>
+</section>

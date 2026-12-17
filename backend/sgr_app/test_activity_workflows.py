@@ -571,7 +571,8 @@ class ActivityWorkflowTests(TestCase):
         self.assertEqual(response.context['metricas']['dias_transcurridos'], dias_transcurridos)
         self.assertEqual(response.context['metricas']['dias_totales'], dias_totales)
         self.assertContains(response, f'{dias_transcurridos} / {dias_totales}')
-        self.assertContains(response, 'Trimestre actual sin configurar.')
+        # Un solo aviso de período sin configurar, junto a la matriz (rediseño dic. 2026).
+        self.assertContains(response, 'El período actual aún no está configurado.')
         self.assertContains(response, 'Matriz de Cumplimiento por Ítems Medibles')
         self.assertContains(
             response,

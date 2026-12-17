@@ -4,11 +4,11 @@
     <div class="d-flex gap-1">
       {% if item.puede_gestionar %}
       <a href="{% url 'web_editar_compromiso' item.id %}" class="btn btn-sm btn-outline-secondary p-0 px-1 border-0" title="Editar compromiso">
-        <i class="bi bi-pencil-square text-dark" style="font-size: 0.85rem;"></i>
+        <i class="bi bi-pencil-square text-dark" style="font-size: 0.875rem;"></i>
       </a>
       {% endif %}
       {% if item.puede_anular %}
-      <button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#modalAnularCompromiso{{ item.id }}" title="Anular compromiso">
+      <button type="button" class="btn btn-sm btn-outline-secondary sgr-boton-anular px-1" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#modalAnularCompromiso{{ item.id }}" title="Anular compromiso">
         Anular
       </button>
       {% endif %}

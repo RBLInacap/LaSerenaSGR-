@@ -16,7 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('areaApoyo'),
     document.getElementById('compromisoDescripcion'),
   ];
+  const commitmentGroup = document.getElementById('camposCompromiso');
   const updateCommitmentFields = () => {
+    if (commitmentGroup) commitmentGroup.hidden = !checkbox.checked;
     fields.forEach(field => {
       field.disabled = !checkbox.checked;
       field.required = checkbox.checked;
@@ -343,3 +345,40 @@ document.addEventListener('DOMContentLoaded', () => {
 // Antes eran atributos onclick en la plantilla.
 document.getElementById('btn-buscar-direccion')?.addEventListener('click', () => buscarDireccionActividad());
 document.getElementById('btn-ubicacion-actual')?.addEventListener('click', () => obtenerUbicacionActividad());
+
+// Errores de validación: además del resumen de arriba, cada mensaje aparece junto a su campo
+// y el nombre en el resumen lleva al campo.
+document.addEventListener('DOMContentLoaded', () => {
+  const formulario = document.getElementById('formActividad');
+  const resumen = document.getElementById('resumenErrores');
+  if (!formulario || !resumen) return;
+  resumen.querySelectorAll('li[data-campo]').forEach((item) => {
+    const nombre = item.dataset.campo;
+    if (!nombre) return;
+    const buscar = (n) => formulario.querySelector(`[name="${CSS.escape(n)}"]:not([type="hidden"])`);
+    const campo = buscar(nombre) || buscar(`${nombre}_id`);
+    if (!campo || !campo.id) return;
+    campo.classList.add('is-invalid');
+    campo.setAttribute('aria-invalid', 'true');
+    const mensaje = document.createElement('div');
+    mensaje.className = 'invalid-feedback d-block';
+    mensaje.id = `error-${campo.id}`;
+    mensaje.textContent = item.dataset.mensaje;
+    (campo.closest('.input-group') || campo).insertAdjacentElement('afterend', mensaje);
+    const descrito = campo.getAttribute('aria-describedby');
+    campo.setAttribute('aria-describedby', descrito ? `${descrito} ${mensaje.id}` : mensaje.id);
+    const etiqueta = item.querySelector('strong');
+    if (etiqueta) {
+      const enlace = document.createElement('a');
+      enlace.href = `#${campo.id}`;
+      enlace.className = 'alert-link';
+      enlace.textContent = etiqueta.textContent;
+      enlace.addEventListener('click', (evento) => {
+        evento.preventDefault();
+        campo.scrollIntoView({ block: 'center' });
+        campo.focus({ preventScroll: true });
+      });
+      etiqueta.replaceChildren(enlace);
+    }
+  });
+});

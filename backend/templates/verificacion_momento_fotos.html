@@ -36,7 +36,7 @@ Se muestra la primera foto en grande y hasta tres más en miniatura (+N si son m
                 <img src="{{ foto.get_foto_url }}" class="w-100 h-100 object-fit-contain" alt="{{ titulo }}: foto {{ foto.codigo_verificador }}">
               {% endif %}
               {% if forloop.last and fotos|length > 4 %}
-                <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center fw-bold text-white" style="background: rgba(0,0,0,.55);">+{{ fotos|length|add:"-4" }}</span>
+                <span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center fw-bold text-white" style="background: rgba(0,0,0,.65);">+{{ fotos|length|add:"-4" }}</span>
               {% endif %}
             </a>
           </div>

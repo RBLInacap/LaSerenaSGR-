@@ -3,7 +3,7 @@
 {% block title %}Panel Administrador | Matriz SGR La Serena{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-3">
+<div class="d-flex flex-column gap-3{% if not periodo_configurado %} sgr-sin-periodo{% endif %}">
   <section class="card sgr-page-header sgr-image-header shadow-sm">
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
       <div>
@@ -30,7 +30,7 @@
 
   {% include "partials/aviso_sin_periodo.html" %}
 
-  {% include "partials/kpis_gestion.html" %}
+  {% include "partials/kpis_gestion.html" with texto_semaforo="Semáforo por funcionario" %}
 
   {# Detalle en pestañas: se ve una tabla a la vez en lugar de cuatro seguidas. #}
   <section class="card shadow-sm border-0 overflow-hidden" aria-label="Detalle del seguimiento">
@@ -58,25 +58,21 @@
                 data-bs-toggle="tooltip" data-bs-title="El panel también se recarga solo: actualización automática cada minuto.">
           <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Actualizar
         </button>
-        <a href="{% url 'web_semaforo' %}" class="btn btn-sm btn-outline-danger">Semáforo por funcionario</a>
-        {% if request.user.es_admin or request.user.es_coordinador %}
-        <a href="{% url 'web_brechas_historicas' %}" class="btn btn-sm btn-outline-secondary">Comparar períodos</a>
-        {% endif %}
       </div>
     </div>
 
     <div class="tab-content">
-      <div class="tab-pane fade show active" id="panel-delegaciones" role="tabpanel" aria-labelledby="pestana-delegaciones" tabindex="0">
+      <div class="tab-pane show active" id="panel-delegaciones" role="tabpanel" aria-labelledby="pestana-delegaciones" tabindex="0">
         <h2 class="visually-hidden">Semáforo por delegación</h2>
         {% include "partials/tabla_delegaciones.html" with mostrar_consolidado=True %}
       </div>
 
-      <div class="tab-pane fade" id="panel-cargos" role="tabpanel" aria-labelledby="pestana-cargos" tabindex="0">
+      <div class="tab-pane" id="panel-cargos" role="tabpanel" aria-labelledby="pestana-cargos" tabindex="0">
         <h2 class="visually-hidden">Desempeño global por cargo</h2>
         {% include "partials/tabla_cargos.html" %}
       </div>
 
-      <div class="tab-pane fade" id="panel-funcionarios" role="tabpanel" aria-labelledby="pestana-funcionarios" tabindex="0">
+      <div class="tab-pane" id="panel-funcionarios" role="tabpanel" aria-labelledby="pestana-funcionarios" tabindex="0">
         <h2 class="visually-hidden">Funcionarios</h2>
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0 small sgr-tabla-panel">
@@ -113,7 +109,7 @@
                   </td>
                 </tr>
               {% empty %}
-                <tr><td colspan="7" class="text-center py-4 text-secondary">No hay funcionarios registrados para esta selección.</td></tr>
+                <tr><td colspan="7" class="text-center py-4 text-secondary"><i class="bi bi-inbox sgr-vacio-icono" aria-hidden="true"></i> No hay funcionarios registrados para esta selección.</td></tr>
               {% endfor %}
             </tbody>
           </table>

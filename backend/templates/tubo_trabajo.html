@@ -7,7 +7,7 @@
   <div class="card sgr-page-header sgr-image-header shadow-sm">
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
       <div>
-        <span class="sgr-antetitulo">Trabajo diario · Agenda colectiva</span>
+        <span class="sgr-antetitulo">Seguimiento · Agenda colectiva</span>
         <h1>Tubo de trabajo</h1>
         <p class="text-white-50 mb-0">Compromisos con la comunidad: quién los atiende, para cuándo y en qué estado están.</p>
       </div>
@@ -25,8 +25,17 @@
     </div>
   </div>
 
-  <form method="get" class="card card-body border-0 shadow-sm flex-row flex-wrap align-items-end gap-3">
-    <div>
+  {% comment %} En celular los filtros van plegados tras el botón "Filtros" (con cuántos hay activos),
+     para que los compromisos aparezcan en la primera pantalla. En tablet y escritorio se ven siempre. {% endcomment %}
+  <div class="card card-body border-0 shadow-sm sgr-filtros">
+  <button type="button" class="btn btn-outline-secondary w-100 d-md-none sgr-filtros-boton collapsed" data-bs-toggle="collapse"
+          data-bs-target="#filtrosTubo" aria-expanded="false" aria-controls="filtrosTubo">
+    <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtros
+    <span class="badge sgr-filtros-conteo ms-1" data-filtros-activos hidden></span>
+    <i class="bi bi-chevron-down ms-auto" aria-hidden="true"></i>
+  </button>
+  <form method="get" id="filtrosTubo" class="collapse sgr-filtros-cuerpo flex-row flex-wrap align-items-end gap-3">
+    <div class="sgr-filtro-ancho">
       <label class="form-label fw-semibold mb-1" for="filtro-periodo">Período de compromisos</label>
       <select class="form-select" id="filtro-periodo" name="periodo">
         <option value="todos" {% if periodo_todos %}selected{% endif %}>Todos los períodos</option>
@@ -76,159 +85,148 @@
       <input type="hidden" name="area" value="{{ filtro_area }}">
       <span class="badge text-bg-light border align-self-center">Unidad de apoyo: {{ filtro_area }}</span>
     {% endif %}
-    <button type="submit" class="btn btn-outline-danger">Aplicar filtro</button>
-    <a href="{% url 'web_tubo' %}" class="btn btn-link text-secondary">Limpiar</a>
+    <div class="d-flex align-items-center gap-1 sgr-filtros-acciones">
+      <button type="submit" class="btn btn-outline-danger">Aplicar filtro</button>
+      <a href="{% url 'web_tubo' %}" class="btn btn-link text-secondary">Limpiar</a>
+    </div>
     {% if periodo_seleccionado %}
-      <span class="small text-secondary">
+      <span class="small text-secondary sgr-filtros-nota">
         El detalle, vencidos y resumen corresponden al mismo período.
       </span>
     {% endif %}
   </form>
-
-  <!-- Pestañas de Visualización -->
-  {# La cabecera del sitio no es fija: si las pestañas fueran "sticky" quedarían
-     flotando sobre la planilla al desplazarse. Se quedan arriba, sobre el contenido. #}
-  <div class="py-1 mb-1">
-    <ul class="nav nav-pills bg-white p-2 rounded-3 shadow-sm border gap-2" id="tuboTabs" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button class="nav-link active fw-bold py-2 px-3 small" id="planilla-tab" data-bs-toggle="pill" data-bs-target="#tab-planilla" type="button" role="tab">
-          <i class="bi bi-table me-1" aria-hidden="true"></i> Planilla
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link fw-bold py-2 px-3 small" id="kanban-tab" data-bs-toggle="pill" data-bs-target="#tab-kanban" type="button" role="tab">
-          <i class="bi bi-kanban me-1" aria-hidden="true"></i> Tablero por estado
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link fw-bold py-2 px-3 small" id="resumen-tab" data-bs-toggle="pill" data-bs-target="#tab-resumen" type="button" role="tab">
-          <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i> Resumen semanal
-        </button>
-      </li>
-      {% if puede_reactivar_compromisos %}
-      <li class="nav-item" role="presentation">
-        <button class="nav-link fw-bold py-2 px-3 small" id="anulados-tab" data-bs-toggle="pill" data-bs-target="#tab-anulados" type="button" role="tab">
-          <i class="bi bi-archive me-1"></i> Anulados ({{ compromisos_anulados|length }})
-        </button>
-      </li>
-      {% endif %}
-    </ul>
   </div>
 
-  <!-- Contenido de las Pestañas -->
+  <!-- Pestañas de Visualización -->
+  {% comment %} La cabecera del sitio no es fija: si las pestañas fueran "sticky" quedarían
+     flotando sobre la planilla al desplazarse. Se quedan arriba, sobre el contenido. {% endcomment %}
+  <div class="card shadow-sm border-0 overflow-hidden sgr-hoja-pestanas">
+    <div class="card-header sgr-pestanas-cabecera">
+      <ul class="nav nav-tabs card-header-tabs" id="tuboTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="planilla-tab" data-bs-toggle="tab" data-bs-target="#tab-planilla" type="button" role="tab" aria-controls="tab-planilla" aria-selected="true">
+            <i class="bi bi-table me-1" aria-hidden="true"></i>Planilla
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="kanban-tab" data-bs-toggle="tab" data-bs-target="#tab-kanban" type="button" role="tab" aria-controls="tab-kanban" aria-selected="false" tabindex="-1">
+            <i class="bi bi-kanban me-1" aria-hidden="true"></i>Tablero por estado
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="resumen-tab" data-bs-toggle="tab" data-bs-target="#tab-resumen" type="button" role="tab" aria-controls="tab-resumen" aria-selected="false" tabindex="-1">
+            <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>Resumen semanal
+          </button>
+        </li>
+        {% if puede_reactivar_compromisos %}
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="anulados-tab" data-bs-toggle="tab" data-bs-target="#tab-anulados" type="button" role="tab" aria-controls="tab-anulados" aria-selected="false" tabindex="-1">
+            <i class="bi bi-archive me-1" aria-hidden="true"></i>Anulados <span class="sgr-pestana-conteo">{{ compromisos_anulados|length }}</span>
+          </button>
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+
   <div class="tab-content" id="tuboTabsContent">
     
     <!-- PESTAÑA 1: PLANILLA DE AGENDA COLECTIVA -->
-    <div class="tab-pane fade show active" id="tab-planilla" role="tabpanel">
-      <div class="card shadow-sm border-0 overflow-hidden">
-        <div class="card-header bg-white p-3 border-bottom d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+    <div class="tab-pane show active" id="tab-planilla" role="tabpanel" aria-labelledby="planilla-tab">
+      <div>
+        <div class="p-3 border-bottom d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
           <div>
             <h2 class="h5 fw-bold mb-0 text-dark sgr-titulo-seccion">Planilla de compromisos</h2>
             <small class="text-secondary">{{ todos_los_compromisos|length }} compromiso{{ todos_los_compromisos|length|pluralize }}, ordenado{{ todos_los_compromisos|length|pluralize }} por fecha comprometida.</small>
           </div>
-          <div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-danger" href="{% url 'web_tubo_calendario' %}"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Calendario</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div>
+          <div class="d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="{% url 'web_tubo_calendario' %}"><i class="bi bi-calendar3 me-1" aria-hidden="true"></i>Calendario</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=csv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>CSV</a><a class="btn btn-sm btn-outline-secondary" href="?{{ request.GET.urlencode }}&formato=xlsx"><i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel</a></div>
         </div>
 
+        {% comment %} Fila principal: lo que se revisa de una mirada (qué, estado, para cuándo, quién).
+           "Detalle" despliega el resto de los datos de la planilla, sin quitar ninguno. {% endcomment %}
         <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0 small">
+          <table class="table table-hover align-middle mb-0 small sgr-tabla-fija sgr-tabla-tubo">
             <thead>
               <tr>
-                <th class="py-3 text-center" style="width: 45px;">N°</th>
-                <th class="py-3 text-center" style="min-width: 85px;">Fecha solicitud</th>
-                <th class="py-3" style="min-width: 180px; max-width: 250px;">Actividad / solicitud / problema</th>
-                <th class="py-3 text-center" style="width: 60px;" title="Interno o externo">Origen</th>
-                <th class="py-3" style="min-width: 130px; max-width: 170px;">Solicitante</th>
-                <th class="py-3" style="min-width: 90px;">Territorio</th>
-                <th class="py-3" style="min-width: 120px;">Responsable</th>
-                <th class="py-3 text-center" style="min-width: 90px;">Fecha comprometida</th>
-                <th class="py-3 text-center" style="width: 50px;">Mes</th>
-                <th class="py-3" style="min-width: 110px;">Área / persona de apoyo</th>
-                <th class="py-3" style="min-width: 160px; max-width: 220px;">Avance y observaciones</th>
-                <th class="py-3 text-center" style="min-width: 115px;">Estado</th>
-                <th class="py-3 text-center" style="width: 50px;">Unidad</th>
-                <th class="py-3 text-end" style="min-width: 85px;">Acciones</th>
+                <th scope="col" class="py-3 text-center" style="width: 48px;">N°</th>
+                <th scope="col" class="py-3" style="min-width: 190px;">Actividad / solicitud / problema</th>
+                <th scope="col" class="py-3 text-center" style="min-width: 115px;">Estado</th>
+                <th scope="col" class="py-3 text-center" style="min-width: 95px;">Fecha comprometida</th>
+                <th scope="col" class="py-3" style="min-width: 115px;">Responsable</th>
+                <th scope="col" class="py-3" style="min-width: 130px;">Solicitante</th>
+                <th scope="col" class="py-3 text-end">Acciones</th>
               </tr>
             </thead>
             <tbody>
               {% for c in todos_los_compromisos %}
                 <tr id="compromiso-{{ c.id }}">
-                  <td class="text-center fw-bold text-dark">
+                  <td class="text-center sgr-tubo-numero">
                     #{{ c.id }}
                   </td>
-                  <td class="text-center text-secondary">
-                    {{ c.fecha_registro|date:"d/m/Y" }}
-                  </td>
                   <td>
-                    <div class="fw-semibold text-dark text-wrap" style="max-width: 240px;">
+                    <div class="fw-semibold text-dark text-wrap">
                       {{ c.descripcion|default:"Sin descripción" }}
                     </div>
-                  </td>
-                  <td class="text-center">
-                    {% if c.origen == 'EXT' %}
-                      <span class="badge bg-secondary" title="Externo">Ext.</span>
-                    {% else %}
-                      <span class="badge bg-secondary" title="Interno">Int.</span>
-                    {% endif %}
-                  </td>
-                  <td>
-                    <div class="text-dark fw-medium text-wrap" style="max-width: 160px;">{{ c.solicitante }}</div>
-                  </td>
-                  <td>
-                    <span class="badge bg-light text-dark border">{{ c.territorio }}</span>
-                  </td>
-                  <td>
-                    <span class="fw-bold text-dark">{{ c.responsable.get_full_name|default:c.responsable.username }}</span>
-                  </td>
-                  <td class="text-center text-nowrap">
-                    {{ c.fecha_comprometida|date:"d/m/Y" }}
-                  </td>
-                  <td class="text-center">
-                    {{ c.fecha_comprometida.month|default:"-" }}
-                  </td>
-                  <td>
-                    <span class="small text-secondary">{{ c.area_apoyo }}</span>
-                  </td>
-                  <td>
-                    <div class="small text-muted text-wrap" style="max-width: 200px;">
-                      {{ c.observacion|default:"En seguimiento territorial." }}
-                    </div>
+                    <button type="button" class="btn btn-sm sgr-detalle-boton collapsed px-0 mt-1" data-bs-toggle="collapse"
+                            data-bs-target="#detalle-compromiso-{{ c.id }}" aria-expanded="false" aria-controls="detalle-compromiso-{{ c.id }}">
+                      Detalle<span class="visually-hidden"> del compromiso #{{ c.id }}</span> <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                    </button>
                   </td>
                   <td class="text-center">
                     <span class="badge {% if c.estado_tablero == 'REALIZADO' %}badge-verde{% elif c.estado_tablero == 'VENCIDO' %}badge-rojo{% elif c.estado_tablero == 'REPROGRAMADO' %}badge-teja{% elif c.estado_tablero == 'PENDIENTE' %}badge-ambar{% else %}bg-secondary{% endif %}">
                       {% if c.estado_tablero == 'REALIZADO' %}Realizado{% elif c.estado_tablero == 'VENCIDO' %}Vencido{% elif c.estado_tablero == 'REPROGRAMADO' %}Reprogramado{% elif c.estado_tablero == 'EN_PROCESO' %}En proceso{% else %}{{ c.get_estado_display }}{% endif %}
                     </span>
                     {% if c.puede_gestionar and c.estado_tablero != 'REALIZADO' %}
-                      <button type="button" class="btn btn-sm btn-outline-secondary d-block mx-auto mt-1 py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalEstadoFila{{ c.id }}">Cambiar estado</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary d-block mx-auto mt-1 px-2 text-nowrap" data-bs-toggle="modal" data-bs-target="#modalEstadoFila{{ c.id }}">Cambiar estado</button>
                     {% endif %}
                   </td>
-                  <td class="text-center fw-semibold text-secondary">
-                    1
+                  <td class="text-center text-nowrap sgr-tubo-fecha{% if c.estado_tablero == 'VENCIDO' %} sgr-tubo-fecha-vencida{% endif %}" data-etiqueta="Fecha comprometida">
+                    {{ c.fecha_comprometida|date:"d/m/Y" }}
+                  </td>
+                  <td data-etiqueta="Responsable">
+                    <span class="text-dark">{{ c.responsable.get_full_name|default:c.responsable.username }}</span>
+                  </td>
+                  <td data-etiqueta="Solicitante">
+                    <div class="text-secondary text-wrap">{{ c.solicitante }}</div>
                   </td>
                   <td class="text-end text-nowrap">
                     {% if c.puede_gestionar %}
-                    <a href="{% url 'web_editar_compromiso' c.id %}" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Editar Requerimiento">
-                      <i class="bi bi-pencil"></i>
+                    <a href="{% url 'web_editar_compromiso' c.id %}" class="btn btn-sm btn-outline-secondary px-2" title="Editar Requerimiento" aria-label="Editar requerimiento #{{ c.id }}">
+                      <i class="bi bi-pencil" aria-hidden="true"></i>
                     </a>
                     {% else %}
                     <span class="small text-secondary">Solo lectura</span>
                     {% endif %}
                     {% if c.puede_comentar %}
-                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalComentarFila{{ c.id }}" title="Ver y agregar comentarios">
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalComentarFila{{ c.id }}" title="Ver y agregar comentarios">
                       <i class="bi bi-chat-left-text" aria-hidden="true"></i>
                       <span class="visually-hidden">Comentarios del compromiso #{{ c.id }}</span>
                       {{ c.historial_observaciones.all|length }}
                     </button>
                     {% endif %}
                     {% if c.puede_anular %}
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalAnularFila{{ c.id }}" title="Anular compromiso">
+                    <button type="button" class="btn btn-sm btn-outline-secondary sgr-boton-anular px-2 ms-1" data-bs-toggle="modal" data-bs-target="#modalAnularFila{{ c.id }}" title="Anular compromiso">
                       Anular
                     </button>
                     {% endif %}
                   </td>
                 </tr>
+                <tr class="collapse sgr-fila-detalle" id="detalle-compromiso-{{ c.id }}">
+                  <td colspan="7">
+                    <dl class="sgr-detalle-grid">
+                      <div><dt>Fecha solicitud</dt><dd>{{ c.fecha_registro|date:"d/m/Y" }}</dd></div>
+                      <div><dt>Origen</dt><dd>{% if c.origen == 'EXT' %}<span class="badge bg-secondary" title="Externo">Ext.</span>{% else %}<span class="badge bg-secondary" title="Interno">Int.</span>{% endif %}</dd></div>
+                      <div><dt>Territorio</dt><dd>{{ c.territorio }}</dd></div>
+                      <div><dt>Área / persona de apoyo</dt><dd>{{ c.area_apoyo }}</dd></div>
+                      <div><dt>Mes</dt><dd>{{ c.fecha_comprometida.month|default:"-" }}</dd></div>
+                      <div><dt>Unidad</dt><dd>1</dd></div>
+                      <div class="sgr-detalle-ancho"><dt>Avance y observaciones</dt><dd class="fw-normal">{{ c.observacion|default:"En seguimiento territorial." }}</dd></div>
+                    </dl>
+                  </td>
+                </tr>
               {% empty %}
                 <tr>
-                  <td colspan="14" class="text-center py-4 text-secondary">
+                  <td colspan="7" class="text-center py-4 text-secondary">
+                    <i class="bi bi-inbox sgr-vacio-icono" aria-hidden="true"></i>
                     No hay compromisos registrados en el tubo de trabajo.
                   </td>
                 </tr>
@@ -426,13 +424,13 @@
     </div>
 
     <!-- PESTAÑA 2: TABLERO KANBAN -->
-    <div class="tab-pane fade" id="tab-kanban" role="tabpanel">
+    <div class="tab-pane p-3" id="tab-kanban" role="tabpanel" aria-labelledby="kanban-tab">
       <div class="row g-3">
         <!-- 1. Ingresado -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna">
+          <div class="p-3 h-100 sgr-columna">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-inbox-fill me-1"></i> Ingresado</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-inbox-fill me-1" aria-hidden="true"></i> Ingresado</h2>
               <span class="badge bg-secondary">{{ ingresados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -447,9 +445,9 @@
 
         <!-- 2. Pendiente -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna sgr-columna-ambar">
+          <div class="p-3 h-100 sgr-columna sgr-columna-ambar">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-hourglass-split me-1"></i> Pendiente</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i> Pendiente</h2>
               <span class="badge badge-ambar">{{ pendientes|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -464,9 +462,9 @@
 
         <!-- 3. En Proceso -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna">
+          <div class="p-3 h-100 sgr-columna">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-arrow-repeat me-1"></i> En proceso</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i> En proceso</h2>
               <span class="badge bg-secondary">{{ en_proceso|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -481,9 +479,9 @@
 
         <!-- 4. Realizado -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna sgr-columna-verde">
+          <div class="p-3 h-100 sgr-columna sgr-columna-verde">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-check-all me-1"></i> Realizado</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-check-all me-1" aria-hidden="true"></i> Realizado</h2>
               <span class="badge badge-verde">{{ realizados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -498,9 +496,9 @@
 
         <!-- 5. Vencidos -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna sgr-columna-rojo">
+          <div class="p-3 h-100 sgr-columna sgr-columna-rojo">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-exclamation-triangle-fill me-1"></i> Vencidos</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> Vencidos</h2>
               <span class="badge badge-rojo">{{ vencidos|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -515,9 +513,9 @@
 
         <!-- 6. Reprogramados -->
         <div class="col-12 col-md-6 col-lg-4">
-          <div class="card p-3 h-100 sgr-columna sgr-columna-teja">
+          <div class="p-3 h-100 sgr-columna sgr-columna-teja">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
-              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-calendar2-week me-1"></i> Reprogramados</h2>
+              <h2 class="h6 fw-bold text-dark mb-0"><i class="bi bi-calendar2-week me-1" aria-hidden="true"></i> Reprogramados</h2>
               <span class="badge badge-teja">{{ reprogramados|length }}</span>
             </div>
             <div class="d-flex flex-column gap-2">
@@ -533,8 +531,8 @@
     </div>
 
     <!-- PESTAÑA 3: RESUMEN COLECTIVO SEMANAL -->
-    <div class="tab-pane fade" id="tab-resumen" role="tabpanel">
-      <div class="card p-4 shadow-sm border-0">
+    <div class="tab-pane" id="tab-resumen" role="tabpanel" aria-labelledby="resumen-tab">
+      <div class="p-4">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
           <div>
             <h2 class="h5 fw-bold mb-0 text-dark sgr-titulo-seccion">Resumen semanal por funcionario</h2>
@@ -544,7 +542,7 @@
 
         <div class="table-responsive">
           <table class="table table-hover align-middle mb-0 small">
-            <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.05rem;">
+            <thead class="bg-light text-secondary border-bottom" style="font-size: 0.75rem; letter-spacing: 0.02em;">
               <tr>
                 <th class="ps-3 py-3" style="min-width: 180px;">Colaborador</th>
                 <th class="py-3 text-center" style="min-width: 100px;">Delegación</th>
@@ -633,8 +631,8 @@
 
     {% if puede_reactivar_compromisos %}
     <!-- PESTAÑA 4: COMPROMISOS ANULADOS (solo Administrador) -->
-    <div class="tab-pane fade" id="tab-anulados" role="tabpanel">
-      <div class="card p-4 shadow-sm border-0">
+    <div class="tab-pane" id="tab-anulados" role="tabpanel" aria-labelledby="anulados-tab">
+      <div class="p-4">
         <h2 class="h5 fw-bold mb-1 text-dark sgr-titulo-seccion">Compromisos anulados</h2>
         <small class="text-secondary mb-3 d-block">Se conservan en el historial. Solo el Administrador puede reactivarlos.</small>
         <div class="table-responsive">
@@ -655,7 +653,7 @@
                 <td class="text-nowrap">{{ a.anulado_en|date:"d/m/Y H:i" }}<br><span class="text-secondary">{{ a.anulado_por.get_full_name|default:a.anulado_por.username }}</span></td>
                 <td>{{ a.motivo_anulacion }}</td>
                 <td class="text-end">
-                  <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" data-bs-toggle="modal" data-bs-target="#modalReactivar{{ a.id }}">
+                  <button type="button" class="btn btn-sm btn-outline-success px-2" data-bs-toggle="modal" data-bs-target="#modalReactivar{{ a.id }}">
                     Reactivar
                   </button>
                   <div class="modal fade text-start" id="modalReactivar{{ a.id }}" tabindex="-1" aria-labelledby="lblReactivar{{ a.id }}" aria-hidden="true">
@@ -691,6 +689,7 @@
       </div>
     </div>
     {% endif %}
+  </div>
   </div>
 
   <!-- Modal Nuevo Compromiso -->

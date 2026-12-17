@@ -4,7 +4,7 @@
 {% block content %}
 <div class="d-flex flex-column gap-4">
   <div class="card sgr-page-header sgr-image-header p-4 shadow-sm border-0">
-    <span class="sgr-antetitulo">Comunidad · DIDECO</span>
+    <span class="sgr-antetitulo">Seguimiento · DIDECO</span>
     <h1>Casos sociales</h1>
     <p class="text-white-50 mb-0">Hasta tres gestiones seguidas por caso, sin duplicar el expediente. Datos protegidos según la Ley 19.628.</p>
   </div>
@@ -77,8 +77,8 @@
 
   <div class="row g-4">
     {% for c in casos %}
-      {# Un caso por fila hasta pantallas muy anchas: en media columna el formulario
-         de la etapa quedaba tan angosto que sus listas no se podían usar. #}
+      {% comment %} Un caso por fila hasta pantallas muy anchas: en media columna el formulario
+         de la etapa quedaba tan angosto que sus listas no se podían usar. {% endcomment %}
       <div class="col-12 col-xxl-6">
         <div class="card p-4 border-secondary-subtle h-100 shadow-sm bg-white">
           <div class="d-flex justify-content-between align-items-start mb-3">

@@ -1131,3 +1131,19 @@ class MatrizSGRTestSuite(TestCase):
         self.assertFalse(
             Cargo.objects.filter(pk=cargo.pk, activo=True).exists()
         )
+    def test_registro_con_error_conserva_tipo_y_atencion_de_origen(self):
+        """Si el servidor rechaza el registro, al volver al formulario no se pierden el tipo de
+        actividad ni la atención de origen elegidos."""
+        from django.urls import reverse
+        client = Client()
+        client.force_login(self.usuario)
+        respuesta = client.post(reverse('web_registrar_actividad_diaria'), {
+            'tipo_actividad_id': '7',
+            'actividad_origen_id': '42',
+            'direccion': 'Calle de prueba',
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        datos = client.session['activity_form_data']
+        self.assertEqual(datos['tipo_actividad_id'], '7')
+        self.assertEqual(datos['actividad_origen_id'], '42')
+        self.assertEqual(datos['direccion'], 'Calle de prueba')

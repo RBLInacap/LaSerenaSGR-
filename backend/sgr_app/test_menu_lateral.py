@@ -66,12 +66,15 @@ class MenuLateralTests(TestCase):
         self.assertEqual(self._opciones('consulta')[0], 'Panel de Consulta')
 
     def test_recorrido_del_trabajo(self):
+        # Ciclo real: pendiente → registro en terreno → seguimiento → comunidad → validar → resultados.
+        self.assertEqual(ORDEN_GRUPOS, ['Inicio', 'Registro en terreno', 'Seguimiento', 'Comunidad',
+                                        'Revisión', 'Resultados', 'Administración'])
         admin = self._opciones('admin')
-        self.assertEqual(admin[1:6], ['Ficha personal', 'Actividad diaria', 'Evidencias de terreno',
-                                      'Tubo de trabajo', 'Consultas'])
+        self.assertEqual(admin[1:4], ['Alertas operativas', 'Actividad diaria', 'Evidencias de terreno'])
+        self.assertEqual(admin[4:9], ['Tubo de trabajo', 'Casos sociales', 'Cartas', 'Regalos niños', 'Consultas'])
         self.assertEqual(admin[-3:], ['Mantenedores', 'Auditoría', 'Incidentes'])
-        self.assertLess(admin.index('Casos sociales'), admin.index('Validar evidencias'))
-        self.assertLess(admin.index('Validar evidencias'), admin.index('Semáforo al día'))
+        self.assertLess(admin.index('Validar evidencias'), admin.index('Ficha personal'))
+        self.assertLess(admin.index('Ficha personal'), admin.index('Semáforo al día'))
 
     def test_grupos_vacios_no_aparecen(self):
         self.assertNotIn('Administración', self._grupos('func'))

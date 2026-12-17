@@ -35,37 +35,37 @@
       <div class="card p-3 h-100 shadow-sm border-0">
         <h2 class="h6 fw-bold text-dark mb-3 sgr-titulo-seccion">Parámetros del día</h2>
         <div class="row g-2 text-center">
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border h-100">
               <span class="text-secondary small d-block">Días del trimestre</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_totales }}</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border h-100">
               <span class="text-secondary small d-block">Días transcurridos</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_transcurridos }}</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border h-100">
               <span class="text-secondary small d-block">Días al cierre</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.dias_restantes }}</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border h-100">
               <span class="text-secondary small d-block">Avance diario</span>
               <strong class="text-dark fs-6">{{ comunal.info_tiempo.pct_diario_esperado }}%</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border border-warning-subtle h-100">
               <span class="text-secondary small d-block fw-bold">Objetivo al día</span>
               <strong class="text-warning fs-6 text-nowrap">{{ meta_esperada_pct }}%</strong>
             </div>
           </div>
-          <div class="col-6 col-sm-4 col-xl-2">
+          <div class="col-6 col-sm-4">
             <div class="p-2 rounded bg-light border border-danger-subtle h-100">
               <span class="text-secondary small d-block fw-bold">Umbral ámbar</span>
               <strong class="text-danger fs-6 text-nowrap">{{ umbral_60_dia }}%</strong>
@@ -80,13 +80,7 @@
           <span class="fw-semibold">
             Promedio Comunal: 
             <strong class="text-dark">{{ promedio_avance }}%</strong>
-            {% if color_promedio == 'VERDE' %}
-              <span class="badge badge-verde ms-1">Verde</span>
-            {% elif color_promedio == 'AMBAR' %}
-              <span class="badge badge-ambar ms-1">Ámbar</span>
-            {% else %}
-              <span class="badge badge-rojo ms-1">Rojo</span>
-            {% endif %}
+            {% include "partials/semaforo_etiqueta.html" with valor=color_promedio %}
           </span>
         </div>
       </div>
@@ -100,9 +94,9 @@
           El semáforo compara el avance con la meta proporcional esperada para la fecha actual, calculada con los días corridos del trimestre vigente.
         </p>
         <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-          <span class="badge badge-verde px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_verde }}% del objetivo (Verde)</span>
-          <span class="badge badge-ambar px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &ge; {{ umbral_ambar }}% del objetivo (Ámbar)</span>
-          <span class="badge badge-rojo px-2 py-1"><i class="bi bi-circle-fill me-1"></i> &lt; {{ umbral_ambar }}% del objetivo (Rojo)</span>
+          <span class="sgr-luz sgr-luz-verde"><span class="sgr-luz-punto" aria-hidden="true"></span>&ge; {{ umbral_verde }}% del objetivo (Verde)</span>
+          <span class="sgr-luz sgr-luz-ambar"><span class="sgr-luz-punto" aria-hidden="true"></span>&ge; {{ umbral_ambar }}% del objetivo (Ámbar)</span>
+          <span class="sgr-luz sgr-luz-rojo"><span class="sgr-luz-punto" aria-hidden="true"></span>&lt; {{ umbral_ambar }}% del objetivo (Rojo)</span>
         </div>
       </div>
     </div>
@@ -179,13 +173,7 @@
                 {% if f.brecha_pp > 0 %}+{% endif %}{{ f.brecha_pp }} pp
               </td>
               <td class="text-center">
-                {% if f.color_semaforo == 'VERDE' %}
-                  <span class="badge badge-verde px-3 py-1 shadow-xs"><i class="bi bi-circle-fill me-1 small"></i> Verde</span>
-                {% elif f.color_semaforo == 'AMBAR' %}
-                  <span class="badge badge-ambar px-3 py-1 shadow-xs"><i class="bi bi-circle-fill me-1 small"></i> Ámbar</span>
-                {% else %}
-                  <span class="badge badge-rojo px-3 py-1 shadow-xs"><i class="bi bi-circle-fill me-1 small"></i> Rojo</span>
-                {% endif %}
+                {% include "partials/semaforo_etiqueta.html" with valor=f.color_semaforo %}
               </td>
               <td class="text-center">
                 {{ f.delegacion }}
@@ -205,7 +193,7 @@
               <td class="text-center">{{ f.total_registros }}</td>
               <td class="text-center">{{ f.promedio_diario }}</td>
               <td class="text-end">
-                <a href="{% url 'web_personal' %}?id={{ f.id }}" class="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold">
+                <a href="{% url 'web_personal' %}?id={{ f.id }}" class="btn btn-sm btn-outline-danger px-2 fw-semibold">
                   <i class="bi bi-eye"></i> Ver
                 </a>
               </td>
@@ -226,13 +214,7 @@
             <td class="text-center text-dark fs-6">{{ promedio_avance }}%</td>
             <td class="text-center {% if brecha_promedio >= 0 %}text-success{% else %}text-danger{% endif %}">{% if brecha_promedio > 0 %}+{% endif %}{{ brecha_promedio }} pp</td>
             <td class="text-center">
-              {% if color_promedio == 'VERDE' %}
-                <span class="badge badge-verde px-3 py-1"><i class="bi bi-circle-fill me-1 small"></i> Verde</span>
-              {% elif color_promedio == 'AMBAR' %}
-                <span class="badge badge-ambar px-3 py-1"><i class="bi bi-circle-fill me-1 small"></i> Ámbar</span>
-              {% else %}
-                <span class="badge badge-rojo px-3 py-1"><i class="bi bi-circle-fill me-1 small"></i> Rojo</span>
-              {% endif %}
+              {% include "partials/semaforo_etiqueta.html" with valor=color_promedio %}
             </td>
             <td class="text-center text-secondary" colspan="6">Consolidado La Serena</td>
           </tr>
@@ -246,7 +228,7 @@
   <section id="ausencias" class="card shadow-sm border-0" aria-labelledby="tituloAusencias">
     <div class="card-header bg-white p-3 border-bottom">
       <h2 id="tituloAusencias" class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-        <i class="bi bi-calendar-x text-danger" aria-hidden="true"></i>
+        <i class="bi bi-calendar-x text-secondary" aria-hidden="true"></i>
         Ausencias para el ajuste de metas
       </h2>
       <small class="text-secondary">Días libres, vacaciones, días administrativos y licencias. Los días de ausencia se descuentan del período del funcionario: su meta y su objetivo al día se ajustan.</small>
